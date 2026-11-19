@@ -159,6 +159,10 @@ make test-sql-sqlite-local TD=td3
 # Avec Oracle via Docker (SGBD de référence)
 make test-sql-oracle-docker
 
+# Comparer les VALEURS Oracle et version web (SQLite), requête par requête
+make verify-oracle-parity-docker
+make verify-oracle-parity-docker TD=td7
+
 # Vérifier le style SQL
 make lint-sql
 
@@ -224,12 +228,36 @@ Les vérifications sont exécutées dans cet ordre :
 2. **Test PostgreSQL** - Exécute les corrections sur PostgreSQL
 3. **Test SQLite** - Exécute les corrections sur SQLite
 4. **Test Oracle** - Exécute les corrections sur Oracle (SGBD de référence)
-5. **Gate Oracle** - **Si Oracle échoue, la PR est bloquée**
+5. **Parité Oracle / version web** - Compare, pour chaque requête, les **valeurs**
+   renvoyées par Oracle et par la version web (SQLite + couche de compatibilité
+   Oracle). **Bloquant.**
+6. **Gate Oracle** - **Si Oracle échoue, la PR est bloquée**
 
 > **Important :** Oracle est le SGBD cible du cours. Les corrections sont
 > écrites en syntaxe Oracle. Des différences avec PostgreSQL ou SQLite sont
 > attendues (ex : `MINUS` vs `EXCEPT`), mais les tests Oracle doivent passer
 > à 100 %.
+
+> **Parité des valeurs :** les tests 2 à 4 ne comparent que le nombre de
+> colonnes et de lignes. Les pages web simulent Oracle avec SQLite : une
+> construction Oracle mal traduite (ex. `dateDep + duree`, qui vaut `2008`
+> sous SQLite) y passe inaperçue alors qu'elle fausse le résultat attendu
+> publié. La parité compare les empreintes canoniques (`webtd_canon`) des deux
+> résultats. Une divergence se corrige dans la couche de traduction
+> (`scripts/oracle_compat.py` et son jumeau `templates/web-td/js/oracle-compat.js`,
+> dont la parité est vérifiée par `node scripts/test-oracle-compat.mjs`), jamais
+> en réécrivant le corrigé en SQLite. Les divergences connues, en attente de
+> correction, sont listées dans `scripts/oracle-parity-known.json`.
+>
+> La couche de compatibilité a sa propre spécification exécutable :
+> `scripts/oracle-compat-probes.json`, des requêtes Oracle « d'étudiant » dont le
+> résultat attendu est celui d'Oracle. Pour simuler une nouvelle construction Oracle,
+> ajoutez d'abord une sonde, puis traduisez-la jusqu'à ce que la parité passe.
+>
+> La version web applique aussi les **contrôles stricts** d'Oracle (colonne hors
+> `GROUP BY`, alias de table avec `AS`, guillemets doubles…). Si la parité signale une
+> requête « refusée à tort par la version web », le contrôle est trop strict : corrigez
+> `check_oracle` (et son jumeau `checkOracle`), jamais la requête.
 
 ### Voir les résultats
 

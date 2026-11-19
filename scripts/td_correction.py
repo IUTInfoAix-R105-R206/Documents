@@ -433,7 +433,8 @@ def format_expected(q):
 # ---------------------------------------------------------------------------
 
 _NOQA_LINE_RE = re.compile(r'^--\s*noqa:\s*\S+.*$')
-_NOQA_SUFFIX_RE = re.compile(r'\s*--\s*noqa:\s*\S+')
+# Jusqu'à la fin de ligne : une directive peut lister plusieurs règles (« noqa: LT01, LT06 »).
+_NOQA_SUFFIX_RE = re.compile(r'\s*--\s*noqa:.*$')
 
 
 def _strip_noqa(sql):

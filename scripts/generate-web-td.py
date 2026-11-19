@@ -8,7 +8,8 @@ hash attendu - **précalculé ici sans jamais embarquer la correction**.
 
 Étapes :
     1. Parse le fichier de correction annoté (module `td_correction`).
-    2. Construit une base SQLite en mémoire (schema + insert filtrés, UDF TO_DATE).
+    2. Construit une base SQLite en mémoire (schema + insert filtrés, fonctions de
+       compatibilité Oracle de scripts/oracle_compat.py).
     3. Pour chaque question, choisit la première variante qui s'exécute (référence),
        vérifie les annotations c:/t:, calcule les hashes canoniques et vérifie que
        toutes les variantes fonctionnelles concordent.
@@ -39,7 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import td_correction
 import webtd_canon as canon
 from sqlite_compat import filter_schema, filter_insert
-from sql_quantifiers import rewrite_quantifiers
+from oracle_compat import translate_oracle, check_oracle, register_oracle_functions, ORACLE_SETUP_SQL
 
 RE_ORDER_BY = re.compile(r'\border\s+by\b', re.IGNORECASE)
 
@@ -127,10 +128,11 @@ def build_db(data_dir):
     insert_sql = filter_insert(open(insert, encoding="utf-8").read()) if os.path.exists(insert) else ""
 
     conn = sqlite3.connect(":memory:")
-    conn.create_function("TO_DATE", 2, lambda v, fmt: v, deterministic=True)
+    register_oracle_functions(conn)
     conn.executescript(schema_sql)
     if insert_sql:
         conn.executescript(insert_sql)
+    conn.executescript(ORACLE_SETUP_SQL)  # table DUAL (créée aussi par engine.js)
     return conn, schema_sql, insert_sql
 
 
@@ -145,12 +147,25 @@ def exec_query(conn, sql):
 
 
 def clean_variant_sql(sql):
-    """Retire les annotations noqa et le point-virgule final, puis réécrit les
-    comparaisons quantifiées ALL/ANY en équivalents SQLite (même transformation que
-    le navigateur via sql-quantifiers.js) pour exécuter la requête."""
+    """Retire les annotations noqa et le point-virgule final, puis traduit la syntaxe
+    Oracle en SQL exécutable par SQLite (quantificateurs ALL/ANY, arithmétique des
+    dates, division décimale) : même transformation que le navigateur via
+    oracle-compat.js, jumeau de scripts/oracle_compat.py."""
     sql = td_correction._strip_noqa(sql).strip()
     sql = sql.rstrip(";").strip()
-    return rewrite_quantifiers(sql)
+    return translate_oracle(sql)
+
+
+def exec_oracle(conn, sql):
+    """Exécute une requête Oracle exactement comme le navigateur (engine.js) : contrôles
+    stricts (refus de ce qu'Oracle refuserait), traduction, exécution. Lève sqlite3.Error.
+    Renvoie (sql traduit, ncols, rows)."""
+    err = check_oracle(td_correction._strip_noqa(sql).strip().rstrip(";").strip())
+    if err:
+        raise sqlite3.OperationalError(err)
+    translated = clean_variant_sql(sql)
+    ncols, rows = exec_query(conn, translated)
+    return translated, ncols, rows
 
 
 RE_QUERY_START = re.compile(r'^\s*(?:--[^\n]*\n\s*)*\(*\s*(select|with)\b', re.IGNORECASE)
@@ -175,25 +190,28 @@ def process_question(conn, q, allow_multiple):
     num = q["num"]
     qid = "q" + num
     variants = q.get("variants", [])
-    sqls = [clean_variant_sql(v["sql"]) for v in variants if is_query(v.get("sql", ""))]
-    if not sqls:
+    raw_sqls = [v["sql"] for v in variants if is_query(v.get("sql", ""))]
+    if not raw_sqls:
         raise GenError(f"Q{num} : aucune requête SQL")
 
-    # Trouver toutes les variantes qui s'exécutent (dans l'ordre).
-    working = []   # list of (sql, ncols, rows)
+    # Trouver toutes les variantes qui s'exécutent (dans l'ordre), comme le navigateur.
+    working = []   # list of (sql traduit, ncols, rows)
+    working_raw = []  # SQL d'origine (Oracle) des variantes qui s'exécutent
     errors = []
-    for sql in sqls:
+    for raw in raw_sqls:
         try:
-            ncols, rows = exec_query(conn, sql)
-            working.append((sql, ncols, rows))
+            working.append(exec_oracle(conn, raw))
+            working_raw.append(raw)
         except sqlite3.Error as e:
-            errors.append((sql, str(e)))
+            errors.append((raw, str(e)))
     if not working:
         detail = "; ".join(e for _, e in errors)
         raise GenError(f"Q{num} : aucune variante exécutable sous SQLite ({detail})")
 
     ref_sql, ref_ncols, ref_rows = working[0]
-    order_sensitive = bool(RE_ORDER_BY.search(ref_sql))
+    # Sur le SQL d'origine : la traduction peut ajouter un ORDER BY interne (parcours
+    # en profondeur des requêtes hiérarchiques) qui ne rend pas la question ordonnée.
+    order_sensitive = bool(RE_ORDER_BY.search(td_correction._strip_noqa(working_raw[0])))
 
     # Vérifier les annotations c:/t:.
     if q["cols"] is not None and q["cols"] != ref_ncols:

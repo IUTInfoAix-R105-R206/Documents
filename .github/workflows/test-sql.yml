@@ -14,6 +14,15 @@ on:
       - 'scripts/test-sql.py'
       - 'scripts/generate-sql-report.py'
       - 'scripts/generate-questions.py'
+      - 'scripts/verify-oracle-parity.py'
+      - 'scripts/oracle-parity-known.json'
+      - 'scripts/oracle-compat-probes.json'
+      - 'scripts/generate-web-td.py'
+      - 'scripts/sql_quantifiers.py'
+      - 'scripts/oracle_compat.py'
+      - 'scripts/sqlite_compat.py'
+      - 'scripts/webtd_canon.py'
+      - 'scripts/td_correction.py'
       - '.sqlfluff'
       - '.sqlfluffignore'
       - '.github/workflows/test-sql.yml'
@@ -25,6 +34,15 @@ on:
       - 'scripts/test-sql.py'
       - 'scripts/generate-sql-report.py'
       - 'scripts/generate-questions.py'
+      - 'scripts/verify-oracle-parity.py'
+      - 'scripts/oracle-parity-known.json'
+      - 'scripts/oracle-compat-probes.json'
+      - 'scripts/generate-web-td.py'
+      - 'scripts/sql_quantifiers.py'
+      - 'scripts/oracle_compat.py'
+      - 'scripts/sqlite_compat.py'
+      - 'scripts/webtd_canon.py'
+      - 'scripts/td_correction.py'
       - '.sqlfluff'
       - '.sqlfluffignore'
       - '.github/workflows/test-sql.yml'
@@ -161,12 +179,30 @@ jobs:
           ORACLE_DOCKER_CONTAINER: oracle-test
         run: make test-sql-oracle-local REPORT=results-oracle.csv || true
 
+      # Compare les VALEURS (empreintes canoniques) entre Oracle et la version web
+      # (SQLite + couche de compatibilité), là où test-sql ne compare que les formes.
+      # Bloquant ; divergences tolérées : scripts/oracle-parity-known.json.
+      - name: Oracle / version web - parité des valeurs
+        env:
+          ORACLE_USER: testuser
+          ORACLE_PASS: test
+          ORACLE_SID: FREEPDB1
+          ORACLE_DOCKER_CONTAINER: oracle-test
+        run: make verify-oracle-parity-local REPORT=parity-oracle.csv
+
       - name: Upload Oracle results
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: results-oracle
           path: results-oracle.csv
+
+      - name: Upload Oracle parity report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity-oracle
+          path: parity-oracle.csv
 
   # ── 4. Vérification Oracle (gate) ──────────────────────────────────────────
   # Oracle est le SGBD cible pédagogique : toute régression doit être bloquante.

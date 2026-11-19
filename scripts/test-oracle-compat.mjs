@@ -1,0 +1,251 @@
+// test-oracle-compat.mjs - prouve que la couche de compatibilité Oracle JS
+// (templates/web-td/js/oracle-compat.js) se comporte exactement comme son jumeau
+// Python (scripts/oracle_compat.py) :
+//   1. même traduction SQL sur des cas construits ET sur toutes les variantes de
+//      tous les corrigés (docs/r*/td*/*-correction.sql) ;
+//   2. traduction idempotente ;
+//   3. mêmes résultats (valeur ou message d'erreur) pour chaque fonction ORA_* ;
+//   4. mêmes verdicts des contrôles stricts (checkOracle), et AUCUN refus sur les
+//      variantes des corrigés (toutes acceptées par Oracle).
+// La conformité à Oracle lui-même est vérifiée à part (scripts/verify-oracle-parity.py).
+//   node scripts/test-oracle-compat.mjs
+import { translateOracle, checkOracle, ORACLE_FUNCTIONS } from "../templates/web-td/js/oracle-compat.js";
+import { execFileSync } from "node:child_process";
+
+const FIXTURES = [
+  // Arithmétique
+  "SELECT dateDep, dateDep + duree AS dateRetour FROM Planning P INNER JOIN Voyage V ON P.idV = V.idV",
+  "SELECT a - b - c, a + b * c / d - e, -a / -b, (a+b)/(c-d), 'x' || a + 1 FROM t",
+  "SELECT AVG((COALESCE(moyCC, 0) * coefCC + COALESCE(moyTest, 0) * coefTest) / (coefCC + coefTest)) FROM Note",
+  "SELECT x FROM t WHERE d BETWEEN TO_DATE('2004-06-01','YYYY-MM-DD') - 7 AND d + 1 ORDER BY 1",
+  "SELECT CASE WHEN a > b - 1 THEN a / 2 ELSE -1 END, COUNT(*), t.*, s.a+1 FROM t, s",
+  "SELECT 'a - b / c' AS lib, \"x-y\" - 1 FROM t -- commentaire a - b",
+  "SELECT a /* c - d */ - b FROM t",
+  "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () + 1 - LEVEL), '-') || libelle FROM MODULE",
+  "SELECT SUM(x) OVER (PARTITION BY y ORDER BY z) / 2, COUNT(*) FILTER (WHERE a > 1) - 1 FROM t",
+  "CREATE TABLE t (a NUMBER CHECK (a > 0 - 1)); INSERT INTO t VALUES (2 - 1); SELECT a - 1 FROM t",
+  "CREATE VIEW v AS SELECT a / 2 AS m FROM t",
+  "SELECT 1e-5 - 2, x.5, a-1, 3/0 FROM t WHERE p.x = q.x(+)",
+  "SELECT nom FROM Client WHERE numCl NOT IN (SELECT numCl FROM Reservation WHERE nbPers / 2 >= 1)",
+  "SELECT x FROM t WHERE n >= ALL (SELECT n - 1 FROM t)",
+  "WITH RECURSIVE r (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT n FROM r",
+  "SELECT T.\"a\" + 1, [b] - 2, `c` / 3 FROM T",
+  "SELECT - - 1, + 2, 3 - - 4",
+  // Fonctions
+  "SELECT NVL(prix, 0), NVL2(prix, 'payant', 'gratuit'), DECODE(nbEtoiles, 5, 'LUXE', 4, 'BON', 'STD') FROM t",
+  "SELECT DECODE(a, 1, 'un'), DECODE(a, NULL, 'nul', 'non'), DECODE(a, 1), GREATEST(a, b, c), LEAST(x), GREATEST(a)",
+  "SELECT TO_CHAR(dateDep, 'YYYY'), TO_CHAR(dateDep), TO_DATE('01/06/2004', 'DD/MM/YYYY'), TO_DATE(x)",
+  "SELECT EXTRACT(YEAR FROM dateDep), EXTRACT(MONTH FROM d + 1), EXTRACT(x), extract(day from d)",
+  "SELECT LPAD(nom, 10), RPAD(nom, 10, '.'), SUBSTR(nom, 2), SUBSTR(nom, 2, 3), INSTR(nom, 'A'), INSTR(nom, 'A', -1, 2)",
+  "SELECT MOD(7, 2), TRUNC(x), TRUNC(d, 'MM'), ADD_MONTHS(d, 1), MONTHS_BETWEEN(a, b), LAST_DAY(d), INITCAP(nom)",
+  "SELECT TO_NUMBER('12') + 1, t.NVL(1), NVL(1), NVL(1, 2, 3), nvl(a, b), Nvl (a, b), NVL(a, NVL(b, 0))",
+  "SELECT COUNT(*) FROM t WHERE SUBSTR(nom, 1, 1) = 'A' AND NVL(cat, 'X') <> 'Y'",
+  "SELECT ROUND(x), ROUND(x, 2), CAST(AVG(s) AS NUMBER(8,2)), CAST(x AS NUMBER(5)), CAST(x AS INTEGER), CAST(x AS NUMBER)",
+  "SELECT CAST(x AS VARCHAR2(10)), CAST(x AS CHAR(3)), CAST(d AS DATE), CAST(x AS TIMESTAMP), CAST(a + 1 AS FLOAT)",
+  // Littéraux, SYSDATE, chaîne vide, concaténation
+  "SELECT SYSDATE, SYSDATE - 1, DATE '2004-06-01', '' , nom || '' || prenom, 'O''NEIL' || NULL FROM DUAL",
+  "SELECT a || b || c, (a || b) || c, a || (b + 1) FROM t WHERE x = '' OR y <> ''",
+  // Clauses
+  "SELECT numPil FROM Pilote MINUS SELECT numPil FROM Vol",
+  "SELECT a FROM t MINUS SELECT a FROM u ORDER BY 1",
+  "SELECT a, b FROM t ORDER BY a, b DESC, c ASC, d NULLS FIRST, e DESC NULLS LAST",
+  "SELECT a FROM t ORDER BY a OFFSET 2 ROWS FETCH NEXT 3 ROWS ONLY",
+  "SELECT a FROM t ORDER BY a DESC FETCH FIRST 5 ROWS ONLY",
+  "SELECT a FROM t FETCH FIRST ROW ONLY",
+  "SELECT a FROM t OFFSET 10 ROWS",
+  "SELECT a FROM t ORDER BY a LIMIT 3 OFFSET 2",
+  "SELECT ROW_NUMBER() OVER (ORDER BY x DESC) FROM t ORDER BY 1",
+  // Requêtes hiérarchiques
+  "SELECT idT, LEVEL FROM Theme START WITH idTPere IS NULL CONNECT BY NOCYCLE idTPere = PRIOR idT ORDER BY LEVEL, idT",
+  "SELECT COUNT(*) FROM Theme CONNECT BY idTPere = PRIOR idT",
+  "SELECT libelle FROM Theme T CONNECT BY PRIOR T.idT = T.idTPere AND LEVEL <= 2 START WITH T.idTPere IS NULL",
+  "WITH x AS (SELECT 1 FROM DUAL) SELECT idT FROM Theme START WITH idT = 1 CONNECT BY idTPere = PRIOR idT",
+  "SELECT idT FROM Theme T JOIN Traite TQ ON T.idT = TQ.idT START WITH idT = 1 CONNECT BY idTPere = PRIOR T.idT",
+  "SELECT idT FROM Theme START WITH idT = 1 CONNECT BY idTPere = PRIOR idT ORDER SIBLINGS BY libelle",
+  "SELECT PRIOR libelle FROM Theme START WITH idT = 1 CONNECT BY idTPere = PRIOR idT",
+  "SELECT a FROM (SELECT a FROM t ORDER BY a) ORDER BY a DESC",
+  "SELECT a FROM t WHERE ROWNUM <= 3",
+  // Robustesse
+  "SELECT 'non terminée - 1",
+  "SELECT (1 + 2",
+  "SELECT NVL(",
+  "ORDER BY",
+  "",
+  "   ",
+];
+
+// Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
+const CHECKS = [
+  ["SELECT adresse, COUNT(*) FROM Pilote GROUP BY adresse", null],
+  ["SELECT P.adresse, COUNT(*) FROM Pilote P GROUP BY adresse", null],
+  ["SELECT adresse a, COUNT(*) nb FROM Pilote GROUP BY adresse ORDER BY nb", null],
+  ["SELECT adresse AS ville, AVG(salaire) AS moy FROM Pilote GROUP BY adresse HAVING COUNT(*) > 1", null],
+  ["SELECT EXTRACT(YEAR FROM dateDep) + 1, COUNT(*) FROM Planning GROUP BY EXTRACT(YEAR FROM dateDep)", null],
+  ["SELECT UPPER(adresse), MAX(salaire) - MIN(salaire) FROM Pilote GROUP BY adresse", null],
+  ["SELECT COUNT(*), 'total', 42, SYSDATE FROM Pilote", null],
+  ["SELECT CAST(AVG(salaire) AS NUMBER(8,2)) FROM Pilote", null],
+  ["SELECT CASE WHEN COUNT(*) > 2 THEN 'beaucoup' ELSE 'peu' END FROM Pilote", null],
+  ["SELECT CASE adresse WHEN 'PARIS' THEN 1 ELSE 0 END, COUNT(*) FROM Pilote GROUP BY adresse", null],
+  ["SELECT nomPil, COUNT(*) OVER (PARTITION BY adresse) FROM Pilote", null],
+  ["SELECT COUNT(*) AS \"Nombre\" FROM Pilote ORDER BY \"Nombre\"", null],
+  ["SELECT nomPil \"Nom\" FROM Pilote", null],
+  ["SELECT \"NUMPIL\" FROM Pilote", null],
+  ["SELECT V.numPil FROM Vol V GROUP BY V.numPil HAVING COUNT(*) >= ALL (SELECT COUNT(*) FROM Vol GROUP BY numPil)", null],
+  ["SELECT adresse, COUNT(*), (SELECT MAX(salaire) FROM Pilote) FROM Pilote GROUP BY adresse", null],
+  ["SELECT P.numPil FROM Pilote P, Vol V WHERE P.numPil = V.numPil GROUP BY V.numPil", null],
+  ["WITH T AS (SELECT adresse, COUNT(*) AS nb FROM Pilote GROUP BY adresse) SELECT adresse FROM T WHERE nb > 1", null],
+  ["SELECT a, b, SUM(c) FROM t GROUP BY ROLLUP (a, b)", null],
+  ["SELECT TRIM(LEADING '0' FROM '007'), COUNT(*) FROM Pilote", null],
+  ["SELECT adresse, nomPil FROM Pilote GROUP BY adresse", "ORA-00979"],
+  ["SELECT nomPil, COUNT(*) FROM Pilote", "ORA-00937"],
+  ["SELECT adresse, COUNT(*) FROM Pilote GROUP BY adresse HAVING salaire > 5000", "ORA-00979"],
+  ["SELECT P.numPil, nomPil, COUNT(*) FROM Pilote P JOIN Vol V ON P.numPil = V.numPil GROUP BY P.numPil", "ORA-00979"],
+  ["SELECT CASE nomPil WHEN 'X' THEN 1 END, COUNT(*) FROM Pilote GROUP BY adresse", "ORA-00979"],
+  ["SELECT V.numVol FROM Vol AS V WHERE numVol = 1", "ORA-03048"],
+  ["SELECT * FROM (SELECT adresse FROM Pilote) AS X", "ORA-03048"],
+  ["SELECT COUNT(*) FROM Pilote WHERE nomPil = \"Martin\"", "ORA-00904"],
+  ["SELECT \"numPil\" FROM Pilote", "ORA-00904"],
+];
+
+// [fonction, ...arguments] : même appel des deux côtés (SYSDATE exclue : non déterministe).
+const CALLS = [
+  ["ORA_ADD", "2004-04-05", 4], ["ORA_ADD", 4, "2004-04-05"], ["ORA_SUB", "2004-04-05", 1],
+  ["ORA_SUB", "2004-06-20", "2004-03-25"], ["ORA_SUB", "2004-03-25 06:00:00", "2004-03-24 18:00:00"],
+  ["ORA_ADD", "2004-02-28", 1], ["ORA_ADD", "2003-02-28", 1], ["ORA_ADD", "2004-12-31", 0.5],
+  ["ORA_ADD", "2004-12-31 23:59:59", 1 / 86400], ["ORA_SUB", "2004-01-01", 0.25], ["ORA_ADD", "2004-02-30", 1],
+  ["ORA_ADD", "0001-01-01", 1], ["ORA_SUB", "0001-01-01", 1], ["ORA_ADD", "9999-12-31", 1],
+  ["ORA_DIV", 7, 2], ["ORA_DIV", 13, 8], ["ORA_DIV", 6, 2], ["ORA_DIV", -7, 2],
+  ["ORA_DIV", 1, 3], ["ORA_DIV", 2.5, 0.5], ["ORA_DIV", 1, 0], ["ORA_DIV", "10", "4"], ["ORA_DIV", "2004-01-01", 2],
+  ["ORA_ADD", 0.1, 0.2], ["ORA_SUB", 1, 2], ["ORA_ADD", "10", 1], ["ORA_ADD", " 12 ", ".5"], ["ORA_ADD", "ABC", 1],
+  ["ORA_ADD", "", 1], ["ORA_ADD", null, 1], ["ORA_SUB", 1, null], ["ORA_DIV", null, 0],
+  ["ORA_ADD", "2004-01-01", "2004-01-02"], ["ORA_SUB", 5, "2004-01-01"], ["ORA_ADD", "1e3", 1], ["ORA_ADD", "12:00", 1],
+  ["ORA_CONCAT", "A", null], ["ORA_CONCAT", null, null], ["ORA_CONCAT", null, "B"], ["ORA_CONCAT", 1, 0.5],
+  ["ORA_CONCAT", "x", -0.25], ["ORA_CONCAT", 3, 2.0], ["ORA_CONCAT", "n=", 1e21], ["ORA_CONCAT", "n=", 1e-7],
+  ["ORA_NVL", null, 0], ["ORA_NVL", 5, 0], ["ORA_NVL2", null, "a", "b"], ["ORA_NVL2", 1, "a", "b"],
+  ["ORA_MOD", 11, 4], ["ORA_MOD", -11, 4], ["ORA_MOD", 11, -4], ["ORA_MOD", 7.5, 2], ["ORA_MOD", 7, 0],
+  ["ORA_MOD", null, 2], ["ORA_MOD", "9", "4"],
+  ["ORA_LPAD", "7", 3, "0"], ["ORA_LPAD", "abc", 2, " "], ["ORA_LPAD", "ab", 7, "xyz"], ["ORA_LPAD", "a", 0, " "],
+  ["ORA_LPAD", 42, 5, "*"], ["ORA_RPAD", "AB", 5, "xy"], ["ORA_RPAD", "AB", 5, null], ["ORA_RPAD", null, 5, " "],
+  ["ORA_INITCAP", "jean-paul DUPONT"], ["ORA_INITCAP", "o'neil mcdonald3x"], ["ORA_INITCAP", null],
+  ["ORA_SUBSTR", "BARBIER", 0, 3], ["ORA_SUBSTR", "BARBIER", 1, 3], ["ORA_SUBSTR", "BARBIER", -3, null],
+  ["ORA_SUBSTR", "BARBIER", 3, null], ["ORA_SUBSTR", "BARBIER", 10, null], ["ORA_SUBSTR", "BARBIER", -10, null],
+  ["ORA_SUBSTR", "BARBIER", 2, 0], ["ORA_SUBSTR", "BARBIER", 2.7, 2.9], ["ORA_SUBSTR", 12345, 2, 2],
+  ["ORA_INSTR", "BANANA", "AN", 1, 1], ["ORA_INSTR", "BANANA", "AN", 1, 2], ["ORA_INSTR", "BANANA", "AN", -1, 1],
+  ["ORA_INSTR", "BANANA", "AN", -1, 2], ["ORA_INSTR", "BANANA", "AN", 3, 2], ["ORA_INSTR", "BANANA", "X", 1, 1],
+  ["ORA_INSTR", "BANANA", "A", 0, 1], ["ORA_INSTR", "BANANA", "A", 1, 0], ["ORA_INSTR", "BANANA", "A", -2, 1],
+  ["ORA_TO_NUMBER", "12.5"], ["ORA_TO_NUMBER", " -3 "], ["ORA_TO_NUMBER", "1,5"], ["ORA_TO_NUMBER", null],
+  ["ORA_TO_CHAR", "2004-04-05", null], ["ORA_TO_CHAR", "2004-04-05", "YYYY-MM-DD"],
+  ["ORA_TO_CHAR", "2004-04-05", "Day DD Month YYYY"], ["ORA_TO_CHAR", "2004-04-05", "fmDay DD fmMonth YYYY"],
+  ["ORA_TO_CHAR", "2004-04-05", "DY dd mon yy Q DDD D J RM"], ["ORA_TO_CHAR", "2004-12-31 15:07:09", "HH24:MI:SS HH12 AM a.m."],
+  ["ORA_TO_CHAR", "2004-12-31 00:30:00", "HH:MI pm"], ["ORA_TO_CHAR", "2004-04-05", "\"le\" DD \"du mois\""],
+  ["ORA_TO_CHAR", "2004-04-05", "YYYY XX"], ["ORA_TO_CHAR", 0.5, null], ["ORA_TO_CHAR", -0.5, null],
+  ["ORA_TO_CHAR", 1234, null], ["ORA_TO_CHAR", "texte", null], ["ORA_TO_CHAR", null, "YYYY"],
+  // Formats numériques (règles validées sur 899 cas relevés sur Oracle)
+  ["ORA_TO_CHAR", 1234, "9999"], ["ORA_TO_CHAR", 1234.5, "9999.99"], ["ORA_TO_CHAR", -5, "999"],
+  ["ORA_TO_CHAR", 0, "999"], ["ORA_TO_CHAR", 0, "999.99"], ["ORA_TO_CHAR", -0.004, "999.99"],
+  ["ORA_TO_CHAR", 12345, "999"], ["ORA_TO_CHAR", 5, "9099"], ["ORA_TO_CHAR", 12, "9,999"],
+  ["ORA_TO_CHAR", 1234.567, "$9,999.99"], ["ORA_TO_CHAR", -0.5, "FM$9,999.99"], ["ORA_TO_CHAR", 1234, "FM9999.99"],
+  ["ORA_TO_CHAR", 0, "FM9999.99"], ["ORA_TO_CHAR", 0.5, "FM999.00"], ["ORA_TO_CHAR", -7, "S9999"],
+  ["ORA_TO_CHAR", -7, "9999S"], ["ORA_TO_CHAR", 7, "9999MI"], ["ORA_TO_CHAR", -7, "9999PR"],
+  ["ORA_TO_CHAR", 7, "9999PR"], ["ORA_TO_CHAR", 0, "B9,999.99"], ["ORA_TO_CHAR", 0.05, "FMB999"],
+  ["ORA_TO_CHAR", 999.995, "9.99EEEE"], ["ORA_TO_CHAR", 0, "9.99EEEE"], ["ORA_TO_CHAR", 12, "FM9.99EEEE"],
+  ["ORA_TO_CHAR", 0.0000123, "0.00EEEE"], ["ORA_TO_CHAR", 2.675, "9.99"], ["ORA_TO_CHAR", 5, ".99"],
+  ["ORA_TO_CHAR", "12", "999"], ["ORA_TO_CHAR", 5, "9.9.9"], ["ORA_TO_CHAR", 5, "9X9"], ["ORA_TO_CHAR", 5, "99EEEE"],
+  ["ORA_TO_DATE", "2004-06-01", "YYYY-MM-DD"], ["ORA_TO_DATE", "01/06/2004", "DD/MM/YYYY"],
+  ["ORA_TO_DATE", "01-JUN-04", null], ["ORA_TO_DATE", "1-jun-2004", null], ["ORA_TO_DATE", "05-APR-99", "DD-MON-RR"],
+  ["ORA_TO_DATE", "05-APR-49", "DD-MON-RR"], ["ORA_TO_DATE", "05 april 2004", "DD MONTH YYYY"],
+  ["ORA_TO_DATE", "20040405", "YYYYMMDD"], ["ORA_TO_DATE", 20040405, "YYYYMMDD"],
+  ["ORA_TO_DATE", "2004-04-05 18:30:15", "YYYY-MM-DD HH24:MI:SS"], ["ORA_TO_DATE", "05/04/2004 06:30 PM", "DD/MM/YYYY HH:MI AM"],
+  ["ORA_TO_DATE", "05/04/2004 12:00 AM", "DD/MM/YYYY HH12:MI AM"], ["ORA_TO_DATE", "Monday 05/04/2004", "DAY DD/MM/YYYY"],
+  ["ORA_TO_DATE", "le 05/04/2004", "\"le\" DD/MM/YYYY"], ["ORA_TO_DATE", "2004-04-05", null],
+  ["ORA_TO_DATE", "31/02/2004", "DD/MM/YYYY"], ["ORA_TO_DATE", "01/13/2004", "DD/MM/YYYY"],
+  ["ORA_TO_DATE", "01/06/2004 extra", "DD/MM/YYYY"], ["ORA_TO_DATE", "01/06", "DD/MM/YYYY"],
+  ["ORA_TO_DATE", "01/xx/2004", "DD/MM/YYYY"], ["ORA_TO_DATE", "05/04/2004 25:00", "DD/MM/YYYY HH24:MI"],
+  ["ORA_TO_DATE", "05/04/2004 13:00", "DD/MM/YYYY HH:MI"], ["ORA_TO_DATE", "0000-01-01", "YYYY-MM-DD"],
+  ["ORA_TO_DATE", "2004-04-05", "YYYY-MM-DD J"], ["ORA_TO_DATE", null, "YYYY"],
+  ["ORA_ADD_MONTHS", "2004-01-31", 1], ["ORA_ADD_MONTHS", "2004-02-29", 12], ["ORA_ADD_MONTHS", "2004-02-28", 1],
+  ["ORA_ADD_MONTHS", "2004-03-15 10:00:00", -14], ["ORA_ADD_MONTHS", "2004-01-15", 1.9], ["ORA_ADD_MONTHS", 5, 1],
+  ["ORA_MONTHS_BETWEEN", "2004-06-20", "2004-03-25"], ["ORA_MONTHS_BETWEEN", "2004-06-20", "2004-03-20"],
+  ["ORA_MONTHS_BETWEEN", "2004-02-29", "2004-01-31"], ["ORA_MONTHS_BETWEEN", "2004-01-01 12:00:00", "2004-02-15"],
+  ["ORA_LAST_DAY", "2004-02-10"], ["ORA_LAST_DAY", "2003-02-10 08:00:00"], ["ORA_LAST_DAY", "2004-12-31"],
+  ["ORA_TRUNC", 2.57, 1], ["ORA_TRUNC", 0.29, 2], ["ORA_TRUNC", 1234.5, -2], ["ORA_TRUNC", -7.9, null],
+  ["ORA_TRUNC", 15, -1], ["ORA_TRUNC", 99, -2], ["ORA_TRUNC", 1e-7, 3], ["ORA_TRUNC", 123456789.987, 1],
+  ["ORA_TRUNC", "2004-04-05 18:30:00", null], ["ORA_TRUNC", "2004-04-05", "MM"], ["ORA_TRUNC", "2004-08-05", "Q"],
+  ["ORA_TRUNC", "2004-04-05", "YYYY"], ["ORA_TRUNC", "2004-04-07", "DAY"], ["ORA_TRUNC", "2004-04-05 18:30:00", "HH24"],
+  ["ORA_TRUNC", "2004-04-05 18:30:45", "MI"], ["ORA_TRUNC", "2004-04-05", "XX"],
+  ["ORA_ROUND", 2.675, 2], ["ORA_ROUND", -2.5, null], ["ORA_ROUND", 2.5, null], ["ORA_ROUND", 1234.567, -2],
+  ["ORA_ROUND", 1250, -2], ["ORA_ROUND", -0.004, 2], ["ORA_ROUND", 5666.666666666667, 2], ["ORA_ROUND", 0.125, 2],
+  ["ORA_ROUND", 999.995, 2], ["ORA_ROUND", 7, 1.9], ["ORA_ROUND", "12.345", "1"], ["ORA_ROUND", null, 2],
+  ["ORA_ROUND", "2004-04-05 11:59:59", null], ["ORA_ROUND", "2004-04-05 12:00:00", null], ["ORA_ROUND", "2004-04-05", "MM"],
+  ["ORA_CAST_DATE", "2004-04-05"], ["ORA_CAST_DATE", "05-APR-04"], ["ORA_CAST_DATE", "2004/04/05"], ["ORA_CAST_DATE", null],
+  ["ORA_EXTRACT", "YEAR", "2004-04-05"], ["ORA_EXTRACT", "MONTH", "2004-04-05"], ["ORA_EXTRACT", "DAY", "2004-04-05"],
+  ["ORA_EXTRACT", "HOUR", "2004-04-05 10:00:00"], ["ORA_EXTRACT", "YEAR", 2004], ["ORA_EXTRACT", "YEAR", null],
+];
+
+const py = JSON.parse(execFileSync("python3", ["-c", `
+import sys, json, glob
+sys.path.insert(0, 'scripts')
+import td_correction
+from oracle_compat import translate_oracle, check_oracle, ORACLE_FUNCTIONS, OracleError
+data = json.load(sys.stdin)
+corpus = []
+for path in sorted(glob.glob('docs/r*/td*/*-correction.sql')):
+    for s in td_correction.parse_sql(path)['sections']:
+        for q in s['items']:
+            for v in q.get('variants', []):
+                if v.get('sql', '').strip():
+                    corpus.append(td_correction._strip_noqa(v['sql']).strip().rstrip(';'))
+def call(name, *args):
+    try:
+        return {'ok': ORACLE_FUNCTIONS[name](*args)}
+    except OracleError as e:
+        return {'err': str(e)}
+print(json.dumps({
+    'corpus': corpus,
+    'sql': [translate_oracle(x) for x in data['fixtures'] + corpus],
+    'calls': [call(*c) for c in data['calls']],
+    'checks': [check_oracle(x) for x in data['fixtures'] + corpus + data['checks']],
+}))
+`], { input: JSON.stringify({ fixtures: FIXTURES, calls: CALLS, checks: CHECKS.map((c) => c[0]) }), encoding: "utf-8", maxBuffer: 64 << 20 }));
+
+function jsCall(name, ...args) {
+  try { return { ok: ORACLE_FUNCTIONS[name](...args) }; } catch (e) { return { err: String(e) }; }
+}
+
+let ok = 0, ko = 0;
+const inputs = FIXTURES.concat(py.corpus);
+inputs.forEach((sql, i) => {
+  const js = translateOracle(sql);
+  const problems = [];
+  if (js !== py.sql[i]) problems.push(`JS ≠ Python\n  JS : ${js}\n  PY : ${py.sql[i]}`);
+  if (translateOracle(js) !== js) problems.push(`non idempotente\n  1× : ${js}\n  2× : ${translateOracle(js)}`);
+  if (problems.length) { ko++; console.log(`✗ requête ${i}: ${sql.slice(0, 80)}\n  ${problems.join("\n  ")}`); }
+  else ok++;
+});
+CALLS.forEach((c, i) => {
+  const js = JSON.stringify(jsCall(...c)), pyRes = JSON.stringify(py.calls[i]);
+  if (js === pyRes) ok++;
+  else { ko++; console.log(`✗ ${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) : JS ${js} ≠ Python ${pyRes}`); }
+});
+const checkInputs = inputs.concat(CHECKS.map((c) => c[0]));
+checkInputs.forEach((sql, i) => {
+  const js = checkOracle(sql), pyRes = py.checks[i];
+  const problems = [];
+  if (js !== pyRes) problems.push(`JS ${JSON.stringify(js)} ≠ Python ${JSON.stringify(pyRes)}`);
+  const inCorpus = i >= FIXTURES.length && i < inputs.length;
+  if (inCorpus && js !== null) problems.push(`refus d'une variante de corrigé acceptée par Oracle : ${js}`);
+  if (i >= inputs.length) {
+    const want = CHECKS[i - inputs.length][1];
+    if (want === null && js !== null) problems.push(`refus à tort : ${js}`);
+    if (want !== null && !(js || "").startsWith(want)) problems.push(`${want} attendu, obtenu ${js}`);
+  }
+  if (problems.length) { ko++; console.log(`✗ contrôle ${i}: ${sql.slice(0, 80)}\n  ${problems.join("\n  ")}`); }
+  else ok++;
+});
+if (process.argv.includes("--show")) {
+  CALLS.forEach((c, i) => console.log(`${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) = ${JSON.stringify(py.calls[i])}`));
+}
+console.log(`${ok}/${ok + ko} OK - ${FIXTURES.length} cas construits + ${py.corpus.length} variantes de corrigés ` +
+  `(JS == Python, idempotence) + ${CALLS.length} appels de fonctions + contrôles stricts ` +
+  `(${checkInputs.length} requêtes, dont ${CHECKS.length} cas ciblés)`);
+process.exit(ko === 0 ? 0 : 1);
