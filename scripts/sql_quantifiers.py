@@ -3,17 +3,23 @@
 équivalents que SQLite comprend, pour que les pages web interactives puissent
 exécuter ces requêtes (référence ET saisie étudiant).
 
-Équivalences (ensemble non vide, sans NULL) :
-    x >  ALL (S)  ->  x >  (SELECT MAX(c) FROM (S))
-    x >= ALL (S)  ->  x >= (SELECT MAX(c) FROM (S))
-    x <  ALL (S)  ->  x <  (SELECT MIN(c) FROM (S))
-    x <= ALL (S)  ->  x <= (SELECT MIN(c) FROM (S))
+Équivalences (pour ALL, M désigne
+    (SELECT CASE WHEN COUNT(*) = 0 THEN <borne> WHEN COUNT(c) < COUNT(*) THEN NULL
+            ELSE MAX|MIN(c) END FROM (S))
+ qui reproduit Oracle : ALL sur un ensemble vide est vrai (borne −∞ pour > / >=, BLOB
+ x'FF', supérieur à toute valeur SQLite, pour < / <=), et un NULL dans S rend la
+ comparaison inconnue) :
+    x >  ALL (S)  ->  x >  M
+    x >= ALL (S)  ->  x >= M
+    x <  ALL (S)  ->  x <  M
+    x <= ALL (S)  ->  x <= M
     x >  ANY (S)  ->  x >  (SELECT MIN(c) FROM (S))   (ANY = SOME)
     x <  ANY (S)  ->  x <  (SELECT MAX(c) FROM (S))
     x =  ANY (S)  ->  x IN (S)
     x <> ALL (S)  ->  x NOT IN (S)
 
 Jumeau JS : templates/web-td/js/sql-quantifiers.js (sortie identique, testée).
+Les quantificateurs imbriqués dans S sont réécrits récursivement.
 Portée : sous-requête mono-colonne (colonne simple nommée). Les cas `= ALL`,
 `<> ANY` (rares) et les sous-requêtes à projection complexe sont laissés tels quels.
 """
@@ -94,7 +100,27 @@ def _proj_colname(subq):
     return None
 
 
+def _alias_projection(subq):
+    """`SELECT expr FROM …` → `SELECT expr AS q_ FROM …` (expression unique sans alias),
+    pour pouvoir écrire MAX(q_) ; None si la projection n'est pas une expression unique."""
+    m = re.match(r"\s*SELECT\s+(DISTINCT\s+)?", subq, re.IGNORECASE)
+    if not m:
+        return None
+    body = subq[m.end():]
+    f = _first_top_level_from(body)
+    if f < 0:
+        return None
+    proj = body[:f].rstrip()
+    depth = 0
+    for c in proj:
+        depth += (c == "(") - (c == ")")
+        if depth == 0 and c == ",":
+            return None
+    return subq[:m.end()] + proj + " AS q_ " + body[f:]
+
+
 def _build(op, kw, subq):
+    subq = rewrite_quantifiers(subq)  # quantificateurs imbriqués
     if op == "=" and kw in ("ANY", "SOME"):
         return f"IN ({subq})"
     if op in ("<>", "!=") and kw == "ALL":
@@ -106,7 +132,14 @@ def _build(op, kw, subq):
             agg = "MIN" if op in (">", ">=") else "MAX"
         name = _proj_colname(subq)
         if not name:
+            subq = _alias_projection(subq)
+            name = _proj_colname(subq) if subq else None
+        if not name:
             return None  # projection non triviale : on laisse tel quel
+        if kw == "ALL":
+            bound = "-9e999" if op in (">", ">=") else "x'FF'"
+            return (f"{op} (SELECT CASE WHEN COUNT(*) = 0 THEN {bound} "
+                    f"WHEN COUNT({name}) < COUNT(*) THEN NULL ELSE {agg}({name}) END FROM ({subq}))")
         return f"{op} (SELECT {agg}({name}) FROM ({subq}))"
     return None
 
