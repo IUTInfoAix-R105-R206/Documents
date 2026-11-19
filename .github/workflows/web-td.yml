@@ -18,6 +18,8 @@ on:
       - 'scripts/verify-web-td.mjs'
       - 'scripts/sql_quantifiers.py'
       - 'scripts/test-sql-quantifiers.mjs'
+      - 'scripts/oracle_compat.py'
+      - 'scripts/test-oracle-compat.mjs'
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -49,6 +51,8 @@ on:
       - 'scripts/verify-web-td.mjs'
       - 'scripts/sql_quantifiers.py'
       - 'scripts/test-sql-quantifiers.mjs'
+      - 'scripts/oracle_compat.py'
+      - 'scripts/test-oracle-compat.mjs'
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -94,6 +98,10 @@ jobs:
       - name: Parité du réécriveur ALL/ANY (Python == JS)
         if: matrix.td == 'r206-td2'
         run: node scripts/test-sql-quantifiers.mjs
+
+      - name: Parité de la couche de compatibilité Oracle (Python == JS)
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-oracle-compat.mjs
 
       - name: Logique d'autocomplétion contextuelle
         if: matrix.td == 'r206-td2'

@@ -9,19 +9,18 @@
 // `initSqlJs` est fourni par vendor/sqljs/sql-wasm.js (chargé en <script> classique
 // dans index.html, donc disponible en global).
 
-import { rewriteQuantifiers } from "./sql-quantifiers.js";
+import {
+  translateOracle, checkOracle, registerOracleFunctions, ORACLE_SETUP_SQL, oracleHint,
+} from "./oracle-compat.js";
 
 let SQL = null;
 let snapshot = null;
 let schemaCache = null;
 
-// Fonctions SQL personnalisées, réenregistrées sur chaque base fraîche.
-// TO_DATE : les dates du jeu de données sont déjà au format ISO, la fonction est
-// donc l'identité (permet d'accepter la syntaxe Oracle TO_DATE('2004-05-04', ...)).
+// Fonctions de compatibilité Oracle (ORA_*, LIKE sensible à la casse), réenregistrées
+// sur chaque base fraîche. Voir oracle-compat.js (jumeau de scripts/oracle_compat.py).
 function registerFunctions(db) {
-  // 2 paramètres déclarés : sql.js déduit l'arité de function.length, et les
-  // corrections utilisent TO_DATE(valeur, 'format') (syntaxe Oracle, 2 arguments).
-  db.create_function("TO_DATE", (value, fmt) => value);
+  registerOracleFunctions(db);
 }
 
 export async function initEngine(schemaUrl, insertUrl) {
@@ -34,6 +33,7 @@ export async function initEngine(schemaUrl, insertUrl) {
   registerFunctions(db);
   db.run(schema);
   if (insert.trim()) db.run(insert);
+  db.run(ORACLE_SETUP_SQL); // table DUAL
   snapshot = db.export();
   schemaCache = null;
   db.close();
@@ -42,12 +42,15 @@ export async function initEngine(schemaUrl, insertUrl) {
 // Exécute le SQL de l'étudiant sur une base fraîche.
 // Renvoie { cols, rows } (résultat de la DERNIÈRE instruction) ou { error }.
 export function runQuery(sql) {
+  // Contrôles stricts : refuse ce qu'Oracle refuserait (GROUP BY, alias AS, guillemets…).
+  const strict = checkOracle(sql);
+  if (strict) return { error: strict };
+  const original = sql;
   const db = new SQL.Database(snapshot);
   registerFunctions(db);
   try {
-    // Réécrit les comparaisons quantifiées ALL/ANY (syntaxe Oracle/standard non
-    // gérée par SQLite) en équivalents MAX/MIN/IN. Idempotent sur le SQL déjà réécrit.
-    sql = rewriteQuantifiers(sql);
+    // Traduit la syntaxe Oracle en SQL exécutable par SQLite (voir oracle-compat.js).
+    sql = translateOracle(sql);
     let cols = [];
     let rows = [];
     let sawStatement = false;
@@ -60,7 +63,10 @@ export function runQuery(sql) {
     if (!sawStatement) return { cols: [], rows: [], empty: true };
     return { cols, rows };
   } catch (e) {
-    return { error: String(e.message || e) };
+    // Construction Oracle non simulée : ajoute une explication au message SQLite.
+    const message = String(e.message || e);
+    const hint = oracleHint(original, message);
+    return { error: message + (hint ? " - " + hint : "") };
   } finally {
     db.close();
   }

@@ -34,8 +34,12 @@ const sqlWasmBin = resolve(siteDir, "vendor/sqljs/sql-wasm.wasm");
 const initSqlJs = require(sqlWasmJs);
 const SQL = await initSqlJs({ locateFile: () => sqlWasmBin });
 
+// Couche de compatibilité Oracle LIVRÉE (fonctions + traduction) : prouve que le
+// navigateur calcule les mêmes valeurs que scripts/oracle_compat.py.
+const oracleCompat = await import(resolve(siteDir, "js/oracle-compat.js"));
+
 function registerFunctions(db) {
-  db.create_function("TO_DATE", (value, fmt) => value);
+  oracleCompat.registerOracleFunctions(db);
 }
 
 // Base « maître » depuis les data LIVRÉES → snapshot réutilisé par requête.
@@ -45,6 +49,7 @@ const master = new SQL.Database();
 registerFunctions(master);
 master.run(schema);
 if (insert.trim()) master.run(insert);
+master.run(oracleCompat.ORACLE_SETUP_SQL);
 const snapshot = master.export();
 master.close();
 
@@ -117,7 +122,9 @@ for (const sol of solutions) {
 
   for (let v = 0; v < sol.variants.length; v++) {
     checks++;
-    const sql = sol.variants[v];
+    // Les variantes sont déjà traduites par le générateur ; la traduction JS est
+    // idempotente et la reproduit, comme le fait engine.js pour une saisie étudiante.
+    const sql = oracleCompat.translateOracle(sol.variants[v]);
     const res = runQuery(sql);
     const ncols = res.cols.length, nrows = res.rows.length;
     const sortedHash = await canon.hashResult(ncols, res.rows, false);
