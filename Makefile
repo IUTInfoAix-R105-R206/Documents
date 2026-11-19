@@ -72,6 +72,7 @@ R206_TEACHER_PDFS = \
 	test-sql-sqlite-local    test-sql-sqlite-docker    \
 	test-sql-oracle-local    test-sql-oracle-docker    \
 	test-sql-local test-sql-docker \
+	verify-oracle-parity-local verify-oracle-parity-docker \
 	web-td7 verify-web-td7 serve-web-td7 publish-web-td7 \
 	web-td6 verify-web-td6 serve-web-td6 publish-web-td6 \
 	web-td1-algebre verify-web-td1-algebre serve-web-td1-algebre publish-web-td1-algebre \
@@ -897,6 +898,41 @@ test-sql-oracle-docker: ## Exécute les corrections SQL via un conteneur Oracle 
 	ORACLE_SID=FREEPDB1 \
 	ORACLE_DOCKER_CONTAINER=$$CONTAINER \
 	$(PYTHON) scripts/test-sql.py oracle $(_TEST_SQL_FLAGS)
+
+# Parité des VALEURS entre Oracle et la version web (SQLite + couche de compatibilité) :
+# test-sql-* ne compare que le nombre de colonnes et de lignes. Divergences tolérées :
+# scripts/oracle-parity-known.json.
+verify-oracle-parity-local: ## Compare les valeurs Oracle et version web (SQLite) de chaque requête
+	@if [ -z "$$ORACLE_DOCKER_CONTAINER" ]; then \
+		command -v sqlplus > /dev/null 2>&1 || { echo "Erreur : sqlplus n'est pas installé."; exit 1; }; \
+	fi; \
+	$(PYTHON) scripts/verify-oracle-parity.py $(_TEST_SQL_FLAGS)
+
+verify-oracle-parity-docker: ## Compare les valeurs Oracle et version web via un conteneur Oracle Free
+	@command -v docker > /dev/null 2>&1 || { echo "Erreur : Docker n'est pas installé."; exit 1; }; \
+	CONTAINER=$(DOCKER_ORACLE_CONTAINER); \
+	trap "docker stop $$CONTAINER > /dev/null 2>&1 || true" EXIT INT TERM; \
+	docker rm -f $$CONTAINER > /dev/null 2>&1 || true; \
+	echo "=== Démarrage du conteneur Oracle Free (peut prendre 1-2 minutes) ==="; \
+	docker run --rm -d \
+		--name $$CONTAINER \
+		-e ORACLE_PASSWORD=test \
+		-e APP_USER=testuser \
+		-e APP_USER_PASSWORD=test \
+		docker.io/gvenzl/oracle-free:23.5 > /dev/null; \
+	echo "En attente d'Oracle Free..."; \
+	i=0; \
+	until docker exec $$CONTAINER healthcheck.sh > /dev/null 2>&1; do \
+		sleep 5; i=$$((i+5)); \
+		if [ $$i -ge 180 ]; then echo "Timeout : Oracle Free ne répond pas."; exit 1; fi; \
+		printf "  %ds/180s\r" $$i; \
+	done; \
+	echo "Oracle Free prêt."; \
+	ORACLE_USER=testuser \
+	ORACLE_PASS=test \
+	ORACLE_SID=FREEPDB1 \
+	ORACLE_DOCKER_CONTAINER=$$CONTAINER \
+	$(PYTHON) scripts/verify-oracle-parity.py $(_TEST_SQL_FLAGS)
 
 test-sql-local: ## Exécute les corrections SQL avec tous les SGBD locaux (continue même en cas d'échec)
 	@rc=0; \

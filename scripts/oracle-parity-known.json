@@ -1,0 +1,9 @@
+{
+  "_comment": "Divergences Oracle / version web (SQLite) connues, tolérées par scripts/verify-oracle-parity.py. Clé : « ressource/td Qn » pour un corrigé, « probe <id> » pour une sonde de scripts/oracle-compat-probes.json ; valeur : la cause. Une entrée correspond à une lacune de la couche de traduction (scripts/oracle_compat.py et son jumeau templates/web-td/js/oracle-compat.js) ou à une construction volontairement non simulée : la corriger, régénérer les sites, puis retirer l'entrée (le script signale les entrées devenues inutiles). Ne jamais ajouter une entrée pour masquer un corrigé faux. Historique : date + nombre (R1.05 TD7 Q15) et division entière (R2.06 TD3 Q9, Q12, TD5 Q7), corrigées par la traduction de l'arithmétique ; ALL sur ensemble vide, corrigé dans sql_quantifiers ; formats numériques de TO_CHAR, implémentés et validés sur 899 cas Oracle ; contrôles stricts (GROUP BY, alias AS, guillemets doubles), implémentés dans check_oracle.",
+  "known": {
+    "probe rownum": "hors programme : le cours limite les résultats avec FETCH FIRST n ROWS ONLY (message explicite le proposant)",
+    "probe outer-join-plus": "hors programme : le cours utilise LEFT OUTER JOIN, plus clair que (+) (message explicite le proposant)",
+    "probe varchar-compared-to-date": "conversion implicite VARCHAR2 → DATE d'Oracle non simulée (comparaison texte sous SQLite)",
+    "probe hier-with-join": "requête hiérarchique sur une jointure non simulée (absente des TD) ; message explicite. NB : sans ORDER SIBLINGS BY, Oracle ordonne les frères selon son plan d'accès (ici la clé primaire) et la version web selon l'ordre d'insertion : parcours en profondeur dans les deux cas"
+  }
+}

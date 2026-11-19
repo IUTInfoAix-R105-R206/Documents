@@ -1,0 +1,557 @@
+{
+  "_comment": "Spécification exécutable de la couche de compatibilité Oracle → SQLite (scripts/oracle_compat.py et templates/web-td/js/oracle-compat.js). Chaque sonde est une requête en syntaxe Oracle, telle qu'un étudiant l'écrirait ; le résultat attendu est celui d'Oracle lui-même. scripts/verify-oracle-parity.py l'exécute sous Oracle et par le chemin de la version web, puis compare les empreintes. Deux erreurs = conforme. db : jeu de données de docs/shared/data. ordered : true pour comparer aussi l'ordre des lignes en l'absence d'ORDER BY (ordre d'affichage d'un arbre). nls : 'default' pour évaluer la sonde avec le format de date Oracle par défaut (DD-MON-RR) au lieu du format ISO utilisé pour lire les résultats ; une telle sonde ne doit renvoyer que du texte ou des nombres. Une sonde volontairement non simulée est déclarée dans oracle-parity-known.json (clé « probe <id> »).",
+  "probes": [
+    {
+      "id": "date-plus-n",
+      "db": "voyages",
+      "sql": "SELECT dateDep + 4 FROM Planning WHERE idV = 122 AND dateDep = TO_DATE('2004-04-05', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "date-minus-n",
+      "db": "voyages",
+      "sql": "SELECT dateDep - 1 FROM Planning WHERE idV = 122 AND dateDep = TO_DATE('2004-04-05', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "date-minus-date",
+      "db": "voyages",
+      "sql": "SELECT dateDep - dateRes FROM Reservation WHERE numCl = 2107 AND idV = 122"
+    },
+    {
+      "id": "date-plus-fraction",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('2004-12-31', 'YYYY-MM-DD') + 0.5 FROM DUAL"
+    },
+    {
+      "id": "date-plus-date",
+      "db": "voyages",
+      "sql": "SELECT dateDep + dateRes FROM Reservation WHERE numCl = 2107"
+    },
+    {
+      "id": "div-decimal",
+      "db": "voyages",
+      "sql": "SELECT 7 / 2, 13 / 8, -7 / 2, 6 / 2 FROM DUAL"
+    },
+    {
+      "id": "div-aggregate",
+      "db": "voyages",
+      "sql": "SELECT SUM(nbPers) / COUNT(*) FROM Reservation"
+    },
+    {
+      "id": "div-zero",
+      "db": "voyages",
+      "sql": "SELECT 1 / 0 FROM DUAL"
+    },
+    {
+      "id": "text-plus-number",
+      "db": "voyages",
+      "sql": "SELECT '10' + 1 FROM DUAL"
+    },
+    {
+      "id": "invalid-number",
+      "db": "voyages",
+      "sql": "SELECT 'ABC' + 1 FROM DUAL"
+    },
+    {
+      "id": "precedence",
+      "db": "voyages",
+      "sql": "SELECT 2 + 3 * 4 - 10 / 4, -(3 - 5) * 2 FROM DUAL"
+    },
+    {
+      "id": "to-date-iso",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Planning WHERE idV = 927 AND dateDep BETWEEN TO_DATE('2004-06-01', 'YYYY-MM-DD') AND TO_DATE('2004-07-30', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "to-date-ddmmyyyy",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Planning WHERE idV = 927 AND dateDep BETWEEN TO_DATE('01/06/2004', 'DD/MM/YYYY') AND TO_DATE('30/07/2004', 'DD/MM/YYYY')"
+    },
+    {
+      "id": "to-date-month-names",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('05-APR-2004', 'DD-MON-YYYY'), TO_DATE('05 april 2004', 'DD MONTH YYYY') FROM DUAL"
+    },
+    {
+      "id": "to-date-rr-yy",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('05-APR-99', 'DD-MON-RR'), TO_DATE('05-APR-49', 'DD-MON-RR'), TO_DATE('05-APR-04', 'DD-MON-YY') FROM DUAL"
+    },
+    {
+      "id": "to-date-time",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('2004-04-05 18:30:15', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('05/04/2004 06:30 PM', 'DD/MM/YYYY HH:MI AM') FROM DUAL"
+    },
+    {
+      "id": "to-date-compact",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('20040405', 'YYYYMMDD'), TO_DATE(20040405, 'YYYYMMDD') FROM DUAL"
+    },
+    {
+      "id": "to-date-default-format",
+      "db": "voyages",
+      "nls": "default",
+      "sql": "SELECT TO_CHAR(TO_DATE('01-JUN-04'), 'YYYY-MM-DD') FROM DUAL"
+    },
+    {
+      "id": "to-date-bad-day",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('31/02/2004', 'DD/MM/YYYY') FROM DUAL"
+    },
+    {
+      "id": "to-date-bad-month",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('01/13/2004', 'DD/MM/YYYY') FROM DUAL"
+    },
+    {
+      "id": "to-date-extra-input",
+      "db": "voyages",
+      "sql": "SELECT TO_DATE('01/06/2004 x', 'DD/MM/YYYY') FROM DUAL"
+    },
+    {
+      "id": "date-literal",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Planning WHERE dateDep >= DATE '2004-06-01'"
+    },
+    {
+      "id": "to-char-date",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(dateDep, 'YYYY'), TO_CHAR(dateDep, 'DD/MM/YYYY'), TO_CHAR(dateDep, 'Day DD Month YYYY'), TO_CHAR(dateDep, 'fmDay DD fmMonth YYYY') FROM Planning WHERE idV = 122 AND dateDep = TO_DATE('2004-04-05', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "to-char-date-elements",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(TO_DATE('2004-04-05', 'YYYY-MM-DD'), 'DY dd mon yy Q DDD D J RM') FROM DUAL"
+    },
+    {
+      "id": "to-char-time",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(TO_DATE('2004-12-31 15:07:09', 'YYYY-MM-DD HH24:MI:SS'), 'HH24:MI:SS HH12 AM a.m.') FROM DUAL"
+    },
+    {
+      "id": "to-char-quoted",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(TO_DATE('2004-04-05', 'YYYY-MM-DD'), '\"le\" DD \"du mois\"') FROM DUAL"
+    },
+    {
+      "id": "to-char-default-format",
+      "db": "voyages",
+      "nls": "default",
+      "sql": "SELECT TO_CHAR(dateDep) FROM Planning WHERE idV = 122 AND dateDep = TO_DATE('2004-04-05', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "to-char-number",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(0.5), TO_CHAR(-0.5), TO_CHAR(1234), TO_CHAR(7 / 2) FROM DUAL"
+    },
+    {
+      "id": "to-char-number-format",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(1234.5, '9999.99'), TO_CHAR(-5, '999'), TO_CHAR(0.5, '990.99'), TO_CHAR(12345, '999') FROM DUAL"
+    },
+    {
+      "id": "to-char-number-tarif",
+      "db": "voyages",
+      "sql": "SELECT idV, dateDep, TO_CHAR(tarif, '9,999.99'), TO_CHAR(tarif, 'FM$9,999.00') FROM Planning WHERE idV IN (122, 927)"
+    },
+    {
+      "id": "to-char-number-avg",
+      "db": "airbase",
+      "sql": "SELECT adresse, TO_CHAR(AVG(salaire), 'FM99990.00') FROM Pilote GROUP BY adresse"
+    },
+    {
+      "id": "to-char-number-fm",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(1234, 'FM9999.99'), TO_CHAR(0, 'FM9999.99'), TO_CHAR(0.5, 'FM999.99'), TO_CHAR(5, 'FM0000') FROM DUAL"
+    },
+    {
+      "id": "to-char-number-signs",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(-1234, '9999MI'), TO_CHAR(-1234, '9999PR'), TO_CHAR(1234, 'S9999'), TO_CHAR(-1234, '9999S'), TO_CHAR(0, 'B999') FROM DUAL"
+    },
+    {
+      "id": "to-char-number-eeee",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(1234.5, '9.99EEEE'), TO_CHAR(0.0000123, 'FM9.99EEEE'), TO_CHAR(999.995, '9.99EEEE') FROM DUAL"
+    },
+    {
+      "id": "to-char-number-groups",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(1234567, '9,999,999'), TO_CHAR(12, '9,999'), TO_CHAR(2.675, '9.99'), TO_CHAR(1234.5, '9G999D99') FROM DUAL"
+    },
+    {
+      "id": "to-char-number-invalid",
+      "db": "voyages",
+      "sql": "SELECT TO_CHAR(12, '9X9') FROM DUAL"
+    },
+    {
+      "id": "to-char-blank-is-null",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM DUAL WHERE TO_CHAR(0, 'FMB999') IS NULL"
+    },
+    {
+      "id": "extract",
+      "db": "voyages",
+      "sql": "SELECT EXTRACT(YEAR FROM dateDep), EXTRACT(MONTH FROM dateDep), EXTRACT(DAY FROM dateDep) FROM Planning WHERE idV = 122 AND dateDep = TO_DATE('2004-04-05', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "extract-hour-from-date",
+      "db": "voyages",
+      "sql": "SELECT EXTRACT(HOUR FROM dateDep) FROM Planning WHERE idV = 122"
+    },
+    {
+      "id": "add-months",
+      "db": "voyages",
+      "sql": "SELECT ADD_MONTHS(TO_DATE('2004-01-31', 'YYYY-MM-DD'), 1), ADD_MONTHS(TO_DATE('2004-02-29', 'YYYY-MM-DD'), 12), ADD_MONTHS(TO_DATE('2004-03-15', 'YYYY-MM-DD'), -14) FROM DUAL"
+    },
+    {
+      "id": "months-between",
+      "db": "voyages",
+      "sql": "SELECT MONTHS_BETWEEN(dateDep, dateRes) FROM Reservation WHERE numCl = 2107 AND idV = 122"
+    },
+    {
+      "id": "months-between-last-days",
+      "db": "voyages",
+      "sql": "SELECT MONTHS_BETWEEN(TO_DATE('2004-02-29', 'YYYY-MM-DD'), TO_DATE('2004-01-31', 'YYYY-MM-DD')), MONTHS_BETWEEN(TO_DATE('2004-06-20', 'YYYY-MM-DD'), TO_DATE('2004-03-20', 'YYYY-MM-DD')) FROM DUAL"
+    },
+    {
+      "id": "last-day",
+      "db": "voyages",
+      "sql": "SELECT LAST_DAY(TO_DATE('2004-02-10', 'YYYY-MM-DD')), LAST_DAY(TO_DATE('2003-02-10', 'YYYY-MM-DD')) FROM DUAL"
+    },
+    {
+      "id": "trunc-date",
+      "db": "voyages",
+      "sql": "SELECT TRUNC(TO_DATE('2004-04-05 18:30:00', 'YYYY-MM-DD HH24:MI:SS')), TRUNC(TO_DATE('2004-04-05', 'YYYY-MM-DD'), 'MM'), TRUNC(TO_DATE('2004-08-05', 'YYYY-MM-DD'), 'Q'), TRUNC(TO_DATE('2004-04-05', 'YYYY-MM-DD'), 'YYYY'), TRUNC(TO_DATE('2004-04-07', 'YYYY-MM-DD'), 'DAY') FROM DUAL"
+    },
+    {
+      "id": "trunc-number",
+      "db": "voyages",
+      "sql": "SELECT TRUNC(2.57, 1), TRUNC(0.29, 2), TRUNC(1234.5, -2), TRUNC(-7.9), TRUNC(15, -1) FROM DUAL"
+    },
+    {
+      "id": "sysdate",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Planning WHERE dateDep < SYSDATE"
+    },
+    {
+      "id": "nvl-nvl2",
+      "db": "voyages",
+      "sql": "SELECT SUM(NVL(prix, 0)), COUNT(NVL2(prix, 1, NULL)) FROM Carac"
+    },
+    {
+      "id": "decode",
+      "db": "voyages",
+      "sql": "SELECT idV, DECODE(nbEtoiles, 5, 'LUXE', 4, 'BON', 'STD') FROM Voyage"
+    },
+    {
+      "id": "decode-null",
+      "db": "voyages",
+      "sql": "SELECT numCl, DECODE(categorie, NULL, 'SANS', categorie) FROM Client"
+    },
+    {
+      "id": "greatest-least",
+      "db": "voyages",
+      "sql": "SELECT GREATEST(3, 7, 5), LEAST(3, 7, 5), GREATEST(1, NULL) FROM DUAL"
+    },
+    {
+      "id": "mod",
+      "db": "voyages",
+      "sql": "SELECT MOD(11, 4), MOD(-11, 4), MOD(11, -4), MOD(7.5, 2), MOD(7, 0) FROM DUAL"
+    },
+    {
+      "id": "lpad-rpad",
+      "db": "voyages",
+      "sql": "SELECT LPAD('7', 3, '0'), LPAD('abc', 2), LPAD('ab', 7, 'xyz'), RPAD('AB', 5, 'xy'), RPAD(nom, 12, '.') FROM Client WHERE numCl = 2101"
+    },
+    {
+      "id": "initcap",
+      "db": "voyages",
+      "sql": "SELECT INITCAP('jean-paul DUPONT'), INITCAP(nom) FROM Client WHERE numCl = 2101"
+    },
+    {
+      "id": "substr",
+      "db": "voyages",
+      "sql": "SELECT SUBSTR('BARBIER', 0, 3), SUBSTR('BARBIER', -3), SUBSTR('BARBIER', 10), SUBSTR('BARBIER', 2, 0), SUBSTR(nom, 2, 3) FROM Client WHERE numCl = 2101"
+    },
+    {
+      "id": "instr",
+      "db": "voyages",
+      "sql": "SELECT INSTR('BANANA', 'AN'), INSTR('BANANA', 'AN', 1, 2), INSTR('BANANA', 'AN', -1, 2), INSTR('BANANA', 'X') FROM DUAL"
+    },
+    {
+      "id": "to-number",
+      "db": "voyages",
+      "sql": "SELECT TO_NUMBER('12.5') * 2, TO_NUMBER(' -3 ') FROM DUAL"
+    },
+    {
+      "id": "to-number-invalid",
+      "db": "voyages",
+      "sql": "SELECT TO_NUMBER('1,5') FROM DUAL"
+    },
+    {
+      "id": "concat-null",
+      "db": "voyages",
+      "sql": "SELECT nom || ' ' || adresse FROM Client WHERE numCl = 2102"
+    },
+    {
+      "id": "concat-number",
+      "db": "voyages",
+      "sql": "SELECT 'N' || 0.5 || '-' || 3 FROM DUAL"
+    },
+    {
+      "id": "empty-string-is-null",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Client WHERE '' IS NULL"
+    },
+    {
+      "id": "empty-string-compare",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Client WHERE adresse <> ''"
+    },
+    {
+      "id": "like-case-sensitive",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM OptionV WHERE libelle LIKE '%Visite%'"
+    },
+    {
+      "id": "like-upper",
+      "db": "voyages",
+      "sql": "SELECT code FROM OptionV WHERE libelle LIKE 'VISITE%'"
+    },
+    {
+      "id": "order-asc-nulls-last",
+      "db": "voyages",
+      "sql": "SELECT numCl, categorie FROM Client WHERE numCl IN (2101, 2105, 2113) ORDER BY categorie"
+    },
+    {
+      "id": "order-desc-nulls-first",
+      "db": "voyages",
+      "sql": "SELECT numCl, categorie FROM Client WHERE numCl IN (2101, 2105, 2113) ORDER BY categorie DESC"
+    },
+    {
+      "id": "order-multi",
+      "db": "voyages",
+      "sql": "SELECT numCl, ville, categorie FROM Client ORDER BY ville, categorie DESC, numCl"
+    },
+    {
+      "id": "minus",
+      "db": "airbase",
+      "sql": "SELECT numPil FROM Pilote MINUS SELECT numPil FROM Vol"
+    },
+    {
+      "id": "fetch-first",
+      "db": "voyages",
+      "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif, idV, dateDep FETCH FIRST 3 ROWS ONLY"
+    },
+    {
+      "id": "offset-fetch",
+      "db": "voyages",
+      "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif, idV, dateDep OFFSET 2 ROWS FETCH NEXT 3 ROWS ONLY"
+    },
+    {
+      "id": "fetch-first-row",
+      "db": "voyages",
+      "sql": "SELECT MIN(tarif) FROM Planning FETCH FIRST ROW ONLY"
+    },
+    {
+      "id": "dual",
+      "db": "voyages",
+      "sql": "SELECT 1 + 1 FROM DUAL"
+    },
+    {
+      "id": "all-empty-subquery",
+      "db": "airbase",
+      "sql": "SELECT COUNT(*) FROM Pilote WHERE salaire > ALL (SELECT salaire FROM Pilote WHERE 1 = 0)"
+    },
+    {
+      "id": "rownum",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Planning WHERE ROWNUM <= 3"
+    },
+    {
+      "id": "outer-join-plus",
+      "db": "airbase",
+      "sql": "SELECT P.numPil, V.numVol FROM Pilote P, Vol V WHERE P.numPil = V.numPil(+) AND P.numPil = 300"
+    },
+    {
+      "id": "group-by-strict",
+      "db": "airbase",
+      "sql": "SELECT adresse, nomPil FROM Pilote GROUP BY adresse"
+    },
+    {
+      "id": "aggregate-without-group-by",
+      "db": "airbase",
+      "sql": "SELECT nomPil, COUNT(*) FROM Pilote"
+    },
+    {
+      "id": "table-alias-as",
+      "db": "airbase",
+      "sql": "SELECT V.numVol FROM Vol AS V WHERE numVol = 1"
+    },
+    {
+      "id": "double-quoted-string",
+      "db": "airbase",
+      "sql": "SELECT COUNT(*) FROM Pilote WHERE nomPil = \"MARTIN\""
+    },
+    {
+      "id": "varchar-compared-to-date",
+      "db": "airbase",
+      "sql": "SELECT COUNT(*) FROM Vol WHERE heureDep > TO_DATE('18', 'HH24')"
+    },
+    {
+      "id": "strict-ok-group-expression",
+      "db": "voyages",
+      "sql": "SELECT EXTRACT(YEAR FROM dateDep) + 1, COUNT(*) FROM Planning GROUP BY EXTRACT(YEAR FROM dateDep)"
+    },
+    {
+      "id": "strict-ok-qualified-column",
+      "db": "airbase",
+      "sql": "SELECT P.adresse, COUNT(*) FROM Pilote P GROUP BY adresse"
+    },
+    {
+      "id": "strict-ok-aliases-without-as",
+      "db": "airbase",
+      "sql": "SELECT adresse a, COUNT(*) nb FROM Pilote GROUP BY adresse ORDER BY nb DESC, a"
+    },
+    {
+      "id": "strict-ok-case-on-aggregate",
+      "db": "airbase",
+      "sql": "SELECT CASE WHEN COUNT(*) > 2 THEN 'beaucoup' ELSE 'peu' END FROM Pilote"
+    },
+    {
+      "id": "strict-ok-case-on-group",
+      "db": "airbase",
+      "sql": "SELECT CASE adresse WHEN 'PARIS' THEN 1 ELSE 0 END, COUNT(*) FROM Pilote GROUP BY adresse"
+    },
+    {
+      "id": "strict-ok-window-function",
+      "db": "airbase",
+      "sql": "SELECT nomPil, COUNT(*) OVER (PARTITION BY adresse) FROM Pilote"
+    },
+    {
+      "id": "strict-ok-quoted-alias",
+      "db": "airbase",
+      "sql": "SELECT COUNT(*) AS \"Nombre\" FROM Pilote ORDER BY \"Nombre\""
+    },
+    {
+      "id": "strict-ok-having-all",
+      "db": "airbase",
+      "sql": "SELECT V.numPil FROM Vol V GROUP BY V.numPil HAVING COUNT(*) >= ALL (SELECT COUNT(*) FROM Vol GROUP BY numPil)"
+    },
+    {
+      "id": "strict-ok-scalar-subquery",
+      "db": "airbase",
+      "sql": "SELECT adresse, COUNT(*), (SELECT MAX(salaire) FROM Pilote) FROM Pilote GROUP BY adresse"
+    },
+    {
+      "id": "strict-ok-cast",
+      "db": "airbase",
+      "sql": "SELECT CAST(AVG(salaire) AS NUMBER(8,2)) FROM Pilote"
+    },
+    {
+      "id": "strict-ok-left-outer-join",
+      "db": "airbase",
+      "sql": "SELECT P.numPil, nomPil, COUNT(numVol) FROM Pilote P LEFT OUTER JOIN Vol V ON P.numPil = V.numPil GROUP BY P.numPil, nomPil"
+    },
+    {
+      "id": "strict-ok-uppercase-quoted",
+      "db": "airbase",
+      "sql": "SELECT \"NUMPIL\" FROM Pilote WHERE \"NUMPIL\" < 102"
+    },
+    {
+      "id": "strict-having-column",
+      "db": "airbase",
+      "sql": "SELECT adresse, COUNT(*) FROM Pilote GROUP BY adresse HAVING salaire > 5000"
+    },
+    {
+      "id": "strict-partial-group-by",
+      "db": "airbase",
+      "sql": "SELECT P.numPil, nomPil, COUNT(*) FROM Pilote P JOIN Vol V ON P.numPil = V.numPil GROUP BY P.numPil"
+    },
+    {
+      "id": "strict-group-by-other-table",
+      "db": "airbase",
+      "sql": "SELECT P.numPil FROM Pilote P, Vol V WHERE P.numPil = V.numPil GROUP BY V.numPil"
+    },
+    {
+      "id": "strict-subquery-alias-as",
+      "db": "airbase",
+      "sql": "SELECT * FROM (SELECT adresse FROM Pilote) AS X"
+    },
+    {
+      "id": "strict-quoted-mixed-case",
+      "db": "airbase",
+      "sql": "SELECT \"numPil\" FROM Pilote"
+    },
+    {
+      "id": "round-decimal",
+      "db": "airbase",
+      "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"
+    },
+    {
+      "id": "round-average",
+      "db": "airbase",
+      "sql": "SELECT adresse, ROUND(AVG(salaire), 2), ROUND(AVG(salaire)) FROM Pilote GROUP BY adresse"
+    },
+    {
+      "id": "round-date",
+      "db": "voyages",
+      "sql": "SELECT ROUND(TO_DATE('2004-04-05 11:59:59', 'YYYY-MM-DD HH24:MI:SS')), ROUND(TO_DATE('2004-04-05 12:00:00', 'YYYY-MM-DD HH24:MI:SS')) FROM DUAL"
+    },
+    {
+      "id": "cast-number",
+      "db": "airbase",
+      "sql": "SELECT CAST(AVG(salaire) AS NUMBER(8,2)), CAST(7 / 2 AS INTEGER), CAST(2.5 AS NUMBER(5)), CAST('12.5' AS NUMBER) FROM Pilote"
+    },
+    {
+      "id": "cast-text",
+      "db": "voyages",
+      "sql": "SELECT CAST(0.5 AS VARCHAR2(10)), CAST('A' AS CHAR(3)) || '|', CAST(dateDep AS DATE) FROM Planning WHERE idV = 122 AND dateDep = TO_DATE('2004-04-05', 'YYYY-MM-DD')"
+    },
+    {
+      "id": "hier-levels",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle, LEVEL FROM Theme START WITH idTPere IS NULL CONNECT BY idTPere = PRIOR idT"
+    },
+    {
+      "id": "hier-tree-display-order",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle FROM MODULE START WITH codePere IS NULL CONNECT BY codePere = PRIOR code"
+    },
+    {
+      "id": "hier-without-start-with",
+      "db": "questionnaire",
+      "sql": "SELECT COUNT(*), MAX(LEVEL) FROM Theme CONNECT BY idTPere = PRIOR idT"
+    },
+    {
+      "id": "hier-level-in-connect-by",
+      "db": "questionnaire",
+      "sql": "SELECT libelle FROM Theme START WITH idTPere IS NULL CONNECT BY idTPere = PRIOR idT AND LEVEL <= 2"
+    },
+    {
+      "id": "hier-where-after-hierarchy",
+      "db": "questionnaire",
+      "sql": "SELECT libelle, LEVEL FROM Theme WHERE LEVEL > 1 START WITH idTPere IS NULL CONNECT BY idTPere = PRIOR idT"
+    },
+    {
+      "id": "hier-upward-with-alias",
+      "db": "questionnaire",
+      "sql": "SELECT T.libelle, LEVEL FROM Theme T START WITH T.libelle = 'JOINTURE' CONNECT BY T.idT = PRIOR T.idTPere ORDER BY LEVEL DESC"
+    },
+    {
+      "id": "hier-nocycle",
+      "db": "questionnaire",
+      "sql": "SELECT COUNT(*) FROM Theme START WITH idTPere IS NULL CONNECT BY NOCYCLE idTPere = PRIOR idT"
+    },
+    {
+      "id": "hier-in-subquery",
+      "db": "questionnaire",
+      "sql": "SELECT COUNT(*) FROM Traite WHERE idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idTPere = PRIOR idT)"
+    },
+    {
+      "id": "hier-with-join",
+      "db": "questionnaire",
+      "sql": "SELECT DISTINCT T.libelle FROM Theme T JOIN Traite TQ ON T.idT = TQ.idT START WITH T.libelle = 'JOINTURE' CONNECT BY T.idTPere = PRIOR T.idT"
+    }
+  ]
+}
