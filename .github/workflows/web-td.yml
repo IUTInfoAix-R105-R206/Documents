@@ -21,6 +21,7 @@ on:
       - 'scripts/oracle_compat.py'
       - 'scripts/test-oracle-compat.mjs'
       - 'scripts/test-autocomplete.mjs'
+      - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
       - 'scripts/webtd_canon.py'
@@ -54,6 +55,7 @@ on:
       - 'scripts/oracle_compat.py'
       - 'scripts/test-oracle-compat.mjs'
       - 'scripts/test-autocomplete.mjs'
+      - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
       - 'scripts/webtd_canon.py'
@@ -106,6 +108,10 @@ jobs:
       - name: Logique d'autocomplétion contextuelle
         if: matrix.td == 'r206-td2'
         run: node scripts/test-autocomplete.mjs
+
+      - name: Syntaxe et coloration de l'algèbre
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-algebra.mjs
 
       - name: Génère et vérifie le site (hash Python == hash WASM)
         run: make verify-web-${{ matrix.td }}

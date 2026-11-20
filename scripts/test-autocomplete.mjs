@@ -56,7 +56,32 @@ check("aliasMap JOIN", m.v === "Voyage" && m.r === "Reservation");
 
 // ── Algèbre : opérateurs après := ──
 r = suggest("algebra", "R1 := SEL", SCHEMA);
-check("R1 := SEL -> SELECTION", labels(r)[0] === "SELECTION");
+check("R1 := SEL -> SÉLECTION (graphie française)", labels(r)[0] === "SÉLECTION");
+// Préfixe insensible aux accents et à la casse.
+r = suggest("algebra", "R1 := SÉL", SCHEMA);
+check("R1 := SÉL -> SÉLECTION", labels(r)[0] === "SÉLECTION" && r.word === "SÉL");
+r = suggest("algebra", "R1 := diff", SCHEMA);
+check("R1 := diff -> DIFFÉRENCE", labels(r)[0] === "DIFFÉRENCE");
+// Affectation avec « = » : mêmes propositions qu'après « := ».
+r = suggest("algebra", "R1 = SEL", SCHEMA);
+check("R1 = SEL -> SÉLECTION", labels(r)[0] === "SÉLECTION");
+r = suggest("algebra", "R1 := SELECTION (Client / ville = 'X')\nR2 = ", SCHEMA, true);
+check("R2 = (force) -> opérateurs", labels(r).includes("PROJECTION") && r.items.every((i) => i.kind === "kw"));
+// Mais « = » dans une condition reste une comparaison (saisie libre).
+r = suggest("algebra", "R1 = SELECTION (Client / ville = ", SCHEMA, true);
+check("comparaison « = » -> aucune proposition", r.items.length === 0);
+r = suggest("algebra", "R1 = SELECTION (Client / ville != ", SCHEMA, true);
+check("comparaison « != » -> aucune proposition", r.items.length === 0);
+// Opérateur accentué / affectation « = » : attributs de la bonne relation.
+r = suggest("algebra", "R1 = SÉLECTION (Client / ", SCHEMA, true);
+check("SÉLECTION (Client / -> attributs de Client",
+  JSON.stringify(labels(r)) === JSON.stringify(["NUMCL", "NOM", "VILLE"]));
+check("SÉLECTION (Client -> séparateur « / »", algebraAcceptSuffix("R1 = SÉLECTION (", "table") === "/");
+r = suggest("algebra", "R1 = PROJECTION (Voyage / idV, villeArr)\nR2 = SÉLECTION (R1 / ", SCHEMA, true);
+check("relation définie avec « = » -> ses attributs",
+  JSON.stringify(labels(r)) === JSON.stringify(["IDV", "VILLEARR"]));
+r = suggest("algebra", "R1 = PROJECTION (Voyage / idV)\nR2 = DIFFÉRENCE (", SCHEMA, true);
+check("relation définie avec « = » proposée comme opérande", labels(r).includes("R1"));
 
 // ── Algèbre : relations après ( (en MAJUSCULES) ──
 r = suggest("algebra", "SELECTION (Vo", SCHEMA);
