@@ -64,6 +64,6 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
-git commit -m "Mise à jour du TP (Documents @ $VERSION)"
+git commit -m "Mise à jour du TD (Documents @ $VERSION)"
 git push -u origin HEAD
 echo "✓ Publié dans $REPO_DIR${SUBDIR:+/$SUBDIR} (push effectué)."

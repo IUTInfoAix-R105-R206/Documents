@@ -4,7 +4,7 @@
 Appelé par publish-web-td.sh après la synchronisation rsync (avant commit) :
 construit un en-tête spécifique au TD (titre, lien vers la page GitHub Pages,
 sujet PDF) et conserve le corps générique du README du template web
-("TP SQL en ligne") quand le site est interactif.
+("TD de bases de données en ligne") quand le site est interactif.
 
 Cas gérés :
 - site unique à la racine du dépôt (interactif ou page minimale à lien PDF) ;
@@ -93,16 +93,16 @@ def main():
     if subpages:
         heading = root_meta["heading"] if root_meta else f"{org.split('-')[-1]} - {repo}"
         lines += [f"# {heading}", "",
-                  f"TP de bases de données de l'IUT d'Aix-Marseille ({res_label}).", ""]
+                  f"TD de bases de données de l'IUT d'Aix-Marseille ({res_label}).", ""]
         if root_meta:
             lines.append(f"- **[Page d'accueil du TD]({pages_url})**")
         for page in subpages:
             suffix = f" ([sujet PDF]({page['subdir']}/sujet.pdf))" if page["pdf"] else ""
             lines.append(f"- **[{page['short']}]({pages_url}{page['subdir']}/)**{suffix}")
     elif root_meta:
-        verb = "Faire le TP dans le navigateur" if root_meta["interactive"] else "Ouvrir la page du TD"
+        verb = "Faire le TD dans le navigateur" if root_meta["interactive"] else "Ouvrir la page du TD"
         lines += [f"# {root_meta['heading']}", "",
-                  f"TP de bases de données de l'IUT d'Aix-Marseille ({res_label}).", "",
+                  f"TD de bases de données de l'IUT d'Aix-Marseille ({res_label}).", "",
                   f"- **[{verb}]({pages_url})**"]
         if root_meta["pdf"]:
             lines.append("- [Sujet PDF](sujet.pdf)")

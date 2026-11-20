@@ -1,6 +1,6 @@
 -- V1.0.2
 
--- @title Requêtes avec SQL
+-- @title Interrogation en SQL
 -- @intro Formulez, en SQL, sur la base de données exemple, les requêtes d'interrogation suivantes.
 
 -- @section Requêtes simples
@@ -35,7 +35,7 @@ SELECT DISTINCT numPil, villeDep
 FROM Vol;
 
 -- Q4 - c:1, t:2
--- Quel sont les noms des pilotes domiciliés à Paris ayant un salaire d'au moins 5000 ?
+-- Quels sont les noms des pilotes domiciliés à Paris ayant un salaire d'au moins 5000 ?
 -- @difficulty 1
 -- @tags projection, sélection
 PROMPT "Q4";
@@ -132,7 +132,7 @@ FROM Vol
 WHERE numPil = 204;
 
 -- Q8 - c:1, t:1
--- Combien y a-t-il de vols desservant Paris ?
+-- Combien y a-t-il de vols à destination de Paris ?
 -- @difficulty 1
 -- @tags calcul-vertical
 PROMPT "Q8";
@@ -162,7 +162,7 @@ FROM Pilote
 WHERE adresse = 'MARSEILLE';
 
 -- @section Requêtes complexes
--- @instruction Quand cela possible, formulez les requêtes suivantes de quatre manières différentes (algébrique, prédicative, imbriquée, existentielle).
+-- @instruction Quand cela est possible, formulez les requêtes suivantes de quatre manières différentes (algébrique, prédicative, imbriquée, existentielle).
 
 -- Q11 - c:1, t:3
 -- Donnez les numéros des vols effectués au départ de Nice par des pilotes parisiens.
@@ -530,7 +530,7 @@ WHERE
     );
 
 -- Q18 - c:1, t:7
--- Quels sont les horaires de départ des vols desservant les villes d'arrivée des vols au départ de Paris ?
+-- Quels sont les horaires de départ des vols partant des villes d'arrivée des vols au départ de Paris ?
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, exists
 -- Version algébrique.
@@ -576,7 +576,7 @@ WHERE EXISTS (
 );
 
 -- Q19 - c:2, t:3
--- Quels sont les numéros et noms des pilotes habitant dans les mêmes villes que les pilotes nommés Martin ?
+-- Quels sont les numéros et noms des pilotes habitant dans les mêmes villes que les pilotes nommés Martin (ces derniers exclus) ?
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, exists
 PROMPT "Q19 - Version algébrique";
@@ -627,7 +627,7 @@ WHERE
     );
 
 -- Q20 - c:1, t:1
--- Quels sont les numéros des avions localisés dans la même ville que l'avion numéro 100 ?
+-- Quels sont les numéros des avions localisés dans la même ville que l'avion numéro 100 (celui-ci exclu) ?
 -- @difficulty 2
 -- @tags jointure, imbrication, semi-jointure, exists
 PROMPT "Q20 - Version algébrique";

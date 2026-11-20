@@ -37,7 +37,7 @@ flèche Unicode `→` (utiliser `->`).
 
 | Opérateur | Syntaxe | Effet |
 |-----------|---------|-------|
-| `SELECTION` | `SELECTION (R / condition)` | tuples de `R` vérifiant la condition (booléens `ET/OU/NON`, parenthèses) |
+| `SELECTION` | `SELECTION (R / condition)` | tuples de `R` vérifiant la condition (booléens `ET/OU/NON`, parenthèses) ; une comparaison porte sur une valeur (`capacite > 350`) ou sur deux attributs de `R` (`adresse = villeDep`) |
 | `PROJECTION` | `PROJECTION (R / a1, a2, ...)` | attributs `a1, a2, ...` (ensemble : doublons supprimés) |
 | `RENOMMAGE` | `RENOMMAGE (R / ancien -> nouveau, ...)` | renomme des attributs (données inchangées) |
 | `UNION` | `UNION (R1, R2)` | union ensembliste (relations compatibles) |

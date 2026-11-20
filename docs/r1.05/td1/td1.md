@@ -12,7 +12,7 @@ website: "www.mickael-martin-nevot.com"
 
 # Généralités
 
-Voici la convention de nommage proposé dans cet enseignement :
+Voici la convention de nommage proposée dans cet enseignement :
 
 - **mots clefs** : en lettre capitales (*upper case*) ;
 - **relation** : première lettre de chaque mot en capitale (*pascal case*) ;
@@ -115,7 +115,7 @@ Q3
 : Quels sont les numéros des pilotes en service et les villes de départ de leurs vols ?
 
 Q4
-: Quel sont les noms des pilotes domiciliés à Paris ayant un salaire d'au moins 5000 ?
+: Quels sont les noms des pilotes domiciliés à Paris ayant un salaire d'au moins 5000 ?
 
 ## Utilisation des opérateurs ensemblistes
 
@@ -158,15 +158,15 @@ Q14
 : Quels sont, à l'exception des pilotes nommés Durand, les noms de pilotes en service ?
 
 Q15
-: Quels sont les horaires de départ des vols desservant les villes d'arrivée des vols au
+: Quels sont les horaires de départ des vols partant des villes d'arrivée des vols au
 départ de Paris ?
 
 Q16
 : Quels sont les numéros et noms des pilotes habitant dans les mêmes villes que les pilotes
-nommés Martin ?
+nommés Martin (ces derniers exclus) ?
 
 Q17
-: Quels sont les numéros des avions localisés dans la même ville que l'avion numéro 100 ?
+: Quels sont les numéros des avions localisés dans la même ville que l'avion numéro 100 (celui-ci exclu) ?
 
 ## Requêtes complexes
 

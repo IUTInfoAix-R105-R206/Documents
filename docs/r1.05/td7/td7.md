@@ -19,10 +19,11 @@ Vous pouvez utiliser directement, sans installation ou configuration, l'interpr�
 
 ## Oracle Cloud Free Tier
 
-Mettez en place une solution d'hébergement en ligne d'un SGBD Oracle. Vous pouvez pour cela
+Mettez en place une solution d'hébergement en ligne d'un SGBD Oracle
+([https://www.oracle.com/cloud/free/](https://www.oracle.com/cloud/free/)). Vous pouvez pour cela
 consulter le document `Vade-Mecum mise en place d'un hébergement Oracle Cloud Free Tier`.
 
-Ajouter ensuite une base de données nommée `zenetude-bd`.
+Ajoutez ensuite une base de données nommée `zenetude-bd`.
 
 # Tutoriel SQL
 
@@ -32,7 +33,7 @@ Répondez au tutoriel SQL, jusqu'à la question 16 incluse :
 
 # Rappel : Généralités
 
-Voici la convention de nommage proposé dans cet enseignement :
+Voici la convention de nommage proposée dans cet enseignement :
 
 - **mots clefs** : en lettre capitales (*upper case*) ;
 - **relation** : première lettre de chaque mot en capitale (*pascal case*) ;

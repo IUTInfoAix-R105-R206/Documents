@@ -1024,7 +1024,7 @@ web-td1-algebre: ## Génère le site web d'algèbre du TD1 R1.05 (output/web/td1
 		--data-dir docs/shared/data/airbase \
 		--output $(OUTPUT_DIR)/web/td1-algebre --verify-out $(OUTPUT_DIR)/web-verify/td1-algebre \
 		--td-id r1.05-td1-algebre --td-label "R1.05 - TD1 (algèbre)" \
-		--title "Requêtes avec le langage algébrique" \
+		--title "L'algèbre relationnelle" \
 		--manifest docs/r1.05/td1/web-td.json --template-dir $(WEB_TD_TEMPLATE) \
 		$(call pdf-arg,$(WEB_TD1_ALGEBRE_PDF))
 

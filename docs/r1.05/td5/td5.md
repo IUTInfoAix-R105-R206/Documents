@@ -36,7 +36,7 @@ Q1
 : Définissez précisément les objectifs de l'application.
 
 Q2
-: Etablissez le dictionnaire de données.
+: Établissez le dictionnaire de données.
 
 Q3
 : Proposez le schéma conceptuel de l'application.
@@ -84,7 +84,7 @@ Q7
 : Définissez précisément les objectifs de l'application.
 
 Q8
-: Etablissez le dictionnaire de données.
+: Établissez le dictionnaire de données.
 
 Q9
 : Proposez le schéma conceptuel correspondant.
@@ -97,7 +97,7 @@ Q11
 
 # Exercice n° 3 : association sportive de course de fond
 
-Une association sportive de course de fonds souhaite informatiser sa gestion réalisée manuellement. Le
+Une association sportive de course de fond souhaite informatiser sa gestion réalisée manuellement. Le
 travail du secrétaire de l'association est d'enregistrer les nouveaux adhérents. Pour cela, il établit une
 fiche sur laquelle sont notés les numéro, nom, prénom, date de naissance, adresse précise (bâtiment, n°
 et rue, ville, code postal), n° de téléphone de l'adhérent et sa catégorie ainsi que la date d'inscription et
@@ -144,7 +144,7 @@ Adhérent : & Nom Course & Année & Temps & Place \\
 \midrule
 Pierre Dumont & Marseille-Cassis & 2005 & 1h 40' 08'' & 120 \\
  & Marseille-Cassis & 2006 & 1h 32' 30'' & 85 \\
- & Les bacons de Cézanne & 2005 & 0h 31' 23'' & 12 \\
+ & Les Balcons de Cézanne & 2005 & 0h 31' 23'' & 12 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -153,7 +153,7 @@ Q12
 : Définissez précisément les objectifs de l'application.
 
 Q13
-: Etablissez le dictionnaire de données.
+: Établissez le dictionnaire de données.
 
 Q14
 : Proposez le schéma conceptuel de l'application.
@@ -259,7 +259,7 @@ Q17
 : Définissez précisément les objectifs de l'application.
 
 Q18
-: Etablissez le dictionnaire de données.
+: Établissez le dictionnaire de données.
 
 Q19
 : Proposez le schéma conceptuel correspondant.
@@ -284,7 +284,7 @@ Q21
 
 La société Outils Services loue des outils à ses clients. Actuellement le système d'information
 fonctionne à partir de fiches ; ainsi, on trouve la fiche client contenant un n° de client, son nom,
-son adresse et son n° de téléphone ; les fiches emprunts numérotés par ordre croissant comporte
+son adresse et son n° de téléphone ; les fiches emprunts numérotées par ordre croissant comportent
 la date de l'emprunt, la date de retour, le n° du client, et la liste des outils empruntés (eux aussi
 repérés par un n°).
 
@@ -305,4 +305,4 @@ Un entretien n'est défini que dans la mesure où un outil répertorié doit le 
 ont tous un libellé différent. Certains outils sont achetés neufs et sont immédiatement proposés.
 
 Q22
-: Etablir le schéma entité association de cette application.
+: Établir le schéma entité association de cette application.

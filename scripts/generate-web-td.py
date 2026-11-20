@@ -316,9 +316,16 @@ def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, t
                 has_query = any(is_query(v.get("sql", "")) for v in item.get("variants", []))
                 # En-tête sans SQL, question LDD/LMD/LCT (non-SELECT), ou marquée
                 # « de cours » → non évaluable (énoncé seul).
-                if not has_query or num in theory:
+                has_sql = any(v.get("sql", "").strip() for v in item.get("variants", []))
+                if num in theory or not has_sql:
                     items_out.append(theory_entry(
                         item, "Question de cours - pas d'auto-évaluation."))
+                    continue
+                if not has_query:
+                    # LDD / LMD / LCT (ALTER, CREATE, INSERT, COMMIT…) : pas de résultat à comparer.
+                    items_out.append(theory_entry(
+                        item, "Modification du schéma ou des données (LDD/LMD) : pas d'auto-évaluation ; "
+                              "exécutez-la sous Oracle."))
                     continue
                 # Requête Oracle non transposable : tolérée si déclarée, sinon erreur.
                 try:

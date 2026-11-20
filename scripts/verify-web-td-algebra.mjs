@@ -2,7 +2,9 @@
 // hashes de questions.json (chemin navigateur).
 //
 // Rejoue chaque bloc de référence (solutions.json) à travers le algebra.js +
-// canon.js + sql.js LIVRÉS, et compare c/t + hashesSorted à questions.json.
+// canon.js + engine.js (moteur du navigateur, mode « algebra ») + sql.js LIVRÉS, et
+// compare c/t + hashesSorted à questions.json. Passer par engine.js garantit que le
+// SQL compilé s'exécute comme dans la page (aucune règle SQL/Oracle ne s'y applique).
 //
 // Usage : node scripts/verify-web-td-algebra.mjs <site_dir> <verify_dir>
 
@@ -22,26 +24,21 @@ const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 
 const { compileAlgebra } = await import(resolve(site, "js/algebra.js"));
 const { hashResult } = await import(resolve(site, "js/canon.js"));
-const initSqlJs = require(resolve(site, "vendor/sqljs/sql-wasm.js"));
-const SQL = await initSqlJs({ locateFile: () => resolve(site, "vendor/sqljs/sql-wasm.wasm") });
-
-function reg(db) { db.create_function("TO_DATE", (v, f) => v); }
+// Moteur LIVRÉ (engine.js) : sql.js en global et fetch des fichiers du site, comme dans
+// la page ; engine.js résout vendor/sqljs/ relativement au répertoire du site.
+globalThis.initSqlJs = require(resolve(site, "vendor/sqljs/sql-wasm.js"));
+globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(site, p), "utf8") });
+process.chdir(site);
+const engine = await import(resolve(site, "js/engine.js"));
 
 const questions = readJson(resolve(site, "questions.json"));
 const catalog = questions.database.catalog;
-const master = new SQL.Database(); reg(master);
-master.run(readFileSync(resolve(site, "data/schema.sql"), "utf8"));
-const ins = readFileSync(resolve(site, "data/insert.sql"), "utf8");
-if (ins.trim()) master.run(ins);
-const snap = master.export(); master.close();
+await engine.initEngine(questions.database.schemaFile, questions.database.insertFile);
 
 function runQuery(sql) {
-  const db = new SQL.Database(snap); reg(db);
-  try {
-    let cols = [], rows = [];
-    for (const stmt of db.iterateStatements(sql)) { cols = stmt.getColumnNames(); rows = []; while (stmt.step()) rows.push(stmt.get()); }
-    return { cols, rows };
-  } finally { db.close(); }
+  const r = engine.runQuery(sql, "algebra");
+  if (r.error) throw new Error(r.error);
+  return r;
 }
 
 const qById = new Map();

@@ -109,7 +109,7 @@ répondez aux questions suivantes en justifiant vos réponses.
 
     - Combien de marques a un morceau de disque ?
     - Combien d'auteurs a un morceau de disque au plus et au moins ?
-    - A combien de morceaux de disque une œuvre donne-t-elle lieu au plus et au moins ?
+    - À combien de morceaux de disque une œuvre donne-t-elle lieu au plus et au moins ?
     - Un orchestre est-il nécessairement enregistré ?
     - Combien de rôles une personne peut-elle tenir au plus et au moins ?
     - Combien de rôles une personne peut-elle tenir au plus et au moins dans le même morceau ?
@@ -126,14 +126,14 @@ Q10
 : En vous appuyant sur le schéma « GESTION ARTISTIQUE 2 » (voir `figure~\ref{fig:ga2}`{=latex}),
 répondez aux questions suivantes en justifiant vos réponses.
 
-    - Combien y a t-il d'interprétations (au plus et au moins) pour un N° d'enregistrement donné ?
-    - Combien y a t-il de rôles (au plus et au moins) pour un N° d'enregistrement donné ?
+    - Combien y a-t-il d'interprétations (au plus et au moins) pour un N° d'enregistrement donné ?
+    - Combien y a-t-il de rôles (au plus et au moins) pour un N° d'enregistrement donné ?
     - Qu'est-ce qui correspond à un enregistrement donné par le TA interprétation ?
-    - Combien y a t-il d'interprétations (au plus et au moins) pour enregistrement donné et
+    - Combien y a-t-il d'interprétations (au plus et au moins) pour enregistrement donné et
       un morceau de musique donné ?
-    - Combien y a t-il d'interprétation (au plus et au moins) pour enregistrement donné, une
+    - Combien y a-t-il d'interprétations (au plus et au moins) pour enregistrement donné, une
       personne donnée et un morceau de musique donné ?
-    - Combien y a t-il d'enregistrements (au plus et au moins) pour une interprétation
+    - Combien y a-t-il d'enregistrements (au plus et au moins) pour une interprétation
       donnée ?
 
 # Exercice n° 4 : gestion sportive

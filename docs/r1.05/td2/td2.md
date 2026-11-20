@@ -28,7 +28,9 @@ suivantes :
 `STAGE` ([TYPE\_F]{.pk} : D\_TYPE\_F, NOMAV : D\_NOMAV, CATEGORIE : D\_CATEGORIE)
 ::::
 
-où les clés primaires sont soulignées et les clés étrangères sont en italique gras.
+où les clefs primaires sont soulignées et les clefs étrangères en italique suivies d'un #.
+Le jeu de données de cet exercice (page web du TD) est propre au TD2 : ses attributs sont nommés
+en majuscules (`NUMPIL`, `ADR`, `VILLE_DEP`…) et ses valeurs diffèrent de celles du TD1.
 
 La relation `FORMATION` permet de stocker les différentes formations effectuées par les
 pilotes de la compagnie. Le couple (`NUMPIL`, `DATE`) constitue la clé primaire de cette
@@ -65,7 +67,7 @@ Q5
 le nom de ces villes.
 
 Q6
-: Sur quels types d'appareil (`NOMAV`), le pilote Dupont a-t-il reçu une formation ?
+: Sur quels types d'appareil (`NOMAV`) le pilote Dupont a-t-il reçu une formation ?
 
 Q7
 : Quel est le nom des pilotes ayant eu une formation pour tous les types d'appareil ?
@@ -118,7 +120,7 @@ du schéma vous est donnée ci-après.
 ::::
 
 ::: remarques
-- Les clefs primaires sont soulignées et les clefs étrangères sont en gras et en italique.
+- Les clefs primaires sont soulignées et les clefs étrangères en italique suivies d'un #.
 - L'attribut `CODE` dans la relation `APPART` référence la clef primaire de la relation
   `PROPRIO`.
 - Toute personne en contact avec l'agence, qu'elle soit propriétaire et/ou locataire, se
