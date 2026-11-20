@@ -319,10 +319,14 @@ Q19
 
 ```
 R19.1 := SELECTION (Vol / villeDep = 'LYON')
-R19.2 := JOINTURE (Pilote, R19.1 / numPil = numPil)
-R19.3 := PROJECTION (R19.2 / nomPil)
-R19.4 := PROJECTION (Pilote / nomPil)
-R19.5 := DIFFERENCE (R19.4, R19.3)
+R19.2 := PROJECTION (R19.1 / numPil)
+R19.3 := PROJECTION (Pilote / numPil)
+R19.4 := DIFFERENCE (R19.3, R19.2)
+R19.5 := JOINTURE (R19.4, Pilote / numPil = numPil)
+R19.6 := PROJECTION (R19.5 / nomPil)
+-- La différence porte sur numPil (clef), pas sur nomPil : avec deux pilotes
+-- homonymes dont un seul part de Lyon, une différence sur les noms
+-- éliminerait aussi celui qui n'en part pas.
 ```
 
 Q20

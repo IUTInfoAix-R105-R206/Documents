@@ -737,13 +737,18 @@ WHERE numPil <> ALL(
 -- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
 PROMPT "Q22 - V3";
 
-SELECT nomPil
-FROM Pilote
-EXCEPT
-SELECT nomPil
+-- La différence porte sur numPil (clef) et non sur nomPil : sur les noms, un pilote
+-- serait éliminé dès qu'un homonyme part de Lyon.
+SELECT DISTINCT nomPil
 FROM Pilote P
-    INNER JOIN Vol V ON P.numPil = V.numPil
-WHERE villeDep = 'LYON';
+    INNER JOIN (
+        SELECT numPil
+        FROM Pilote
+        EXCEPT
+        SELECT numPil
+        FROM Vol
+        WHERE villeDep = 'LYON'
+    ) R ON P.numPil = R.numPil;
 
 -- Q23 - c:2, t:2
 -- Donnez les numéros et noms des pilotes homonymes.
