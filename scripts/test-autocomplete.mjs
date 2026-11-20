@@ -74,6 +74,23 @@ check("comparaison « = » -> attributs, pas d'opérateurs", eq(labels(r), ["NUM
 r = suggest("algebra", "R1 = SELECTION (Client / ville != n", SCHEMA);
 check("comparaison « != » + n -> NOM, NUMCL", eq(labels(r), ["NUMCL", "NOM"]));
 
+// ── Primes dans les noms de relations (R'4.1) : pas pris pour des chaînes ──
+r = suggest("algebra", "R'1 := PROJECTION (Voyage / idV, villeArr)\nR''2 = SÉLECTION (R'1 / ", SCHEMA, true);
+check("relation R'1 -> ses attributs", eq(labels(r), ["IDV", "VILLEARR"]));
+r = suggest("algebra", "R'1 := PROJECTION (Voyage / idV)\nR2 = UNION (R", SCHEMA);
+check("relation R'1 proposée avec son prime", labels(r).includes("R'1"));
+r = suggest("algebra", "R'1 = SÉLECTION (Voyage / villeArr = 'NICE' ET v", SCHEMA);
+check("condition après un nom avec prime -> attributs", eq(labels(r), ["VILLEARR"]));
+r = suggest("algebra", "R'1 = SEL", SCHEMA);
+check("R'1 = SEL -> SÉLECTION", labels(r)[0] === "SÉLECTION");
+check("vraie chaîne non fermée -> rien", suggest("algebra", "R'1 = SÉLECTION (Voyage / villeArr = 'NI", SCHEMA, true).items.length === 0);
+check("R'1 + relation complète -> séparateur « / »",
+  completionAction("algebra", "R'1 = SÉLECTION (VOYAGE", SCHEMA, true).text === "/");
+// Flèche Unicode → dans RENOMMAGE : nouveau nom libre, puis schéma renommé suivi.
+check("après → : nouveau nom libre", suggest("algebra", "R1 = RENOMMAGE (Voyage / idV → ", SCHEMA, true).items.length === 0);
+r = suggest("algebra", "R1 = RENOMMAGE (Voyage / villeArr → dest)\nR2 = PROJECTION (R1 / ", SCHEMA, true);
+check("RENOMMAGE avec → : schéma renommé", eq(labels(r), ["IDV", "DATEDEP", "DEST"]));
+
 // ── Au-delà du premier argument (listes, conditions) ──
 r = suggest("algebra", "R1 := PROJECTION (Voyage / idV, ", SCHEMA, true);
 check("PROJECTION 2e attribut -> attributs (pas de relations)", eq(labels(r), ["IDV", "DATEDEP", "VILLEARR"]));

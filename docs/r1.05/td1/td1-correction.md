@@ -367,18 +367,41 @@ Q23
 rencontrées : quels sont les numéros, noms et salaires des pilotes domiciliés dans les
 mêmes villes que les pilotes nommés Martin tout en ayant un salaire supérieur à eux ?
 
+La difficulté : il faut comparer l'adresse **et** le salaire d'un **même** Martin. On
+conserve donc le numéro du Martin (renommé pour ne pas le confondre avec celui du pilote
+recherché) dans les deux résultats intermédiaires, avant de les intersecter.
+
+```
+R23.1 := SELECTION (Pilote / nomPil = 'MARTIN')
+R23.2 := RENOMMAGE (R23.1 / numPil -> numPilMartin, salaire -> salaireMartin)
+R23.3 := PROJECTION (R23.2 / numPilMartin, adresse)
+R23.4 := JOINTURE (Pilote, R23.3 / adresse = adresse)
+-- Pilotes habitant la même ville qu'un nommé Martin.
+R23.5 := PROJECTION (R23.4 / numPil, nomPil, salaire, numPilMartin)
+R23.6 := PROJECTION (R23.2 / numPilMartin, salaireMartin)
+-- Utilisation de >-Jointure, non =-jointure (non équijointure).
+R23.7 := JOINTURE (Pilote, R23.6 / salaire > salaireMartin)
+-- Pilotes gagnant plus qu'un nommé Martin.
+R23.8 := PROJECTION (R23.7 / numPil, nomPil, salaire, numPilMartin)
+-- Même Martin pour la ville et pour le salaire.
+R23.9 := INTERSECTION (R23.5, R23.8)
+R23.10 := PROJECTION (R23.9 / numPil, nomPil, salaire)
+```
+
+Même raisonnement sans renommage :
+
 ```
 R23.1 := SELECTION (Pilote / nomPil = 'MARTIN')
 R23.2 := PROJECTION (R23.1 / numPil, adresse)
 R23.3 := JOINTURE (Pilote, R23.2 / adresse = adresse)
--- Pilotes gagnant plus qu'un nommé Martin.
+-- Pilotes habitant la même ville qu'un nommé Martin.
 R23.4 := PROJECTION (R23.3 / numPil, nomPil, salaire, numPil)
 R23.5 := PROJECTION (R23.1 / numPil, salaire)
 -- Utilisation de >-Jointure, non =-jointure (non équijointure).
 R23.6 := JOINTURE (Pilote, R23.5 / salaire > salaire)
--- Pilotes habitant la même ville qu'un nommé Martin.
-R23.7 := PROJECTION (R23.4 / numPil, nomPil, salaire, numPil)
-R23.8 := INTERSECTION (R23.3, R23.5)
+-- Pilotes gagnant plus qu'un nommé Martin.
+R23.7 := PROJECTION (R23.6 / numPil, nomPil, salaire, numPil)
+R23.8 := INTERSECTION (R23.4, R23.7)
 R23.9 := PROJECTION (R23.8 / numPil, nomPil, salaire)
 ```
 
@@ -386,7 +409,8 @@ Remarque : dans l'hypothèse où cela serait permis, on projette non seulement l
 demandés, `numPil`, `nomPil`, `salaire`, des pilotes recherchés par la requête, mais aussi
 ceux, `numPil`, des pilotes Martin, dans l'ordre des attributs des jointures. De cette
 manière, on tient en compte dans chaque comparaison du salaire et de l'adresse de chaque
-même Martin.
+même Martin. Ce n'est pas permis : `numPil` apparaît deux fois (projection ambiguë), d'où le
+renommage de la version précédente.
 
 Version incorrecte :
 
@@ -396,9 +420,10 @@ R23.2 := PROJECTION (R23.1 / adresse)
 R23.3 := JOINTURE (Pilote, R23.2 / adresse = adresse)
 R23.4 := PROJECTION (R23.3 / numPil, nomPil, salaire)
 R23.5 := PROJECTION (R23.1 / salaire)
-R23.6 := JOINTURE (Pilote, R23.5 / salaire > salaire)
-R23.7 := PROJECTION (R23.4 / numPil, nomPil, salaire)
-R23.8 := INTERSECTION (R23.3, R23.5)
+R23.6 := RENOMMAGE (R23.5 / salaire -> salaireMartin)
+R23.7 := JOINTURE (Pilote, R23.6 / salaire > salaireMartin)
+R23.8 := PROJECTION (R23.7 / numPil, nomPil, salaire)
+R23.9 := INTERSECTION (R23.4, R23.8)
 ```
 
 Remarque : cette requête retourne les pilotes vivant dans les villes où habitent les Martin,
@@ -410,7 +435,8 @@ Autre version incorrecte :
 R23.1 := SELECTION (Pilote / nomPil = 'MARTIN')
 R23.2 := PROJECTION (R23.1 / adresse)
 R23.3 := PROJECTION (R23.1 / salaire)
-R23.4 := JOINTURE (Pilote, R23.2 / adresse = adresse)
-R23.5 := JOINTURE (R23.4, R23.3 / salaire > salaire)
-R23.6 := PROJECTION (R23.5 / numPil, nomPil, salaire)
+R23.4 := RENOMMAGE (R23.3 / salaire -> salaireMartin)
+R23.5 := JOINTURE (Pilote, R23.2 / adresse = adresse)
+R23.6 := JOINTURE (R23.5, R23.4 / salaire > salaireMartin)
+R23.7 := PROJECTION (R23.6 / numPil, nomPil, salaire)
 ```
