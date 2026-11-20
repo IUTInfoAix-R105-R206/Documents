@@ -13,6 +13,7 @@ const SCHEMA = {
 };
 
 let pass = 0, fail = 0;
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const labels = (r) => r.items.map((i) => i.label);
 function check(name, cond) {
   if (cond) { pass++; } else { fail++; console.log(`  ✗ ${name}`); }
@@ -67,11 +68,53 @@ r = suggest("algebra", "R1 = SEL", SCHEMA);
 check("R1 = SEL -> SÉLECTION", labels(r)[0] === "SÉLECTION");
 r = suggest("algebra", "R1 := SELECTION (Client / ville = 'X')\nR2 = ", SCHEMA, true);
 check("R2 = (force) -> opérateurs", labels(r).includes("PROJECTION") && r.items.every((i) => i.kind === "kw"));
-// Mais « = » dans une condition reste une comparaison (saisie libre).
+// Mais « = » dans une condition reste une comparaison : côté droit = attribut (ou valeur libre).
 r = suggest("algebra", "R1 = SELECTION (Client / ville = ", SCHEMA, true);
-check("comparaison « = » -> aucune proposition", r.items.length === 0);
-r = suggest("algebra", "R1 = SELECTION (Client / ville != ", SCHEMA, true);
-check("comparaison « != » -> aucune proposition", r.items.length === 0);
+check("comparaison « = » -> attributs, pas d'opérateurs", eq(labels(r), ["NUMCL", "NOM", "VILLE"]));
+r = suggest("algebra", "R1 = SELECTION (Client / ville != n", SCHEMA);
+check("comparaison « != » + n -> NOM, NUMCL", eq(labels(r), ["NUMCL", "NOM"]));
+
+// ── Au-delà du premier argument (listes, conditions) ──
+r = suggest("algebra", "R1 := PROJECTION (Voyage / idV, ", SCHEMA, true);
+check("PROJECTION 2e attribut -> attributs (pas de relations)", eq(labels(r), ["IDV", "DATEDEP", "VILLEARR"]));
+r = suggest("algebra", "R1 := PROJECTION (Voyage / idV, villeArr, d", SCHEMA);
+check("PROJECTION 3e attribut -> DATEDEP", eq(labels(r), ["DATEDEP"]));
+r = suggest("algebra", "R1 := RENOMMAGE (Voyage / idV -> id, ", SCHEMA, true);
+check("RENOMMAGE 2e paire -> attributs", eq(labels(r), ["IDV", "DATEDEP", "VILLEARR"]));
+r = suggest("algebra", "R1 := RENOMMAGE (Voyage / idV -> ", SCHEMA, true);
+check("RENOMMAGE après -> : nouveau nom libre", r.items.length === 0);
+check("RENOMMAGE 2e attribut complet -> séparateur ' -> '",
+  completionAction("algebra", "R1 := RENOMMAGE (Voyage / idV -> id, villeArr", SCHEMA, true).text === " -> ");
+r = suggest("algebra", "R1 := SELECTION (Voyage / villeArr = 'NICE' ET ", SCHEMA, true);
+check("SÉLECTION après ET -> attributs (pas d'opérateurs)", eq(labels(r), ["IDV", "DATEDEP", "VILLEARR"]));
+r = suggest("algebra", "R1 := SELECTION (Voyage / NON ", SCHEMA, true);
+check("SÉLECTION après NON -> attributs", eq(labels(r), ["IDV", "DATEDEP", "VILLEARR"]));
+r = suggest("algebra", "R1 := SELECTION (Voyage / villeArr = 'NICE' OU (idV > 3 ET v", SCHEMA);
+check("sous-condition parenthésée -> attributs de la relation", eq(labels(r), ["VILLEARR"]));
+r = suggest("algebra", "R1 := SELECTION (Voyage / villeArr = 'NICE' ", SCHEMA, true);
+check("après une comparaison complète -> ET / OU", eq(labels(r), ["ET", "OU"]));
+r = suggest("algebra", "R1 := SELECTION (Voyage / idV > 3 ", SCHEMA, true);
+check("après un nombre -> ET / OU", eq(labels(r), ["ET", "OU"]));
+r = suggest("algebra", "R1 := SELECTION (Voyage / (idV > 3 OU idV < 1) ", SCHEMA, true);
+check("après une sous-condition fermée -> ET / OU", eq(labels(r), ["ET", "OU"]));
+r = suggest("algebra", "R1 := SELECTION (Voyage / villeArr ", SCHEMA, true);
+check("après un attribut (comparateur attendu) -> rien", r.items.length === 0);
+r = suggest("algebra", "R1 := JOINTURE (Client, Reservation / numCl = ", SCHEMA, true);
+check("JOINTURE côté droit -> attributs des deux relations", eq(labels(r), ["NUMCL", "NOM", "VILLE", "IDV", "DATERES"]));
+r = suggest("algebra", "R1 := JOINTURE (Client, Reservation / numCl = numCl ", SCHEMA, true);
+check("JOINTURE après une égalité -> ET seulement", eq(labels(r), ["ET"]));
+r = suggest("algebra", "R1 := JOINTURE (Client, Reservation / numCl = numCl ET d", SCHEMA);
+check("JOINTURE 2e condition -> attributs", eq(labels(r), ["DATERES"]));
+r = suggest("algebra", "R1 := DIVISION (Reservation, ", SCHEMA, true);
+check("DIVISION 2e relation -> relations", labels(r).includes("CLIENT") && r.items.every((i) => i.kind === "table" || i.kind === "rel"));
+r = suggest("algebra", "R1 := PROJECTION (Voyage / idV)\nR2 := UNION (R1, ", SCHEMA, true);
+check("UNION 2e relation -> relations dont R1", labels(r).includes("R1") && labels(r).includes("VOYAGE"));
+r = suggest("algebra", "R1 := SELECTION (Voyage / idV > 3)\n", SCHEMA, true);
+check("début de ligne (nom à affecter) -> rien", r.items.length === 0);
+r = suggest("algebra", "R1 := SELECTION (Voyage / idV > 3) ", SCHEMA, true);
+check("après l'expression fermée -> rien", r.items.length === 0);
+check("parenthèse dans une chaîne ignorée",
+  eq(labels(suggest("algebra", "R1 := SELECTION (Voyage / villeArr = '(' ET ", SCHEMA, true)), ["IDV", "DATEDEP", "VILLEARR"]));
 // Opérateur accentué / affectation « = » : attributs de la bonne relation.
 r = suggest("algebra", "R1 = SÉLECTION (Client / ", SCHEMA, true);
 check("SÉLECTION (Client / -> attributs de Client",
@@ -127,7 +170,6 @@ check("début d'expression -> opérateurs relationnels sans ET/OU/NON",
   !suggest("algebra", "R1 := ", SCHEMA, true).items.some((i) => ["ET", "OU", "NON"].includes(i.label)));
 
 // ── contextAttributes : attributs de l'opérande courant (table de base ET relation intermédiaire) ──
-const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 check("SELECTION(Voyage/ -> attributs de Voyage",
   eq(contextAttributes("R1 := SELECTION(Voyage/", SCHEMA), ["idV", "dateDep", "villeArr"]));
 check("SELECTION(Client/ -> attributs de Client",
