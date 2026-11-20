@@ -77,10 +77,36 @@ check("SQL produit : <> (et jamais !=)", !sqlOf("R1 := SELECTION (Avion / capaci
 error("« ! » seul refusé", "R1 := SELECTION (Avion / capacite ! 1)", "caractère inattendu « ! »");
 error("message du comparateur attendu", "R1 := SELECTION (Avion / capacite 1)", "(= <> != < > <= >=)");
 
+// ── Notation des documents Word : primes et flèche Unicode ──
+same("noms avec primes (R'4.1, R''6.1)",
+  "R'4.1 = SÉLECTION (Pilote / adresse = 'PARIS' ET salaire >= 5000)\nR''4.2 = PROJECTION (R'4.1 / nomPil)",
+  "R4.1 := SELECTION (Pilote / adresse = 'PARIS' ET salaire >= 5000)\nR4.2 := PROJECTION (R4.1 / nomPil)");
+same("prime collé puis chaîne après un comparateur",
+  "R'1=SÉLECTION (Pilote / nomPil='MARTIN')",
+  "R1 := SELECTION (Pilote / nomPil = 'MARTIN')");
+check("R'1 et R1 sont deux relations distinctes",
+  sqlOf("R1 = PROJECTION (Pilote / numPil)\nR'1 = PROJECTION (Pilote / nomPil)\nR2 = PROJECTION (R1 / numPil)").includes("SELECT"));
+same("flèche → = ->",
+  "R1 = RENOMMAGE (Pilote / numPil → np, nomPil→nm)",
+  "R1 := RENOMMAGE (Pilote / numPil -> np, nomPil -> nm)");
+error("chaîne non terminée toujours signalée", "R1 := SELECTION (Pilote / nomPil = 'MARTIN)", "chaîne non terminée");
+
+// ── Une relation n'est affectée qu'une fois ──
+error("relation affectée deux fois",
+  "R15.3 = PROJECTION (Vol / heureDep)\nR15.3 = PROJECTION (R15.3 / heureDep)",
+  "relation « R15.3 » déjà définie ligne 1");
+error("affectation en double, casse et accents ignorés",
+  "Résultat = PROJECTION (Vol / heureDep)\nRESULTAT = PROJECTION (Vol / villeDep)",
+  "déjà définie ligne 1");
+error("primes distincts mais même nom refusé", "R'1 = Pilote\nR'1 = Vol", "« R'1 » déjà définie");
+
 // ── Coloration ──
 const hl = highlightAlgebra("R1 = SÉLECTION (Avion / capacite != 350) -- c");
 check("coloration : SÉLECTION mot-clé", hl.includes('<span class="tok-keyword">SÉLECTION</span>'), hl);
 check("coloration : != comparateur", hl.includes('<span class="tok-punct">!=</span>'), hl);
+const hlp = highlightAlgebra("R'4.1 = RENOMMAGE (R / a → b) ET x = 'NICE'");
+check("coloration : prime dans le nom (pas une chaîne)", hlp.startsWith("R'4.1 ") && hlp.includes('<span class="tok-string">\'NICE\'</span>'), hlp);
+check("coloration : flèche →", hlp.includes('<span class="tok-punct">→</span>'), hlp);
 check("coloration : sélection (minuscules) non mot-clé",
   !highlightAlgebra("R1 := sélection (A / x = 1)").includes("tok-keyword"));
 

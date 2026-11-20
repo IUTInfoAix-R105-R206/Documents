@@ -21,20 +21,26 @@ R2 := PROJECTION (R1 / numAv, nomAv)
 |--------------------|------------------------------------|-----------------------------|
 | Affectation        | `:=` ou `=`                        | `R1 := ...`, `R1 = ...`     |
 | Opérateurs         | MAJUSCULES, avec ou sans accent    | `SÉLECTION` ou `SELECTION`, `DIFFÉRENCE` ou `DIFFERENCE` |
-| Renommage (flèche) | `->`                               | `numPil -> numPil2`         |
+| Renommage (flèche) | `->` ou `→`                        | `numPil -> numPil2`         |
 | Booléens           | `ET`, `OU`, `NON`                  | `a > 1 ET b = 2`            |
 | Comparateurs       | `=`  `<>` (ou `!=`)  `<`  `>`  `<=`  `>=` | `salaire >= 5000`     |
 | Chaînes            | apostrophes `'...'`                | `'NICE'`                    |
 | Heures             | `HH:MM` (sans apostrophes)         | `heureDep >= 18:00`         |
 | Commentaires       | `--` jusqu'en fin de ligne         | `-- pilotes en service`     |
-| Noms de relations  | `R1`, `R2`, `R2.1` (lettres/chiffres/`.`) | `R12.3`             |
+| Noms de relations  | `R1`, `R2.1`, `R'4.1`, `R''6.1` (lettres, chiffres, `.`, primes `'`) | `R12.3` |
 
 Les accents sont libres : `SÉLECTION` et `SELECTION` désignent le même opérateur, et
 un nom de relation ou d'attribut accentué (`durée`) désigne le même que sans accent
 (`duree`), à la casse près.
 
+Une apostrophe **collée** à un nom est un prime (`R'4.1`) ; une chaîne s'ouvre après un
+comparateur ou un espace (`nomPil = 'MARTIN'`).
+
+Chaque relation n'est **affectée qu'une fois** : réutiliser un nom (`R15.3 = …` deux fois)
+est refusé, pour éviter qu'une étape en écrase une autre sans le dire.
+
 Sont **rejetés** (avec message d'aide) : les opérateurs en minuscules (`sélection`),
-`AND/OR/NOT` à la place de `ET/OU/NON`, la flèche Unicode `→` (utiliser `->`).
+`AND/OR/NOT` à la place de `ET/OU/NON`, une relation affectée deux fois.
 
 ## Opérateurs
 
@@ -76,6 +82,7 @@ R3 := PROJECTION (R2 / numPil)
 ## Erreurs fréquentes signalées
 
 - `opérateur « sélection » : écrivez-le en majuscules : SÉLECTION (ou SELECTION)`
+- `relation « R15.3 » déjà définie ligne 3 : donnez un nouveau nom à chaque relation`
 - `attribut « numPil » ambigu (présent 2 fois, typiquement après une JOINTURE)…`
 - `UNION impossible : N attribut(s) à gauche mais M à droite`
 - `relation « Rx » non définie`
