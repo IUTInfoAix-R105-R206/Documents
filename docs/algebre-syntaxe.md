@@ -19,19 +19,22 @@ R2 := PROJECTION (R1 / numAv, nomAv)
 
 | Élément            | Forme                              | Exemple                     |
 |--------------------|------------------------------------|-----------------------------|
-| Affectation        | `:=`                               | `R1 := ...`                 |
-| Opérateurs         | MAJUSCULES, sans accent            | `SELECTION`, `DIFFERENCE`   |
+| Affectation        | `:=` ou `=`                        | `R1 := ...`, `R1 = ...`     |
+| Opérateurs         | MAJUSCULES, avec ou sans accent    | `SÉLECTION` ou `SELECTION`, `DIFFÉRENCE` ou `DIFFERENCE` |
 | Renommage (flèche) | `->`                               | `numPil -> numPil2`         |
 | Booléens           | `ET`, `OU`, `NON`                  | `a > 1 ET b = 2`            |
-| Comparateurs       | `=`  `<>`  `<`  `>`  `<=`  `>=`     | `salaire >= 5000`           |
+| Comparateurs       | `=`  `<>` (ou `!=`)  `<`  `>`  `<=`  `>=` | `salaire >= 5000`     |
 | Chaînes            | apostrophes `'...'`                | `'NICE'`                    |
 | Heures             | `HH:MM` (sans apostrophes)         | `heureDep >= 18:00`         |
 | Commentaires       | `--` jusqu'en fin de ligne         | `-- pilotes en service`     |
 | Noms de relations  | `R1`, `R2`, `R2.1` (lettres/chiffres/`.`) | `R12.3`             |
 
-Sont **rejetés** (avec message d'aide) : `=` pour l'affectation, les opérateurs en
-minuscules ou accentués (`sélection`), `AND/OR/NOT` à la place de `ET/OU/NON`, la
-flèche Unicode `→` (utiliser `->`).
+Les accents sont libres : `SÉLECTION` et `SELECTION` désignent le même opérateur, et
+un nom de relation ou d'attribut accentué (`durée`) désigne le même que sans accent
+(`duree`), à la casse près.
+
+Sont **rejetés** (avec message d'aide) : les opérateurs en minuscules (`sélection`),
+`AND/OR/NOT` à la place de `ET/OU/NON`, la flèche Unicode `→` (utiliser `->`).
 
 ## Opérateurs
 
@@ -72,8 +75,7 @@ R3 := PROJECTION (R2 / numPil)
 
 ## Erreurs fréquentes signalées
 
-- `Utilisez « := » pour l'affectation (et non « = »)`
-- `opérateur « sélection » : écrivez-le en majuscules sans accent : SELECTION`
+- `opérateur « sélection » : écrivez-le en majuscules : SÉLECTION (ou SELECTION)`
 - `attribut « numPil » ambigu (présent 2 fois, typiquement après une JOINTURE)…`
 - `UNION impossible : N attribut(s) à gauche mais M à droite`
 - `relation « Rx » non définie`
