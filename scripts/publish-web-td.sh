@@ -33,17 +33,20 @@ if [ ! -f "$SITE_DIR/sujet.pdf" ]; then
   PDF_KEEP=(--exclude 'sujet.pdf')
 fi
 
+# --checksum : rsync compare sinon taille + date à la seconde près. Un dépôt cloné
+# et un site généré dans la même seconde, avec une empreinte remplacée par une
+# autre de même longueur, laissaient l'ancien questions.json en place.
 if [ -n "$SUBDIR" ]; then
   # Site dans un sous-dossier ; workflow + .nojekyll restent à la racine.
   mkdir -p "$REPO_DIR/$SUBDIR"
-  rsync -a --delete --exclude '.git/' --exclude '.github/' "${PDF_KEEP[@]}" "$SITE_DIR"/ "$REPO_DIR/$SUBDIR"/
+  rsync -a --checksum --delete --exclude '.git/' --exclude '.github/' "${PDF_KEEP[@]}" "$SITE_DIR"/ "$REPO_DIR/$SUBDIR"/
   if [ -f "$SITE_DIR/.github/workflows/deploy-pages.yml" ]; then
     mkdir -p "$REPO_DIR/.github/workflows"
     cp "$SITE_DIR/.github/workflows/deploy-pages.yml" "$REPO_DIR/.github/workflows/deploy-pages.yml"
   fi
   touch "$REPO_DIR/.nojekyll"
 else
-  rsync -a --delete --exclude '.git/' "${PDF_KEEP[@]}" "$SITE_DIR"/ "$REPO_DIR"/
+  rsync -a --checksum --delete --exclude '.git/' "${PDF_KEEP[@]}" "$SITE_DIR"/ "$REPO_DIR"/
 fi
 
 # README du dépôt étudiant : en-tête spécifique au TD (titre, lien Pages, sujet
