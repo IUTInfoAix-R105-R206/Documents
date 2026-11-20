@@ -1519,6 +1519,10 @@ const HINTS = [
 // Explication complémentaire à afficher avec une erreur SQL (message SQLite facultatif),
 // ou null.
 export function oracleHint(sql, message = "") {
+  if (/FOREIGN KEY constraint failed/i.test(message)) {
+    return "ORA-02291 / ORA-02292 : contrainte d'intégrité référentielle violée (clé étrangère " +
+      "vers une ligne absente, ou suppression d'une ligne encore référencée).";
+  }
   const fn = /no such function: (\w+)/i.exec(message);
   if (fn) {
     const name = fn[1].toUpperCase();

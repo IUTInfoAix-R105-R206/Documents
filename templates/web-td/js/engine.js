@@ -39,25 +39,51 @@ export async function initEngine(schemaUrl, insertUrl) {
   db.close();
 }
 
-// Exécute le SQL de l'étudiant sur une base fraîche.
+// Garde-fous : sql.js s'exécute dans le fil principal ; une requête sans fin (CTE
+// récursive infinie, produit cartésien énorme) figerait l'onglet. On l'interrompt
+// au-delà de MAX_ROWS lignes produites ou de MAX_MS millisecondes.
+const MAX_ROWS = 100000;
+const MAX_MS = 5000;
+
+// Exécute une requête sur une base fraîche.
+// mode "sql" : SQL écrit par l'étudiant, en syntaxe Oracle → contrôles stricts puis
+//   traduction Oracle → SQLite (oracle-compat.js).
+// mode "algebra" : SQL généré par le compilateur d'algèbre (algebra.js), déjà en SQLite
+//   et hors syntaxe Oracle → exécuté tel quel (identifiants entre guillemets compris).
 // Renvoie { cols, rows } (résultat de la DERNIÈRE instruction) ou { error }.
-export function runQuery(sql) {
+export function runQuery(sql, mode = "sql") {
+  if (!SQL || !snapshot) {
+    return { error: "Le moteur SQL est encore en cours de chargement : réessayez dans un instant." };
+  }
+  const oracle = mode !== "algebra";
   // Contrôles stricts : refuse ce qu'Oracle refuserait (GROUP BY, alias AS, guillemets…).
-  const strict = checkOracle(sql);
+  const strict = oracle ? checkOracle(sql) : null;
   if (strict) return { error: strict };
   const original = sql;
   const db = new SQL.Database(snapshot);
   registerFunctions(db);
+  // Contraintes de clé étrangère appliquées, comme sous Oracle (désactivées par défaut
+  // sous SQLite). Activées après le chargement des données, sur la copie de travail.
+  db.run("PRAGMA foreign_keys = ON");
   try {
     // Traduit la syntaxe Oracle en SQL exécutable par SQLite (voir oracle-compat.js).
-    sql = translateOracle(sql);
+    if (oracle) sql = translateOracle(sql);
+    const started = Date.now();
+    let produced = 0;
     let cols = [];
     let rows = [];
     let sawStatement = false;
     for (const stmt of db.iterateStatements(sql)) {
       cols = stmt.getColumnNames();
       rows = [];
-      while (stmt.step()) rows.push(stmt.get());
+      while (stmt.step()) {
+        rows.push(stmt.get());
+        if (++produced > MAX_ROWS || (produced % 1000 === 0 && Date.now() - started > MAX_MS)) {
+          stmt.free();
+          return { error: `Requête interrompue : plus de ${MAX_ROWS} lignes ou plus de ${MAX_MS / 1000} s ` +
+            "(requête récursive sans fin ou produit cartésien trop grand ?)" };
+        }
+      }
       sawStatement = true;
     }
     if (!sawStatement) return { cols: [], rows: [], empty: true };
@@ -65,7 +91,7 @@ export function runQuery(sql) {
   } catch (e) {
     // Construction Oracle non simulée : ajoute une explication au message SQLite.
     const message = String(e.message || e);
-    const hint = oracleHint(original, message);
+    const hint = oracle ? oracleHint(original, message) : null;
     return { error: message + (hint ? " - " + hint : "") };
   } finally {
     db.close();
