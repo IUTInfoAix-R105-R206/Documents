@@ -1,6 +1,6 @@
 -- V1.0.0
 
--- @title Requêtes avec SQL
+-- @title Interrogation en SQL interprété
 -- @intro Formulez, en SQL, sur la base de données exemple, les requêtes d'interrogation suivantes.
 
 -- @section Expression des projections et sélections
@@ -50,7 +50,7 @@ WHERE
 ORDER BY dateDep ASC;
 
 -- Q4 - c:5, t:8
--- Donnez, triés par ordre décroissant du numéro de client, les numéros, noms, prénoms, code postaux et villes des clients n'habitant ni Paris ni Marseille.
+-- Donnez, triés par ordre décroissant du numéro de client, les numéros, noms, prénoms, codes postaux et villes des clients n'habitant ni Paris ni Marseille.
 -- @difficulty 1
 -- @tags projection, sélection, tri
 PROMPT "Q4 - V1";
@@ -79,7 +79,7 @@ FROM Client
 WHERE adresse IS NULL;
 
 -- @section Expression des jointures
--- @instruction Quand cela possible, formulez les requêtes suivantes de toutes les manières différentes.
+-- @instruction Quand cela est possible, formulez les requêtes suivantes de toutes les manières différentes.
 
 -- Q6 - c:1, t:2
 -- Donnez les identifiants des voyages pour lesquels le client Hubert Marin a fait une réservation.
@@ -188,7 +188,7 @@ WHERE EXISTS (
 -- @remark Comme pour la version imbriquée, la version existentielle ne peut porter que sur la partie Client, car les attributs de la projection proviennent de relations différentes (Voyage et Reservation).
 
 -- Q8 - c:1, t:2
--- Quelles sont les libellés des options proposées pour le voyage d'identifiant 862 ?
+-- Quels sont les libellés des options proposées pour le voyage d'identifiant 862 ?
 -- @difficulty 2
 -- @tags jointure, imbrication, semi-jointure, exists
 -- Version algébrique.
@@ -233,7 +233,7 @@ WHERE EXISTS (
 );
 
 -- Q9 - c:1, t:6
--- Quels sont les libellés d’option proposées pour les voyages réservés par le client Thomas Jarolim ?
+-- Quels sont les libellés d’options proposées pour les voyages réservés par le client Thomas Jarolim ?
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, exists
 -- Version algébrique.
@@ -390,7 +390,7 @@ SELECT MIN(tarif)
 FROM Planning;
 
 -- Q15 - c:2, t:10
--- Donnez les dates de départ et les dates de retour pour les voyages réservés d’identifiant 122.
+-- Donnez les dates de départ et les dates de retour pour les voyages planifiés d’identifiant 122.
 -- @difficulty 2
 -- @tags jointure, calcul-horizontal
 PROMPT "Q15";
@@ -428,7 +428,7 @@ WHERE tarif <= ALL(
 );
 
 -- Q17 - c:4, t:1
--- Quels sont les pays d’arrivée et villes d’arrivée et hôtels ainsi que leurs nombres d’étoiles des voyages réservés les plus cher ? Donnez deux formulations.
+-- Quels sont les pays d’arrivée et villes d’arrivée et hôtels ainsi que leurs nombres d’étoiles des voyages réservés les plus chers ? Donnez deux formulations.
 -- @difficulty 2
 -- @tags jointure, imbrication, calcul-vertical, extrémum
 PROMPT "Q17 - V1";
@@ -506,7 +506,7 @@ WHERE EXISTS (
 );
 
 -- Q19 - c:1, t:1 (35)
--- Donnez, le prix total des options proposées pour les voyages réservés par le client Nicolas Potier.
+-- Donnez le prix total des options proposées pour les voyages réservés par le client Nicolas Potier.
 -- @difficulty 3
 -- @tags jointure, calcul-vertical
 PROMPT "Q19";
@@ -545,7 +545,7 @@ WHERE numCl <> ALL(
     FROM Reservation
 );
 
--- Q21 - c:3, t:14
+-- Q21 - c:3, t:8
 -- Quels sont les identifiants, pays d’arrivée et ville d’arrivée des voyages qui ne sont planifiés à aucune date ?
 -- @difficulty 2
 -- @tags imbrication, anti-jointure
@@ -555,7 +555,7 @@ SELECT idv, paysArr, villeArr
 FROM Voyage
 WHERE idV NOT IN (
     SELECT idV
-    FROM Reservation
+    FROM Planning
 );
 
 -- Version alternative.
@@ -565,7 +565,7 @@ SELECT idv, paysArr, villeArr
 FROM Voyage
 WHERE idV <> ALL(
     SELECT idV
-    FROM Reservation
+    FROM Planning
 );
 
 -- Q22 - c:2, t:6
@@ -596,7 +596,7 @@ WHERE (
 );
 
 -- Q23 - c:2, t:10
--- Quels sont les codes et libellés des options qui ne sont pas proposés dans les voyages pour Chypre ?
+-- Quels sont les codes et libellés des options qui ne sont pas proposées dans les voyages pour Chypre ?
 -- @difficulty 3
 -- @tags jointure, imbrication, anti-jointure
 PROMPT "Q23 - V1";

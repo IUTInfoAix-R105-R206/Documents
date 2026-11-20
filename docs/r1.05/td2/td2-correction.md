@@ -68,7 +68,7 @@ R5.4 := DIVISION (R5.3, R5.1 / NOMAV, NOMAV)
 ```
 
 Q6
-: Sur quels types d'appareil (`NOMAV`), le pilote Dupont a-t-il reçu une formation ?
+: Sur quels types d'appareil (`NOMAV`) le pilote Dupont a-t-il reçu une formation ?
 
 ```
 R6.1 := SELECTION (PILOTE / NOMPIL = 'DUPONT')

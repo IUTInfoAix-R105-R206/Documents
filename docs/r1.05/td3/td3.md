@@ -66,7 +66,7 @@ Considérons la relation R (B, O, I, S, Q, D) où les attributs sont atomiques, 
 de dépendances fonctionnelles suivant : \{S $\to$ D ; I $\to$ B ; I, S $\to$ Q ; B $\to$ O ; D $\to$ S\}
 
 Q6
-: Quelles sont les clefs candidates minimales. Justifiez votre réponse en utilisant les
+: Quelles sont les clefs candidates minimales ? Justifiez votre réponse en utilisant les
 Axiomes d'Armstrong.
 
 Q7
@@ -96,7 +96,7 @@ Q9
 : Quelles sont les dépendances fonctionnelles minimales existant dans R ?
 
 Q10
-: Quelles sont les clefs candidates minimales.
+: Quelles sont les clefs candidates minimales ?
 
 Q11
 : Choisir la meilleure clef primaire en justifiant votre choix.
