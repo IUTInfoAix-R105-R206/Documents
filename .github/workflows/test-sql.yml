@@ -25,6 +25,7 @@ on:
       - 'scripts/td_correction.py'
       - '.sqlfluff'
       - '.sqlfluffignore'
+      - 'requirements.txt'
       - '.github/workflows/test-sql.yml'
   pull_request:
     branches: [main]
@@ -45,6 +46,7 @@ on:
       - 'scripts/td_correction.py'
       - '.sqlfluff'
       - '.sqlfluffignore'
+      - 'requirements.txt'
       - '.github/workflows/test-sql.yml'
 
 jobs:
@@ -57,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install SQLFluff
-        run: pip install sqlfluff==3.3.1
+        run: pip install "$(grep '^sqlfluff' requirements.txt)"
 
       - name: Lint SQL corrections
         run: sqlfluff lint docs/

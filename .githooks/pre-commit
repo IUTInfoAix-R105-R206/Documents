@@ -21,6 +21,6 @@ echo "[pre-commit] SQLFluff fix sur $(echo "$SQL_FILES" | wc -l | tr -d ' ') fic
 
 # Corriger et re-stager chaque fichier
 echo "$SQL_FILES" | while read -r file; do
-    sqlfluff fix --force "$file" 2>/dev/null
+    sqlfluff fix "$file" 2>/dev/null
     git add "$file"
 done

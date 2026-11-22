@@ -58,7 +58,7 @@ FROM Q1;
 PROMPT "Q2";
 
 CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS
-SELECT groupeEt, COUNT(*)
+SELECT groupeEt, COUNT(*) -- noqa: AL03
 FROM Etudiant
 WHERE anneeEt = 2
 GROUP BY groupeEt;
@@ -73,7 +73,7 @@ FROM Q2;
 PROMPT "Q3";
 
 CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS
-SELECT numProf, COUNT(DISTINCT numEt)
+SELECT numProf, COUNT(DISTINCT numEt) -- noqa: AL03
 FROM Enseigne
 GROUP BY numProf;
 
@@ -87,7 +87,7 @@ FROM Q3;
 PROMPT "Q4";
 
 CREATE OR REPLACE VIEW Q4 (discipline, total) AS
-SELECT discipline, SUM(heureCMPrev)
+SELECT discipline, SUM(heureCMPrev) -- noqa: AL03
 FROM Module
 GROUP BY discipline;
 
@@ -104,12 +104,12 @@ WHERE heureCMPrev IS NOT NULL;
 PROMPT "Q5";
 
 CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS
-SELECT code, COUNT(DISTINCT numProf)
+SELECT code, COUNT(DISTINCT numProf) -- noqa: AL03
 FROM Enseigne
 GROUP BY code;
 
 CREATE OR REPLACE VIEW Q52 (code, moyMax) AS
-SELECT code, MAX(moyTest)
+SELECT code, MAX(moyTest) -- noqa: AL03
 FROM Note
 GROUP BY code;
 
@@ -125,11 +125,11 @@ FROM Q51
 PROMPT "Q6";
 
 CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS
-SELECT MIN(moyTest), MAX(moyTest)
+SELECT MIN(moyTest), MAX(moyTest) -- noqa: AL03
 FROM Note
 WHERE code = 'ACSI';
 
-SELECT numEt, moyTest - moyMin, moyTest - moyMax
+SELECT numEt, moyTest - moyMin, moyTest - moyMax -- noqa: AL03
 FROM Note, Q6
 WHERE code = 'ACSI';
 
@@ -139,11 +139,13 @@ WHERE code = 'ACSI';
 -- @tags vue, dml
 PROMPT "Q7";
 
+-- noqa: disable=PRS
 CREATE OR REPLACE VIEW Q7 AS
 SELECT *
 FROM Module
 WHERE discipline IN ('INFORMATIQUE', 'GESTION', 'MATHS')
 WITH CHECK OPTION;
+-- noqa: enable=PRS
 
 INSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('DRO', 'DROIT', 30, NULL, 10, NULL, 'GESTION', 80, 20, 3, 'EGO');
 
@@ -160,6 +162,7 @@ INSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPRea
 -- @tags vue, dml, imbrication, transaction
 PROMPT "Q8 - V1";
 
+-- noqa: disable=LT02,RF03,PRS
 CREATE OR REPLACE VIEW Q8 AS
 SELECT *
 FROM Module M
@@ -169,9 +172,11 @@ WHERE RESP IN (
     WHERE M.code = E.code
 )
 WITH CHECK OPTION;
+-- noqa: enable=LT02,RF03,PRS
 
 PROMPT "Q8 - V2";
 
+-- noqa: disable=PRS
 CREATE OR REPLACE VIEW Q8 AS
 SELECT *
 FROM Module M
@@ -180,6 +185,7 @@ WHERE (code, RESP) IN (
     FROM Enseigne
 )
 WITH CHECK OPTION;
+-- noqa: enable=PRS
 
 -- noqa: disable=all
 ALTER TABLE Enseigne DROP CONSTRAINT fk_Enseignt_code;
@@ -260,6 +266,7 @@ WHERE MPere.code = M.codePere;
 -- @tags jointure, imbrication, groupement, calcul-vertical, sous-requête
 PROMPT "Q11 - V1";
 
+-- noqa: disable=LT02
 WITH T (anneeEt, groupeEt, moyTest, libelle) AS (
     SELECT anneeEt, groupeEt, moyTest, libelle
     FROM Etudiant Et
@@ -286,9 +293,11 @@ WHERE
         )
     )
 GROUP BY groupeEt;
+-- noqa: enable=LT02
 
 PROMPT "Q11 - V2";
 
+-- noqa: disable=LT02
 WITH T (anneeEt, groupeEt, moyTest, libelle) AS (
     SELECT anneeEt, groupeEt, moyTest, libelle
     FROM Etudiant Et
@@ -316,6 +325,7 @@ WHERE
         )
     )
 GROUP BY groupeEt;
+-- noqa: enable=LT02
 
 -- @section Consultation des tables systèmes
 -- @text En lieu et place du schéma relationnel de la base de données exemple, focalisons-nous plutôt à présent sur les vues système suivantes issues du dictionnaire de données Oracle dont un extrait est présenté ci-après :
@@ -358,8 +368,10 @@ END;
 /
 -- noqa: enable=all
 
+-- noqa: disable=LT14
 DELETE FROM Enseigne WHERE code = 'FDD';
 DELETE FROM Module WHERE code IN ('DRO', 'FDD');
+-- noqa: enable=LT14
 
 -- noqa: disable=all
 ALTER TABLE Enseigne DROP CONSTRAINT fk_Enseignt_code;
