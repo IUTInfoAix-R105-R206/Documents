@@ -141,7 +141,7 @@ jobs:
           clone TD4 /tmp/TD4; publish "TD4 (PDF)"     publish-web-td4         WEB_TD4_REPO=/tmp/TD4
           clone TD5 /tmp/TD5; publish "TD5 (PDF)"     publish-web-td5         WEB_TD5_REPO=/tmp/TD5
 
-          # ── R2.06 (org IUTInfoAix-R206) : interactif TD1-5, PDF seul TD6 ──
+          # ── R2.06 (org IUTInfoAix-R206) : interactif TD1-6 ──
           ORG=IUTInfoAix-R206; TOKEN="$PUBLISH_TOKEN_R206"
           printf '\n### R2.06\n' >> "$GITHUB_STEP_SUMMARY"
           clone TD1 /tmp/R206-TD1; publish "TD1 (SQL)"  publish-web-r206-td1 WEB_R206_TD1_REPO=/tmp/R206-TD1
@@ -149,4 +149,4 @@ jobs:
           clone TD3 /tmp/R206-TD3; publish "TD3 (SQL)"  publish-web-r206-td3 WEB_R206_TD3_REPO=/tmp/R206-TD3
           clone TD4 /tmp/R206-TD4; publish "TD4 (SQL)"  publish-web-r206-td4 WEB_R206_TD4_REPO=/tmp/R206-TD4
           clone TD5 /tmp/R206-TD5; publish "TD5 (SQL)"  publish-web-r206-td5 WEB_R206_TD5_REPO=/tmp/R206-TD5
-          clone TD6 /tmp/R206-TD6; publish "TD6 (PDF)"  publish-web-r206-td6 WEB_R206_TD6_REPO=/tmp/R206-TD6
+          clone TD6 /tmp/R206-TD6; publish "TD6 (SQL)"  publish-web-r206-td6 WEB_R206_TD6_REPO=/tmp/R206-TD6

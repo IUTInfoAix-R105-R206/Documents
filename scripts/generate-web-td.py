@@ -313,13 +313,16 @@ def session_entry(parsed, q, data_script):
     entry.update(
         difficulty=q.get("difficulty"), tags=q.get("tags", []),
         expectedLabel=expected_label(q) or None,
-        session={"requires": ["q" + n for n in e["requires"]], "probes": e["probes"], "states": e["states"]},
+        session={"requires": ["q" + n for n in e["requires"]], "mode": e["mode"],
+                 "probes": e["probes"], "states": e["states"]},
     )
+    if "result" in e:          # noté aussi sur le résultat de la dernière interrogation
+        entry.update(e["result"])
     solution = {
         "id": entry["id"], "num": q["num"],
         # Instructions du corrigé, pour l'audit anti-fuite.
         "variants": [s for script in e["variants"] for s in split_script(script)],
-        "session": {"prefix": e["prefix"], "variants": e["variants"]},
+        "session": {"prefix": e["prefix"], "variants": e["variants"], "mode": e["mode"]},
     }
     return entry, solution
 
@@ -348,8 +351,8 @@ def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, t
                     items_out.append(theory_entry(
                         item, "Question de cours - pas d'auto-évaluation."))
                     continue
-                if not has_query and data_script is not None:
-                    # LDD / LMD (ALTER, CREATE, UPDATE, bloc…) : notée sur l'état de la base.
+                if data_script is not None and session_questions.is_session_question(item):
+                    # LDD / LMD (ALTER, CREATE, UPDATE, bloc…) ou dictionnaire : session simulée.
                     entry, solution = session_entry(parsed, item, data_script)
                     items_out.append(entry)
                     solutions.append(solution)
