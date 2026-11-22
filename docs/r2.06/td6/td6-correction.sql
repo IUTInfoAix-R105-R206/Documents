@@ -403,7 +403,7 @@ SELECT object_Name
 FROM User_Objects
 WHERE object_Type = 'TABLE';
 
--- Q14 - c:1, t:20
+-- Q14 - c:1, t:21
 -- Quelles sont les noms des contraintes d'intégrité ?
 -- @difficulty 1
 -- @tags projection
@@ -412,7 +412,7 @@ PROMPT "Q14";
 SELECT constraint_Name
 FROM User_Constraints;
 
--- Q15 - c:1, t:13
+-- Q15 - c:1, t:14
 -- Quelles sont les noms des contraintes d'intégrité définies sur des relations ayant au moins un attribut de type VARCHAR2 de 20 caractères ou plus ?
 -- @difficulty 2
 -- @tags imbrication, sélection
@@ -442,7 +442,7 @@ FROM User_Cons_Columns UCC
             AND UCC.table_Name = UTC.table_Name
 WHERE data_Type = 'NUMBER';
 
--- Q17 - c:3, t:26
+-- Q17 - c:3, t:27
 -- Quels sont les noms des contraintes, les noms attributs sur lesquels elles portent et le type de ces attributs, pour les relations ayant au moins un attribut de type NUMBER ?
 -- @difficulty 2
 -- @tags jointure, imbrication, sélection
