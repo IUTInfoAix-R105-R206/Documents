@@ -75,7 +75,26 @@ same("!= dans une JOINTURE",
   "R1 := RENOMMAGE (Pilote / numPil -> np)\nR2 := JOINTURE (R1, Vol / np <> numPil)");
 check("SQL produit : <> (et jamais !=)", !sqlOf("R1 := SELECTION (Avion / capacite != 1)").includes("!="));
 error("« ! » seul refusé", "R1 := SELECTION (Avion / capacite ! 1)", "caractère inattendu « ! »");
-error("message du comparateur attendu", "R1 := SELECTION (Avion / capacite 1)", "(= <> != < > <= >=)");
+error("message du comparateur attendu", "R1 := SELECTION (Avion / capacite 1)", "(= <> != ≠ < > <= ≤ >= ≥)");
+
+// ── Symboles mathématiques ≠ ≤ ≥ ──
+for (const [sym, ascii] of [["≠", "<>"], ["≤", "<="], ["≥", ">="]]) {
+  const forms = {
+    "nombre": (op) => `R1 := SELECTION (Avion / capacite ${op} 350)`,
+    "chaîne, sans espaces": (op) => `R1 := SELECTION (Avion / localisation${op}'NICE')`,
+    "heure, sans espaces": (op) => `R1 := SELECTION (Vol / heureDep${op}18:00)`,
+    "deux attributs, NON, ET": (op) => `R1 := SELECTION (Vol / NON (villeDep${op}villeArr) ET numVol ${op} 3)`,
+    "JOINTURE": (op) => `R1 := JOINTURE (Pilote, Vol / numPil ${op} numPil)`,
+  };
+  for (const [what, prog] of Object.entries(forms)) same(`${sym} équivaut à ${ascii} (${what})`, prog(sym), prog(ascii));
+  check(`${sym} dans une chaîne reste littéral`, sqlOf(`R1 := SELECTION (Avion / nomAv = '${sym}')`).includes(`'${sym}'`));
+  check(`coloration : ${sym} comparateur`,
+    highlightAlgebra(`R1 := SELECTION (Avion / capacite${sym}350)`).includes(`<span class="tok-punct">${sym}</span>`));
+  error(`${sym} n'est pas une affectation`, `R1 ${sym} Avion`, "« := » (ou « = ») attendu");
+}
+same("≠ en forme décomposée (= + barre combinante)",
+  "R1 := SELECTION (Avion / capacite =\u0338 350)",
+  "R1 := SELECTION (Avion / capacite <> 350)");
 
 // ── Notation des documents Word : primes et flèche Unicode ──
 same("noms avec primes (R'4.1, R''6.1)",

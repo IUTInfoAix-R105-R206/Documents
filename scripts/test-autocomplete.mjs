@@ -91,6 +91,22 @@ check("après → : nouveau nom libre", suggest("algebra", "R1 = RENOMMAGE (Voya
 r = suggest("algebra", "R1 = RENOMMAGE (Voyage / villeArr → dest)\nR2 = PROJECTION (R1 / ", SCHEMA, true);
 check("RENOMMAGE avec → : schéma renommé", eq(labels(r), ["IDV", "DATEDEP", "DEST"]));
 
+// ── Comparateurs ≠ ≤ ≥ : mêmes contextes que <> <= >= ──
+for (const [sym, ascii] of [["≠", "<>"], ["≤", "<="], ["≥", ">="]]) {
+  for (const [what, text] of [
+    ["côté droit", (op) => `R1 = SELECTION (Client / ville ${op} `],
+    ["côté droit collé", (op) => `R1 = SELECTION (Client / ville${op}n`],
+    ["après valeur", (op) => `R1 = SELECTION (Client / numCl${op}3 `],
+    ["après attribut comparé", (op) => `R1 = SELECTION (Client / ville${op}nom `],
+    ["après chaîne collée", (op) => `R1 = SELECTION (Client / ville${op}'NICE' `],
+    ["JOINTURE", (op) => `R1 = JOINTURE (Client, Reservation / numCl ${op} `],
+  ]) {
+    const got = labels(suggest("algebra", text(sym), SCHEMA, true));
+    check(`${sym} (${what}) -> comme ${ascii}`,
+      got.length > 0 && eq(got, labels(suggest("algebra", text(ascii), SCHEMA, true))));
+  }
+}
+
 // ── Au-delà du premier argument (listes, conditions) ──
 r = suggest("algebra", "R1 := PROJECTION (Voyage / idV, ", SCHEMA, true);
 check("PROJECTION 2e attribut -> attributs (pas de relations)", eq(labels(r), ["IDV", "DATEDEP", "VILLEARR"]));
