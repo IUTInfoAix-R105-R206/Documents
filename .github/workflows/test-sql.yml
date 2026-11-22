@@ -70,7 +70,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -145,7 +145,7 @@ jobs:
         id: cache-oracle
         with:
           path: /tmp/docker-oracle-free.tar
-          key: docker-gvenzl-oracle-free-23.5
+          key: docker-gvenzl-oracle-free-23.26.4
 
       - name: Load or pull Oracle Free image
         run: |
@@ -154,8 +154,8 @@ jobs:
             docker load --input /tmp/docker-oracle-free.tar
           else
             echo "Téléchargement de l'image Oracle depuis Docker Hub..."
-            docker pull gvenzl/oracle-free:23.5
-            docker save gvenzl/oracle-free:23.5 --output /tmp/docker-oracle-free.tar
+            docker pull gvenzl/oracle-free:23.26.4
+            docker save gvenzl/oracle-free:23.26.4 --output /tmp/docker-oracle-free.tar
           fi
 
       - name: Start Oracle Free container
@@ -164,7 +164,7 @@ jobs:
             -e ORACLE_PASSWORD=test \
             -e APP_USER=testuser \
             -e APP_USER_PASSWORD=test \
-            gvenzl/oracle-free:23.5
+            gvenzl/oracle-free:23.26.4
           echo "En attente du démarrage d'Oracle Free (~2 min)..."
           for i in $(seq 1 40); do
             docker exec oracle-test healthcheck.sh 2>/dev/null && echo "Oracle prêt." && break || true
