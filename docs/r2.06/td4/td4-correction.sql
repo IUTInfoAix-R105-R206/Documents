@@ -35,7 +35,7 @@ WHERE idT NOT IN (
 -- @tags récursion
 PROMPT "Q3";
 
--- noqa: disable=all
+-- SQLFluff n'analyse pas CONNECT BY suivi de UNION ou INTERSECT : Q3 à Q12 lui sont masquées (commentaire Jinja). {#
 
 SELECT idT, libelle
 FROM Theme
@@ -447,7 +447,8 @@ SELECT idT, libelle FROM AncJointure
 UNION
 SELECT idT, libelle FROM DescJointure;
 
--- noqa: enable=all --- IGNORE ---
+-- #}
+-- noqa: disable=LT01
 
 -- @section Expression des divisions
 
@@ -457,6 +458,7 @@ SELECT idT, libelle FROM DescJointure;
 -- @tags division, not-exists, jointure, groupement, calcul-vertical
 PROMPT "Q13 - Version double NOT EXISTS";
 
+-- noqa: disable=RF03
 SELECT numEt, nom, prenom
 FROM Etudiant Et
 WHERE NOT EXISTS (
@@ -472,6 +474,7 @@ WHERE NOT EXISTS (
                 AND Q.idQ = E.idQ
         )
 );
+-- noqa: enable=RF03
 
 -- @remark Cette requête correspond au paraphrasage "Quels sont les numéros, noms et prénoms des étudiants ayant fait autant de questions du TP numéro 1 qu’il en existe ?"
 
@@ -499,6 +502,7 @@ HAVING COUNT(*) = (
 -- @tags division, not-exists, groupement, calcul-vertical, distinct
 PROMPT "Q14 - Version double NOT EXISTS";
 
+-- noqa: disable=RF03
 SELECT DISTINCT groupe
 FROM Etudiant Et
 WHERE NOT EXISTS (
@@ -512,6 +516,7 @@ WHERE NOT EXISTS (
             AND Et2.typeBAC = Et3.typeBAC
     )
 );
+-- noqa: enable=RF03
 
 -- @remark Cette requête correspond au paraphrasage "Quels sont les groupes d'étudiants pour lesquels il n’existe pas de type de BAC qui ne soit pas représenté ?
 
@@ -596,6 +601,7 @@ WHERE
 -- Version alternative.
 PROMPT "Q16 - V2";
 
+-- noqa: disable=LT02
 SELECT DISTINCT Et.numEt, nom, prenom
 FROM Etudiant Et
     INNER JOIN Evalue E 
@@ -617,6 +623,7 @@ WHERE
                 AND resultat = 'FAUX'
                 AND numTP = 3
 );
+-- noqa: enable=LT02
 
 -- Version alternative.
 PROMPT "Q16 - V3";
@@ -704,6 +711,7 @@ WHERE
 -- Version alternative.
 PROMPT "Q18 - V2";
 
+-- noqa: disable=LT02
 SELECT numEt, nom, prenom
 FROM Etudiant
 WHERE (groupe, typeBAC) IN (
@@ -712,6 +720,7 @@ WHERE (groupe, typeBAC) IN (
     WHERE nom = 'DUJARDIN'
     AND prenom = 'MARIE'
 );
+-- noqa: enable=LT02
 
 -- Q19 - c:3, t:19
 -- Donnez les numéros, noms et prénoms des étudiants ayant réalisés le nombre de variantes demandées pour au moins une Question du TP numéro 2.

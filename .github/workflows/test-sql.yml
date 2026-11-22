@@ -110,13 +110,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Cache apt packages
-        uses: actions/cache@v6
-        with:
-          path: /var/cache/apt/archives
-          key: ${{ runner.os }}-apt-sqlite3-${{ hashFiles('.github/workflows/test-sql.yml') }}
-          restore-keys: ${{ runner.os }}-apt-sqlite3-
-
       - name: Install sqlite3
         run: sudo apt-get install -y sqlite3
 
