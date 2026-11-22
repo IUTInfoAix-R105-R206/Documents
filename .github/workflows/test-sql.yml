@@ -15,6 +15,8 @@ on:
       - 'scripts/generate-sql-report.py'
       - 'scripts/generate-questions.py'
       - 'scripts/verify-oracle-parity.py'
+      - 'scripts/verify-oracle-scripts.py'
+      - 'scripts/oracle-scripts-expected.json'
       - 'scripts/oracle-parity-known.json'
       - 'scripts/oracle-compat-probes.json'
       - 'scripts/generate-web-td.py'
@@ -36,6 +38,8 @@ on:
       - 'scripts/generate-sql-report.py'
       - 'scripts/generate-questions.py'
       - 'scripts/verify-oracle-parity.py'
+      - 'scripts/verify-oracle-scripts.py'
+      - 'scripts/oracle-scripts-expected.json'
       - 'scripts/oracle-parity-known.json'
       - 'scripts/oracle-compat-probes.json'
       - 'scripts/generate-web-td.py'
@@ -185,6 +189,17 @@ jobs:
           ORACLE_DOCKER_CONTAINER: oracle-test
         run: make verify-oracle-parity-local REPORT=parity-oracle.csv
 
+      # Les deux étapes précédentes découpent les corrigés en requêtes : ici, fichiers entiers,
+      # tels quels. Bloquant ; erreurs voulues : scripts/oracle-scripts-expected.json.
+      - name: Oracle - corrigés et données exécutés tels quels
+        if: ${{ !cancelled() }}
+        env:
+          ORACLE_USER: testuser
+          ORACLE_PASS: test
+          ORACLE_SID: FREEPDB1
+          ORACLE_DOCKER_CONTAINER: oracle-test
+        run: make verify-oracle-scripts-local
+
       - name: Upload Oracle results
         uses: actions/upload-artifact@v7
         if: always()
@@ -221,8 +236,13 @@ jobs:
             exit 1
           fi
 
-          # Extraire les lignes avec status=fail (séparateur ;)
-          FAILURES=$(awk -F';' '$4 == "fail"' "$CSV")
+          if ! awk -F';' '$4 == "pass" {ok = 1} END {exit !ok}' "$CSV"; then
+            echo "::error::Aucune requête Oracle n'a réussi."
+            exit 1
+          fi
+
+          # fail : mauvais résultat ; error : erreur ORA/SP2 (séparateur ;)
+          FAILURES=$(awk -F';' '$4 == "fail" || $4 == "error"' "$CSV")
           if [ -n "$FAILURES" ]; then
             echo "::error::Des requêtes Oracle ont échoué :"
             echo "$FAILURES" | while IFS=';' read -r td label dbms st ecols erows acols arows; do

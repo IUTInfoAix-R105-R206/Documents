@@ -1,0 +1,48 @@
+{
+  "_comment": "Erreurs Oracle voulues, contrôlées par scripts/verify-oracle-scripts.py. Ne jamais ajouter une entrée pour masquer un corrigé ou un script de données faux.",
+  "expected": {
+    "r2.06/td1 Q13 - Insertion invalide": {
+      "errors": [
+        "ORA-02290"
+      ],
+      "reason": "insertion invalide demandée par le sujet"
+    },
+    "r2.06/td1 Q14 - Insertion invalide": {
+      "errors": [
+        "ORA-02290"
+      ],
+      "reason": "insertion invalide demandée par le sujet"
+    },
+    "r2.06/td1 Q16": {
+      "errors": [
+        "ORA-01430",
+        "ORA-01430"
+      ],
+      "reason": "ALTER redondant quand le corrigé est exécuté en entier (signalé par une remarque du corrigé)"
+    },
+    "r2.06/td1 Q17": {
+      "errors": [
+        "ORA-01430"
+      ],
+      "reason": "ALTER redondant quand le corrigé est exécuté en entier (signalé par une remarque du corrigé)"
+    },
+    "r2.06/td1 Q20": {
+      "errors": [
+        "ORA-01430"
+      ],
+      "reason": "ALTER redondant quand le corrigé est exécuté en entier (signalé par une remarque du corrigé)"
+    },
+    "r2.06/td6 Q7 - Insertion invalide": {
+      "errors": [
+        "ORA-01402"
+      ],
+      "reason": "insertion invalide demandée par le sujet"
+    },
+    "r2.06/td6 Q8 - Insertion invalide": {
+      "errors": [
+        "ORA-01402"
+      ],
+      "reason": "insertion invalide demandée par le sujet"
+    }
+  }
+}

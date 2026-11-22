@@ -97,10 +97,8 @@ RE_MIDNIGHT = re.compile(r"^(\d{4}-\d{2}-\d{2}) 00:00:00$")
 
 
 def oracle_sql(sql):
-    """Prépare une variante pour sqlplus : sans point-virgule final, sans RECURSIVE
-    (Oracle accepte les CTE récursives avec WITH seul, comme dans test-sql.py)."""
-    sql = sql.strip().rstrip(";").strip()
-    return re.sub(r"\bWITH\s+RECURSIVE\b", "WITH", sql, flags=re.IGNORECASE)
+    """Prépare une variante pour sqlplus : sans point-virgule final, sinon telle quelle."""
+    return sql.strip().rstrip(";").strip()
 
 
 def run_oracle_batch(engine, queries, nls=None):
