@@ -511,6 +511,9 @@ def main():
     ap.add_argument("--pdf", default=None,
                     help="Chemin du PDF du sujet à copier dans le site (facultatif). "
                          "Ignoré avec un avertissement si le fichier est absent.")
+    ap.add_argument("--title", default=None,
+                    help="Titre de la page (défaut : @title du corrigé, qui peut être l'intitulé "
+                         "d'une partie du sujet plutôt que son titre).")
     ap.add_argument("--pdf-name", default="sujet.pdf",
                     help="Nom du PDF dans le site (défaut : sujet.pdf).")
     args = ap.parse_args()
@@ -523,6 +526,8 @@ def main():
 
     log(f"→ Parsing {args.correction}")
     parsed = td_correction.parse_sql(args.correction)
+    if args.title:
+        parsed["title"] = args.title
 
     log(f"→ Construction de la base SQLite depuis {args.data_dir}")
     conn, schema_sql, insert_sql = build_db(args.data_dir)

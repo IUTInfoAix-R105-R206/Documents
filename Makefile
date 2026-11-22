@@ -1048,6 +1048,9 @@ WEB_TD7_PDF          = $(OUTPUT_DIR)/r1.05/td7/td7.pdf
 WEB_TD1_ALGEBRE_PDF  = $(OUTPUT_DIR)/r1.05/td1/td1.pdf
 WEB_TD2_PDF          = $(OUTPUT_DIR)/r1.05/td2/td2.pdf
 pdf-arg = $(if $(wildcard $(1)),--pdf $(1),)
+# Titre d'un sujet (« title: "TD6 : Vues, tables système et rappels SQL" » → texte après « : »),
+# pour les pages dont le @title du corrigé est l'intitulé d'une partie (R2.06 : « Requêtes avec SQL »).
+subject-title = $(shell sed -n 's/^title: "TD[0-9]* : \(.*\)"$$/\1/p' $(1))
 
 web-td7: ## Génère le site web du TD7 R1.05 (output/web/td7)
 	$(PYTHON) scripts/generate-web-td.py docs/r1.05/td7/td7-correction.sql \
@@ -1210,6 +1213,7 @@ web-r206-td1: ## Génère le site web du TD1 R2.06 (output/web/r206-td1)
 		--data-dir docs/shared/data/voyages \
 		--output $(OUTPUT_DIR)/web/r206-td1 --verify-out $(OUTPUT_DIR)/web-verify/r206-td1 \
 		--td-id r2.06-td1 --td-label "R2.06 - TD1" --template-dir $(WEB_TD_TEMPLATE) \
+		--title "$(call subject-title,docs/r2.06/td1/td1.md)" \
 		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td1/td1.pdf)
 
 verify-web-r206-td1: web-r206-td1 ## Vérifie hash Python == hash WASM pour le TD1 R2.06
@@ -1228,6 +1232,7 @@ web-r206-td2: ## Génère le site web du TD2 R2.06 (output/web/r206-td2)
 		--data-dir docs/shared/data/voyages \
 		--output $(OUTPUT_DIR)/web/r206-td2 --verify-out $(OUTPUT_DIR)/web-verify/r206-td2 \
 		--td-id r2.06-td2 --td-label "R2.06 - TD2" --template-dir $(WEB_TD_TEMPLATE) \
+		--title "$(call subject-title,docs/r2.06/td2/td2.md)" \
 		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td2/td2.pdf)
 
 verify-web-r206-td2: web-r206-td2 ## Vérifie hash Python == hash WASM pour le TD2 R2.06
@@ -1246,6 +1251,7 @@ web-r206-td3: ## Génère le site web du TD3 R2.06 (output/web/r206-td3)
 		--data-dir docs/shared/data/gestion-pedagogique \
 		--output $(OUTPUT_DIR)/web/r206-td3 --verify-out $(OUTPUT_DIR)/web-verify/r206-td3 \
 		--td-id r2.06-td3 --td-label "R2.06 - TD3" --template-dir $(WEB_TD_TEMPLATE) \
+		--title "$(call subject-title,docs/r2.06/td3/td3.md)" \
 		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td3/td3.pdf)
 
 verify-web-r206-td3: web-r206-td3 ## Vérifie hash Python == hash WASM pour le TD3 R2.06
@@ -1264,6 +1270,7 @@ web-r206-td4: ## Génère le site web du TD4 R2.06 (output/web/r206-td4)
 		--data-dir docs/shared/data/questionnaire \
 		--output $(OUTPUT_DIR)/web/r206-td4 --verify-out $(OUTPUT_DIR)/web-verify/r206-td4 \
 		--td-id r2.06-td4 --td-label "R2.06 - TD4" --template-dir $(WEB_TD_TEMPLATE) \
+		--title "$(call subject-title,docs/r2.06/td4/td4.md)" \
 		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td4/td4.pdf)
 
 verify-web-r206-td4: web-r206-td4 ## Vérifie hash Python == hash WASM pour le TD4 R2.06
@@ -1282,6 +1289,7 @@ web-r206-td5: ## Génère le site web du TD5 R2.06 (output/web/r206-td5)
 		--data-dir docs/shared/data/gestion-pedagogique \
 		--output $(OUTPUT_DIR)/web/r206-td5 --verify-out $(OUTPUT_DIR)/web-verify/r206-td5 \
 		--td-id r2.06-td5 --td-label "R2.06 - TD5" --template-dir $(WEB_TD_TEMPLATE) \
+		--title "$(call subject-title,docs/r2.06/td5/td5.md)" \
 		--allow-multiple-hashes --manifest docs/r2.06/td5/web-td.json \
 		$(call pdf-arg,$(OUTPUT_DIR)/r2.06/td5/td5.pdf)
 
@@ -1301,6 +1309,7 @@ web-r206-td6: ## Génère le site web du TD6 R2.06 (output/web/r206-td6)
 		--data-dir docs/shared/data/gestion-pedagogique \
 		--output $(OUTPUT_DIR)/web/r206-td6 --verify-out $(OUTPUT_DIR)/web-verify/r206-td6 \
 		--td-id r2.06-td6 --td-label "R2.06 - TD6" --template-dir $(WEB_TD_TEMPLATE) \
+		--title "$(call subject-title,docs/r2.06/td6/td6.md)" \
 		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td6/td6.pdf)
 
 verify-web-r206-td6: web-r206-td6 ## Vérifie hash Python == hash WASM pour le TD6 R2.06
