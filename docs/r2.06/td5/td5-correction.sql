@@ -142,7 +142,7 @@ FROM EffectifParGroupe;
 PROMPT "Q5 - V2";
 
 SELECT AVG(nbEtudiant)
-FROM (
+FROM ( -- noqa: AL10
     SELECT groupeEt, COUNT(*) AS nbEtudiant
     FROM Etudiant
     WHERE anneeEt = 2
@@ -175,7 +175,7 @@ FROM NbEtudiantParProf;
 PROMPT "Q6 - V2";
 
 SELECT MAX(nbEtudiant)
-FROM (
+FROM ( -- noqa: AL10
     SELECT numProf, COUNT(DISTINCT numEt) AS nbEtudiant
     FROM Enseigne
     GROUP BY numProf

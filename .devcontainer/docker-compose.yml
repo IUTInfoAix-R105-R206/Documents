@@ -21,7 +21,7 @@ services:
       ORACLE_DOCKER_CONTAINER: oracle
 
   postgres:
-    image: postgres:16
+    image: postgres:19
     environment:
       POSTGRES_USER: test
       POSTGRES_PASSWORD: test
@@ -33,7 +33,7 @@ services:
       retries: 5
 
   oracle:
-    image: gvenzl/oracle-free:23.5
+    image: gvenzl/oracle-free:23.26.4
     environment:
       ORACLE_PASSWORD: test
       APP_USER: testuser

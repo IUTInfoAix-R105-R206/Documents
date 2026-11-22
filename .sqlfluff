@@ -31,7 +31,9 @@ indented_joins = True
 indented_using_on = True
 indented_on_contents = True
 indented_ctes = True
-implicit_indents = allow
+# forbid : retour à la ligne avant une condition sur plusieurs lignes, style des corrigés.
+# (« allow » faisait réindenter toutes les sous-requêtes par SQLFluff 4.)
+implicit_indents = forbid
 
 # ── Capitalisation ─────────────────────────────────────────────────────────────
 # Convention du cours : mots-clés, fonctions, littéraux et types en MAJUSCULES

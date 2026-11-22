@@ -589,7 +589,7 @@ PROMPT "Q22 - V2";
 SELECT DISTINCT paysArr, villeArr
 FROM Voyage
 WHERE (
-    paysArr, villeArr) <> ALL(
+    paysArr, villeArr) <> ALL( -- noqa: LT01
     SELECT paysArr, villeArr
     FROM Voyage
     WHERE villeDep = 'MARSEILLE'

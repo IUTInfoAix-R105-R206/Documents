@@ -85,17 +85,17 @@ jobs:
              r206-td1, r206-td2, r206-td3, r206-td4, r206-td5]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version: '3.15'
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '26'
 
       - name: Parité du réécriveur ALL/ANY (Python == JS)
         if: matrix.td == 'r206-td2'
@@ -117,7 +117,7 @@ jobs:
         run: make verify-web-${{ matrix.td }}
 
       - name: Publie le site comme artefact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-${{ matrix.td }}
           path: output/web/${{ matrix.td }}

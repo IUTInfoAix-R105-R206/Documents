@@ -50,12 +50,12 @@ Il suffit de Docker et de VS Code pour démarrer.
 | Composant | Détail |
 |---|---|
 | **Compilation PDF** | Pandoc, LaTeX (texlive), Inkscape |
-| **PostgreSQL 16** | Service Docker, base `gestion_pedagogique` pré-créée |
-| **Oracle Free 23.5** | Service Docker, utilisateur `testuser` pré-créé |
+| **PostgreSQL 19** | Service Docker, base `gestion_pedagogique` pré-créée |
+| **Oracle Free 23.26.4** | Service Docker, utilisateur `testuser` pré-créé |
 | **SQLite 3** | Installé dans le conteneur |
 | **SQLTools** | 3 connexions pré-configurées (PostgreSQL, SQLite, Oracle) |
 | **Hooks Git** | Pre-commit SQLFluff installé automatiquement |
-| **Python 3.13** | Avec SQLFluff et dépendances (via `requirements.txt`) |
+| **Python 3.15** | Avec SQLFluff et dépendances (via `requirements.txt`) |
 
 ### Tester les corrections SQL
 
@@ -256,7 +256,7 @@ Le hook pre-commit lance `sqlfluff fix` automatiquement sur les fichiers
 `.sql` stagés avant chaque commit. Si SQLFluff n'est pas installé
 localement, le hook est ignoré sans bloquer.
 
-Installation de SQLFluff : `pip install sqlfluff`
+Installation de SQLFluff : `pip install -r requirements.txt` (version épinglée)
 
 ## Contribuer
 

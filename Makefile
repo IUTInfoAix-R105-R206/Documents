@@ -832,7 +832,7 @@ test-sql-postgresql-docker: ## Exécute les corrections SQL via un conteneur Pos
 		-e POSTGRES_USER=test \
 		-e POSTGRES_PASSWORD=test \
 		-e POSTGRES_DB=gestion_pedagogique \
-		docker.io/library/postgres:16 > /dev/null; \
+		docker.io/library/postgres:19 > /dev/null; \
 	echo "En attente de PostgreSQL..."; \
 	i=0; \
 	until docker exec $$CONTAINER pg_isready -U test -d gestion_pedagogique > /dev/null 2>&1; do \
@@ -860,7 +860,7 @@ test-sql-sqlite-docker: ## Exécute les corrections SQL avec SQLite dans un cont
 	trap "docker stop $$CONTAINER > /dev/null 2>&1 || true" EXIT INT TERM; \
 	docker rm -f $$CONTAINER > /dev/null 2>&1 || true; \
 	echo "=== Validation des corrections SQL (SQLite dans Docker) ==="; \
-	docker run --rm -d --name $$CONTAINER docker.io/library/debian:bookworm-slim sleep infinity > /dev/null; \
+	docker run --rm -d --name $$CONTAINER docker.io/library/debian:trixie-slim sleep infinity > /dev/null; \
 	docker exec $$CONTAINER sh -c "apt-get update -qq && apt-get install -y -qq sqlite3 > /dev/null 2>&1"; \
 	SQLITE_DOCKER_CONTAINER=$$CONTAINER \
 	SQLITE_DB=/tmp/gestion_pedagogique.db \
@@ -884,7 +884,7 @@ test-sql-oracle-docker: ## Exécute les corrections SQL via un conteneur Oracle 
 		-e ORACLE_PASSWORD=test \
 		-e APP_USER=testuser \
 		-e APP_USER_PASSWORD=test \
-		docker.io/gvenzl/oracle-free:23.5 > /dev/null; \
+		docker.io/gvenzl/oracle-free:23.26.4 > /dev/null; \
 	echo "En attente d'Oracle Free..."; \
 	i=0; \
 	until docker exec $$CONTAINER healthcheck.sh > /dev/null 2>&1; do \
@@ -919,7 +919,7 @@ verify-oracle-parity-docker: ## Compare les valeurs Oracle et version web via un
 		-e ORACLE_PASSWORD=test \
 		-e APP_USER=testuser \
 		-e APP_USER_PASSWORD=test \
-		docker.io/gvenzl/oracle-free:23.5 > /dev/null; \
+		docker.io/gvenzl/oracle-free:23.26.4 > /dev/null; \
 	echo "En attente d'Oracle Free..."; \
 	i=0; \
 	until docker exec $$CONTAINER healthcheck.sh > /dev/null 2>&1; do \

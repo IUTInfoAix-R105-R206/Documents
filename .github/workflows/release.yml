@@ -39,17 +39,19 @@ jobs:
       released: ${{ steps.semrel.outputs.released }}
       tag: ${{ steps.semrel.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0            # historique complet requis par semantic-release
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
 
+      # Dernier couple stable : le préréglage 10 exige le writer 9, absent de
+      # semantic-release 25 ; la 26 dépend de modules encore en bêta.
       - name: Install semantic-release
-        run: npm install --no-save semantic-release@24 conventional-changelog-conventionalcommits@8
+        run: npm install --no-save semantic-release@25 conventional-changelog-conventionalcommits@9
 
       - name: Run semantic-release
         id: semrel
@@ -74,10 +76,10 @@ jobs:
     if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache apt packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /var/cache/apt/archives
           key: ${{ runner.os }}-apt-${{ hashFiles('.github/workflows/release.yml') }}
