@@ -344,7 +344,7 @@ WHERE NOT EXISTS (
 -- noqa: disable=all
 
 -- Q11
--- Ajoutez les attributs correspondant au tarif enfant et au nombre d'enfants.
+-- Ajoutez les attributs correspondant au tarif enfant, `tarifEnf` de type `NUMBER(6,2)`, et au nombre d'enfants, `nbEnf` de type `NUMBER(2,0)`.
 -- @difficulty 1
 -- @tags ddl
 PROMPT "Q11";
@@ -400,7 +400,7 @@ INSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) V
 -- @remark Cette insertion provoque une erreur.
 
 -- Q15
--- Créez une nouvelle relation `Capacite` permettant de connaître par hôtel et type de chambre `typeC`, pouvant être `SIMPLE`, `DOUBLE`, `DOUBLE LUXE`, `SUITE`, `SUITE JUNIOR` et `SUITE PRESTIGE`, le nombre de chambres `nbCh`.
+-- Créez une nouvelle relation `Capacite` permettant de connaître par hôtel et type de chambre `typeC`, pouvant être `SIMPLE`, `DOUBLE`, `DOUBLE LUXE`, `SUITE`, `SUITE JUNIOR` et `SUITE PRESTIGE`, le nombre de chambres `nbCh`. Les types sont `VARCHAR2(20)` pour `hotel`, `VARCHAR2(15)` pour `typeC` et `NUMBER(3,0)` pour `nbCh`.
 -- @difficulty 2
 -- @tags ddl
 PROMPT "Q15";
@@ -527,7 +527,7 @@ FROM Capacite;
 -- @+ sans pour autant perdre les informations existantes.
 
 -- Q19
--- Créez une nouvelle relation `AncienneReservation` permettant d'archiver toutes les réservations programmées passées, la date de réservation étant remplacée par la date d'archivage.
+-- Créez une nouvelle relation `AncienneReservation` permettant d'archiver toutes les réservations programmées passées, la date de réservation étant remplacée par la date d'archivage. Ses attributs sont, dans cet ordre, `numCl`, `idV`, `dateDep`, `nbPers`, `dateArch` de type `DATE` et `nbEnf`, les autres ayant le même type que dans `Reservation`.
 -- @difficulty 2
 -- @tags ddl
 PROMPT "Q19";

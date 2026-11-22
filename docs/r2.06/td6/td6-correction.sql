@@ -32,7 +32,7 @@ END;
 -- noqa: enable=all
 
 -- Q1 - c:3, t:9
--- Quels sont les numéros, noms et prénoms des professeurs de seconde année ?
+-- Quels sont les numéros, noms et prénoms des professeurs de seconde année ? Nommez la vue `Q1`.
 -- @difficulty 2
 -- @tags vue, jointure, distinct
 PROMPT "Q1";
@@ -52,7 +52,7 @@ FROM Q1;
 -- @instruction Créez des vues supprimant les calculs complexes des questions correspondantes du TD5 : Interrogations avancées en SQL.
 
 -- Q2 - c:1, t:1 (9)
--- À partir du nombre d'étudiants de chaque groupe d'étudiants de seconde année, donnez le nombre moyen d'étudiants.
+-- À partir du nombre d'étudiants de chaque groupe d'étudiants de seconde année, donnez le nombre moyen d'étudiants. Nommez la vue `Q2`.
 -- @difficulty 2
 -- @tags vue, groupement, calcul-vertical
 PROMPT "Q2";
@@ -67,7 +67,7 @@ SELECT AVG(nbEtudiants)
 FROM Q2;
 
 -- Q3 - c:1, t:1 (45)
--- À partir du nombre d'étudiants à qui chaque professeur enseigne, quel est le plus grand nombre d'étudiants ?
+-- À partir du nombre d'étudiants à qui chaque professeur enseigne, quel est le plus grand nombre d'étudiants ? Nommez la vue `Q3`.
 -- @difficulty 2
 -- @tags vue, groupement, calcul-vertical
 PROMPT "Q3";
@@ -81,7 +81,7 @@ SELECT MAX(nbEtudiants)
 FROM Q3;
 
 -- Q4 - c:3, t:9
--- À partir de la somme d'heures de cours pour chaque discipline, donnez les codes et libellés des modules ainsi que le pourcentage de ces sommes d'heures par rapport au total des heures de cours dans la discipline correspondante.
+-- À partir de la somme d'heures de cours pour chaque discipline, donnez les codes et libellés des modules ainsi que le pourcentage de ces sommes d'heures par rapport au total des heures de cours dans la discipline correspondante. Nommez la vue `Q4`.
 -- @difficulty 2
 -- @tags vue, jointure, calcul-vertical, groupement
 PROMPT "Q4";
@@ -98,7 +98,7 @@ FROM Module M
 WHERE heureCMPrev IS NOT NULL;
 
 -- Q5 - c:3, t:6
--- À partir, du nombre de professeurs qui enseignent chaque module d'une part, et de la moyenne de test maximale de ces modules d'autre part, donnez les codes des modules, le nombre de professeurs qui les enseignent et la moyenne de test maximale de ces Modules.
+-- À partir, du nombre de professeurs qui enseignent chaque module d'une part, et de la moyenne de test maximale de ces modules d'autre part, donnez les codes des modules, le nombre de professeurs qui les enseignent et la moyenne de test maximale de ces Modules. Nommez les vues `Q51` (nombre de professeurs) et `Q52` (moyenne maximale).
 -- @difficulty 2
 -- @tags vue, groupement, calcul-vertical, distinct
 PROMPT "Q5";
@@ -119,7 +119,7 @@ FROM Q51
         ON Q51.code = Q52.code;
 
 -- Q6 - c:3, t:29
--- À partir de la moins bonne et de la meilleure moyenne de test du module ACSI, donnez les numéros des étudiants et les écarts respectifs entre les éventuelles moyennes de test des étudiants et ces moyennes extrêmes.
+-- À partir de la moins bonne et de la meilleure moyenne de test du module ACSI, donnez les numéros des étudiants et les écarts respectifs entre les éventuelles moyennes de test des étudiants et ces moyennes extrêmes. Nommez la vue `Q6`.
 -- @difficulty 2
 -- @tags vue, calcul-vertical, sous-requête
 PROMPT "Q6";
@@ -134,7 +134,7 @@ FROM Note, Q6
 WHERE code = 'ACSI';
 
 -- Q7
--- Créer une vue de mise à jour permettant d'assurer que les discipline insérées ou modifiées ne peuvent être que Gestion, Informatique ou Maths.
+-- Créer une vue de mise à jour permettant d'assurer que les discipline insérées ou modifiées ne peuvent être que Gestion, Informatique ou Maths. Nommez la vue `Q7`.
 -- @difficulty 2
 -- @tags vue, dml
 PROMPT "Q7";
@@ -157,7 +157,7 @@ INSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPRea
 -- @remark Cette insertion provoque une erreur.
 
 -- Q8
--- Créer une vue de mise à jour permettant d'assurer que les responsables d'un Module inséré ou modifié doivent enseigner ce Module.
+-- Créer une vue de mise à jour permettant d'assurer que les responsables d'un Module inséré ou modifié doivent enseigner ce Module. Nommez la vue `Q8`.
 -- @difficulty 3
 -- @tags vue, dml, imbrication, transaction
 PROMPT "Q8 - V1";
@@ -210,6 +210,31 @@ INSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPRea
 -- @remark Cette insertion provoque une erreur.
 
 -- @section Requêtes complexes
+-- @instruction Répondez aux questions suivantes sur les données d'origine : rechargez auparavant la base de données exemple.
+
+-- noqa: disable=all
+-- Nettoyage : supprimer les vues et données créées par les questions précédentes
+-- pour que les questions suivantes portent sur les données d'origine.
+PROMPT "Retour aux données d'origine";
+
+BEGIN
+   FOR v IN (SELECT view_name FROM user_views)
+   LOOP
+      EXECUTE IMMEDIATE 'DROP VIEW "' || v.view_name || '"';
+   END LOOP;
+END;
+/
+-- noqa: enable=all
+
+-- noqa: disable=LT14
+DELETE FROM Enseigne WHERE code = 'FDD';
+DELETE FROM Module WHERE code IN ('DRO', 'FDD');
+-- noqa: enable=LT14
+
+-- noqa: disable=all
+ALTER TABLE Enseigne DROP CONSTRAINT fk_Enseignt_code;
+ALTER TABLE Enseigne ADD CONSTRAINT fk_Enseignt_code FOREIGN KEY (code) REFERENCES Module(code);
+-- noqa: enable=all
 
 -- Q9 - c:3, t:19
 -- Quels sont les numéros, noms et prénoms des étudiants ayant eu une note dans le module Principes des BD ou dans un de ses sous-modules direct ou pas ?
@@ -250,7 +275,7 @@ FROM Etudiant Et
             Et.numEt = N.numEt
             AND code IN (SELECT code FROM DescModule);
 
--- Q10 - c:2, t:32
+-- Q10 - c:2, t:30
 -- Donnez les libellés des modules et les libellés des modules d'où ils sont directement issus.
 -- @difficulty 2
 -- @tags jointure
@@ -353,30 +378,6 @@ GROUP BY groupeEt;
 -- @+ :::
 -- @text Effectuez les requêtes sur les relations actuelles, pas celles éventuellement dans la corbeille. N'exécutez qu'une seule requête à la fois.
 -- @instruction En cas de doute ou de curiosité, n'oubliez pas d'utiliser la commande `DESCRIBE`.
-
--- noqa: disable=all
--- Nettoyage : supprimer les vues et données créées par les questions précédentes
--- pour que les requêtes sur les tables systèmes retournent les résultats attendus.
-PROMPT "Nettoyage avant consultation des tables systèmes";
-
-BEGIN
-   FOR v IN (SELECT view_name FROM user_views)
-   LOOP
-      EXECUTE IMMEDIATE 'DROP VIEW "' || v.view_name || '"';
-   END LOOP;
-END;
-/
--- noqa: enable=all
-
--- noqa: disable=LT14
-DELETE FROM Enseigne WHERE code = 'FDD';
-DELETE FROM Module WHERE code IN ('DRO', 'FDD');
--- noqa: enable=LT14
-
--- noqa: disable=all
-ALTER TABLE Enseigne DROP CONSTRAINT fk_Enseignt_code;
-ALTER TABLE Enseigne ADD CONSTRAINT fk_Enseignt_code FOREIGN KEY (code) REFERENCES Module(code);
--- noqa: enable=all
 
 -- Q12 - c:1, t:7
 -- Quels sont les noms des attributs de la relation Professeur ?
