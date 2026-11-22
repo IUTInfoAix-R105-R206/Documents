@@ -255,25 +255,25 @@
     "title": "TD6 : Vues, tables système et rappels SQL",
     "report_file": "r2.06-td6.html",
     "total": 84,
-    "pass": 32,
+    "pass": 34,
     "error": 26,
-    "fail": 2,
+    "fail": 0,
     "skip": 24,
     "tested": 60,
     "dbms": {
       "postgres": {
         "total": 28,
-        "pass": 9,
+        "pass": 10,
         "error": 10,
-        "fail": 1,
+        "fail": 0,
         "skip": 8,
         "tested": 20
       },
       "sqlite": {
         "total": 28,
-        "pass": 3,
+        "pass": 4,
         "error": 16,
-        "fail": 1,
+        "fail": 0,
         "skip": 8,
         "tested": 20
       },
