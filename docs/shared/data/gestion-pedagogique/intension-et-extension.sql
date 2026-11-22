@@ -6,16 +6,16 @@ PROMPT "Création de la base de données Gestion pédagogique";
 
 PROMPT "Suppression de toutes les vues";
 
-DROP VIEW Q1;
-DROP VIEW Q2;
-DROP VIEW Q3;
-DROP VIEW Q4;
-DROP VIEW Q51;
-DROP VIEW Q52;
-DROP VIEW Q6;
-DROP VIEW Q7;
-DROP VIEW Q8;
-DROP VIEW Q9;
+DROP VIEW IF EXISTS Q1;
+DROP VIEW IF EXISTS Q2;
+DROP VIEW IF EXISTS Q3;
+DROP VIEW IF EXISTS Q4;
+DROP VIEW IF EXISTS Q51;
+DROP VIEW IF EXISTS Q52;
+DROP VIEW IF EXISTS Q6;
+DROP VIEW IF EXISTS Q7;
+DROP VIEW IF EXISTS Q8;
+DROP VIEW IF EXISTS Q9;
 
 PROMPT "Suppression de toutes les autres éventuelles vues";
 
@@ -74,7 +74,7 @@ CREATE TABLE Module (
 	resp NUMBER(3, 0),
 	codePere VARCHAR2(7),
 	CONSTRAINT pk_Module PRIMARY KEY (code),
-	CONSTRAINT fk_Prof_Module FOREIGN KEY (resp) REFERENCES Professeur(numProf),
+	CONSTRAINT fk_Module_Prof FOREIGN KEY (resp) REFERENCES Professeur(numProf),
 	CONSTRAINT fk_Prof_Prof FOREIGN KEY (codePere) REFERENCES Module(code),
 	CONSTRAINT ck_discipline CHECK (discipline IN ('INFORMATIQUE', 'MATHS', 'GESTION')),
 	CONSTRAINT ck_coefCC CHECK (coefCC BETWEEN 0 AND 100),
@@ -101,9 +101,6 @@ CREATE TABLE Note (
 	CONSTRAINT fk_Notation_Module FOREIGN KEY (code) REFERENCES Module(code),
 	CONSTRAINT fk_Notation_Etudiant FOREIGN KEY (numEt) REFERENCES Etudiant (numEt)
 );
-
--- Référence circulaire.
-ALTER TABLE Professeur ADD CONSTRAINT fk_Prof_Module FOREIGN KEY (specProf) REFERENCES Module(code);
 
 -- **************************************************************************** Insertions des données
 
@@ -428,3 +425,5 @@ INSERT INTO Note (numEt, code, moyCC, moyTest) VALUES (2202, 'BD', 17, NULL);
 INSERT INTO Note (numEt, code, moyCC, moyTest) VALUES (2207, 'BD', 13, 12);
 INSERT INTO Note (numEt, code, moyCC, moyTest) VALUES (2209, 'BD', 6, NULL);
 
+-- Référence circulaire : après les données, les professeurs étant insérés avant les modules.
+ALTER TABLE Professeur ADD CONSTRAINT fk_Prof_Module FOREIGN KEY (specProf) REFERENCES Module(code);

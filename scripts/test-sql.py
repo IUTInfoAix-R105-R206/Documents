@@ -113,6 +113,19 @@ class DBEngine:
         raise NotImplementedError
 
 
+# sqlplus rend le code 0 même après une erreur : elle ne se lit que dans la sortie.
+RE_ORACLE_ERROR = re.compile(r"^((?:ORA|SP2|PLS)-\d+):", re.MULTILINE)
+
+# Début d'un CTE : « WITH nom [(colonnes)] AS ( » (et non « WITH CHECK OPTION »).
+RE_CTE = re.compile(r"\bWITH\b(?=\s+\w+\s*(?:\([^)]*\)\s*)?AS\s*\()", re.IGNORECASE)
+
+
+def postgres_sql(sql: str) -> str:
+    """Les corrigés sont en syntaxe Oracle, qui refuse RECURSIVE ; PostgreSQL l'exige pour
+    un CTE récursif et l'accepte pour tout autre CTE : on l'ajoute donc partout."""
+    return RE_CTE.sub("WITH RECURSIVE", sql)
+
+
 class PostgresEngine(DBEngine):
 
     name = "postgres"
@@ -128,13 +141,13 @@ class PostgresEngine(DBEngine):
         return ["psql", "-h", self.host, "-U", self.user, "-d", self.db] + list(extra)
 
     def execute_query(self, sql: str) -> str:
-        r = self._run(self._psql("-t", "-A", "-F|", "-c", sql))
+        r = self._run(self._psql("-t", "-A", "-F|", "-c", postgres_sql(sql)))
         if r.returncode != 0:
             raise RuntimeError(r.stderr)
         return r.stdout
 
     def execute_block(self, sql: str) -> bool:
-        return self._run(self._psql("-c", sql)).returncode == 0
+        return self._run(self._psql("-c", postgres_sql(sql))).returncode == 0
 
     def cleanup_schema(self) -> None:
         """Supprime toutes les tables et vues du schéma PostgreSQL."""
@@ -230,12 +243,10 @@ class OracleEngine(DBEngine):
         )
 
     def execute_query(self, sql: str) -> str:
-        # Oracle supporte les CTE récursives avec WITH (sans RECURSIVE)
-        sql = re.sub(r"\bWITH\s+RECURSIVE\b", "WITH", sql)
         stdin = self._sqlplus_query_settings() + sql + ";\nEXIT\n"
         r = self._run(self._sqlplus(), input=stdin)
-        if r.returncode != 0:
-            raise RuntimeError(r.stderr)
+        if r.returncode != 0 or RE_ORACLE_ERROR.search(r.stdout):
+            raise RuntimeError(r.stdout + r.stderr)
         return r.stdout
 
     def execute_block(self, sql: str) -> bool:

@@ -27,6 +27,7 @@ Les sujets sont compilés en PDF via Pandoc + LaTeX. Le but est de remplacer les
 - `make test-sql-oracle-local` : valide avec Oracle local (`sqlplus` requis, ou `ORACLE_DOCKER_CONTAINER` défini)
 - `make test-sql-oracle-docker` : valide avec Oracle Free via Docker (image `gvenzl/oracle-free`, ~1-2 min de démarrage)
 - `make verify-oracle-parity-local` / `make verify-oracle-parity-docker` : compare les **valeurs** renvoyées par Oracle et par la version web (SQLite + couche de compatibilité, chemin exact de `generate-web-td.py`), variante par variante, via les empreintes `webtd_canon`. Les `test-sql-*` ne comparent que le nombre de colonnes et de lignes. Divergences tolérées : `scripts/oracle-parity-known.json`. Bloquant en CI (job `test-oracle`)
+- `make verify-oracle-scripts-local` / `make verify-oracle-scripts-docker` : exécute les scripts de données et les corrigés **entiers, tels quels**, sous SQL*Plus et échoue sur toute erreur ORA/SP2 non déclarée dans `scripts/oracle-scripts-expected.json`. Bloquant en CI (job `test-oracle`). Ne jamais écrire `WITH RECURSIVE` dans un corrigé (refusé par Oracle ; `test-sql.py` l'ajoute pour PostgreSQL) ; un script avec une ligne vide après un CTE commence par `SET SQLBLANKLINES ON;`
 - `make test-sql-local` : lance les 3 SGBD locaux (continue même en cas d'échec)
 - `make test-sql-docker` : lance les 3 SGBD via Docker
 - Variables optionnelles : `REPORT=file.csv` (rapport CSV), `TD=tdN` (filtre un TD)
