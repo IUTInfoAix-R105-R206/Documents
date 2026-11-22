@@ -74,6 +74,7 @@ R206_TEACHER_PDFS = \
 	test-sql-local test-sql-docker \
 	verify-oracle-parity-local verify-oracle-parity-docker \
 	verify-oracle-scripts-local verify-oracle-scripts-docker \
+	verify-oracle-session-local verify-oracle-session-docker \
 	web-td7 verify-web-td7 serve-web-td7 publish-web-td7 \
 	web-td6 verify-web-td6 serve-web-td6 publish-web-td6 \
 	web-td1-algebre verify-web-td1-algebre serve-web-td1-algebre publish-web-td1-algebre \
@@ -967,6 +968,39 @@ verify-oracle-scripts-docker: ## Exécute les corrigés tels quels via un conten
 	ORACLE_SID=FREEPDB1 \
 	ORACLE_DOCKER_CONTAINER=$$CONTAINER \
 	$(PYTHON) scripts/verify-oracle-scripts.py $(if $(TD),--td $(TD))
+
+# Session simulée (LDD, LMD, transactions, dictionnaire) : scripts/oracle_session.py.
+verify-oracle-session-local: ## Compare la session LDD/LMD simulée à Oracle, instruction par instruction
+	@if [ -z "$$ORACLE_DOCKER_CONTAINER" ]; then \
+		command -v sqlplus > /dev/null 2>&1 || { echo "Erreur : sqlplus n'est pas installé."; exit 1; }; \
+	fi; \
+	$(PYTHON) scripts/verify-oracle-session.py $(if $(ONLY),--only "$(ONLY)")
+
+verify-oracle-session-docker: ## Compare la session LDD/LMD simulée via un conteneur Oracle Free
+	@command -v docker > /dev/null 2>&1 || { echo "Erreur : Docker n'est pas installé."; exit 1; }; \
+	CONTAINER=$(DOCKER_ORACLE_CONTAINER); \
+	trap "docker stop $$CONTAINER > /dev/null 2>&1 || true" EXIT INT TERM; \
+	docker rm -f $$CONTAINER > /dev/null 2>&1 || true; \
+	echo "=== Démarrage du conteneur Oracle Free (peut prendre 1-2 minutes) ==="; \
+	docker run --rm -d \
+		--name $$CONTAINER \
+		-e ORACLE_PASSWORD=test \
+		-e APP_USER=testuser \
+		-e APP_USER_PASSWORD=test \
+		docker.io/gvenzl/oracle-free:23.26.4 > /dev/null; \
+	echo "En attente d'Oracle Free..."; \
+	i=0; \
+	until docker exec $$CONTAINER healthcheck.sh > /dev/null 2>&1; do \
+		sleep 5; i=$$((i+5)); \
+		if [ $$i -ge 180 ]; then echo "Timeout : Oracle Free ne répond pas."; exit 1; fi; \
+		printf "  %ds/180s\r" $$i; \
+	done; \
+	echo "Oracle Free prêt."; \
+	ORACLE_USER=testuser \
+	ORACLE_PASS=test \
+	ORACLE_SID=FREEPDB1 \
+	ORACLE_DOCKER_CONTAINER=$$CONTAINER \
+	$(PYTHON) scripts/verify-oracle-session.py $(if $(ONLY),--only "$(ONLY)")
 
 test-sql-local: ## Exécute les corrections SQL avec tous les SGBD locaux (continue même en cas d'échec)
 	@rc=0; \

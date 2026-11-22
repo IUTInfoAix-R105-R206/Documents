@@ -16,6 +16,9 @@ on:
       - 'scripts/generate-questions.py'
       - 'scripts/verify-oracle-parity.py'
       - 'scripts/verify-oracle-scripts.py'
+      - 'scripts/verify-oracle-session.py'
+      - 'scripts/oracle_session.py'
+      - 'scripts/oracle-session-probes.json'
       - 'scripts/oracle-scripts-expected.json'
       - 'scripts/oracle-parity-known.json'
       - 'scripts/oracle-compat-probes.json'
@@ -39,6 +42,9 @@ on:
       - 'scripts/generate-questions.py'
       - 'scripts/verify-oracle-parity.py'
       - 'scripts/verify-oracle-scripts.py'
+      - 'scripts/verify-oracle-session.py'
+      - 'scripts/oracle_session.py'
+      - 'scripts/oracle-session-probes.json'
       - 'scripts/oracle-scripts-expected.json'
       - 'scripts/oracle-parity-known.json'
       - 'scripts/oracle-compat-probes.json'
@@ -199,6 +205,17 @@ jobs:
           ORACLE_SID: FREEPDB1
           ORACLE_DOCKER_CONTAINER: oracle-test
         run: make verify-oracle-scripts-local
+
+      # Session simulée (LDD, LMD, transactions, dictionnaire) : tables et dictionnaire comparés
+      # à Oracle après chaque instruction. Bloquant ; sondes : scripts/oracle-session-probes.json.
+      - name: Oracle / session simulée - LDD, LMD, transactions
+        if: ${{ !cancelled() }}
+        env:
+          ORACLE_USER: testuser
+          ORACLE_PASS: test
+          ORACLE_SID: FREEPDB1
+          ORACLE_DOCKER_CONTAINER: oracle-test
+        run: make verify-oracle-session-local
 
       - name: Upload Oracle results
         uses: actions/upload-artifact@v7
