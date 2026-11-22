@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install SQLFluff
         run: pip install "$(grep '^sqlfluff' requirements.txt)"
@@ -90,14 +90,14 @@ jobs:
       PGDATABASE: gestion_pedagogique
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Run SQL tests (PostgreSQL)
         # || true : certaines requêtes utilisent des syntaxes Oracle-only (MINUS, etc.)
         run: make test-sql-postgresql-local REPORT=results-postgres.csv || true
 
       - name: Upload PostgreSQL results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-postgres
@@ -108,10 +108,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache apt packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /var/cache/apt/archives
           key: ${{ runner.os }}-apt-sqlite3-${{ hashFiles('.github/workflows/test-sql.yml') }}
@@ -125,7 +125,7 @@ jobs:
         run: make test-sql-sqlite-local REPORT=results-sqlite.csv || true
 
       - name: Upload SQLite results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-sqlite
@@ -138,10 +138,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache Oracle Free Docker image
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: cache-oracle
         with:
           path: /tmp/docker-oracle-free.tar
@@ -193,14 +193,14 @@ jobs:
         run: make verify-oracle-parity-local REPORT=parity-oracle.csv
 
       - name: Upload Oracle results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-oracle
           path: results-oracle.csv
 
       - name: Upload Oracle parity report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: parity-oracle
@@ -215,7 +215,7 @@ jobs:
 
     steps:
       - name: Download Oracle results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: results-oracle
           path: artifacts/
@@ -249,24 +249,24 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download PostgreSQL results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: results-postgres
           path: artifacts/
         continue-on-error: true
 
       - name: Download SQLite results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: results-sqlite
           path: artifacts/
         continue-on-error: true
 
       - name: Download Oracle results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: results-oracle
           path: artifacts/
@@ -282,14 +282,14 @@ jobs:
             --output-dir site
 
       - name: Upload HTML reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sql-reports
           path: site/
           retention-days: 30
 
       - name: Deploy reports to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         if: github.ref == 'refs/heads/main'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -321,7 +321,7 @@ jobs:
             --output root-site/index.html
 
       - name: Deploy updated index to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         if: github.ref == 'refs/heads/main'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
