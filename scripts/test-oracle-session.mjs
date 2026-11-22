@@ -79,6 +79,9 @@ for job in json.load(sys.stdin):
         if statement.lstrip()[:6].upper() not in ("INSERT", "SELECT"):
             step.append([cells(session.execute(f"SELECT * FROM {name}")["rows"]) for name, _ in DICTIONARY])
         steps.append(step)
+    # État canonique (notation des pages web) et sondes, en fin de scénario.
+    probes = ["UPDATE " + t["name"] + " SET " + t["cols"][0]["key"] + " = " + v for t in session.tables for v in ("NULL", "'ZZZ'", "-1")]
+    steps.append(["canonique", session.canonical_state(), session.probe(probes)])
     session.close()
     out.append(steps)
 json.dump(out, sys.stdout)
@@ -99,7 +102,7 @@ let fail = 0;
 jobs.forEach((job, j) => {
   const statements = [...splitScript(job.data), "COMMIT", ...splitScript(job.script)];
   const expected = python[j];
-  if (stable(statements) !== stable(expected.map((step) => step[0]))) {
+  if (stable(statements) !== stable(expected.slice(0, -1).map((step) => step[0]))) {
     fail++;
     console.log(`  ✗ ${job.name} : découpage différent`);
     return;
@@ -124,6 +127,10 @@ jobs.forEach((job, j) => {
       break;                                    // la suite du scénario en découle
     }
   }
+  const probes = session.tables.flatMap((t) => ["NULL", "'ZZZ'", "-1"].map((v) => `UPDATE ${t.name} SET ${t.cols[0].key} = ${v}`));
+  const last = ["canonique", session.canonicalState(), session.probe(probes)];
+  if (stable(last) === stable(expected[expected.length - 1])) pass++;
+  else { fail++; console.log(`  ✗ ${job.name} : état canonique ou sondes différents`); }
   session.close();
 });
 

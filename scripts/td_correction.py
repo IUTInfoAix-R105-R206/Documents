@@ -18,6 +18,10 @@ Les annotations reconnues dans le SQL :
     -- @remark_teacher Remarque enseignant uniquement (masquée en mode subject)
     -- @difficulty N   Difficulté de la question (0-5), rattachée à la question courante
     -- @tags t1, t2    Thèmes abordés (liste prédéfinie), rattachés à la question courante
+    -- @requires Q11, Q19  Questions LDD/LMD dont l'état de la base est le point de départ de
+                        la question courante (page web : rejouées avant elle, et bloquante
+                        tant qu'elles ne sont pas réussies) ; sans cette balise, la question
+                        part des données d'origine
     -- @+ Continuation du dernier tag (@instruction, @text, @remark, @remark_teacher)
     -- QN - c:X, t:Y [(valeur)] [= QM]   Question avec résultat attendu complet
     -- QN - t:Y                           Question avec nombre de tuples seulement
@@ -269,6 +273,10 @@ def parse_sql(path):
                               f"{', '.join(sorted(unknown))}",
                               file=sys.stderr)
                     current_question['tags'] = tags
+                last_tag_target = None
+            elif tag == 'requires':
+                if current_question is not None:
+                    current_question['requires'] = re.findall(r'Q?(\d+[a-z]?)', value)
                 last_tag_target = None
             elif tag in ('remark', 'remark_teacher'):
                 remark = {'type': tag, 'text': value}
