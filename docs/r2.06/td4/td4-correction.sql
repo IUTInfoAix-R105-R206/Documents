@@ -45,7 +45,7 @@ CONNECT BY idTPere = PRIOR idT;
 -- Version CTE récursive.
 PROMPT "Q3 - Version CTE récursive";
 
-WITH RECURSIVE DescTheme (idT, libelle) AS (
+WITH DescTheme (idT, libelle) AS (
     SELECT idT, libelle
     FROM Theme
     WHERE libelle = 'LANGAGE DE REQUETES'
@@ -72,7 +72,7 @@ CONNECT BY idTPere = PRIOR idT;
 -- Version CTE récursive.
 PROMPT "Q4 - Version CTE récursive";
 
-WITH RECURSIVE DescTheme (idT, libelle) AS (
+WITH DescTheme (idT, libelle) AS (
     SELECT idT, libelle
     FROM Theme
     WHERE libelle = 'JOINTURE'
@@ -101,7 +101,7 @@ CONNECT BY
 -- Version CTE récursive.
 PROMPT "Q5 - Version CTE récursive";
 
-WITH RECURSIVE DescTheme (idT, libelle) AS (
+WITH DescTheme (idT, libelle) AS (
     SELECT idT, libelle
     FROM Theme
     WHERE libelle = 'JOINTURE'
@@ -130,7 +130,7 @@ ORDER BY LEVEL DESC;
 -- Version CTE récursive.
 PROMPT "Q6 - Version CTE récursive";
 
-WITH RECURSIVE AncTheme (idT, libelle, idTPere, lvl) AS (
+WITH AncTheme (idT, libelle, idTPere, lvl) AS (
     SELECT idT, libelle, idTPere, 1
     FROM Theme
     WHERE libelle = 'JOINTURE EXTERNE'
@@ -181,7 +181,7 @@ WHERE idQ IN (
 -- Version CTE récursive.
 PROMPT "Q7 - Version CTE récursive";
 
-WITH RECURSIVE DescTheme (idT) AS (
+WITH DescTheme (idT) AS (
     SELECT idT
     FROM Theme
     WHERE libelle = 'JOINTURE'
@@ -223,7 +223,7 @@ CONNECT BY idT = PRIOR idTPere;
 -- Version CTE récursive.
 PROMPT "Q8 - Version CTE récursive";
 
-WITH RECURSIVE AncTheme (idT, libelle, idTPere) AS (
+WITH AncTheme (idT, libelle, idTPere) AS (
     SELECT idT, libelle, idTPere
     FROM Theme
     WHERE libelle IN ('JOINTURE', 'SELECTION SIMPLE')
@@ -268,7 +268,7 @@ CONNECT BY idT = PRIOR idTPere;
 -- Version CTE récursive.
 PROMPT "Q9 - Version CTE récursive";
 
-WITH RECURSIVE AncJointure (idT, libelle, idTPere) AS (
+WITH AncJointure (idT, libelle, idTPere) AS (
     SELECT idT, libelle, idTPere
     FROM Theme
     WHERE libelle = 'JOINTURE'
@@ -336,7 +336,7 @@ WHERE idT IN (
 -- Version CTE récursive.
 PROMPT "Q10 - Version CTE récursive";
 
-WITH RECURSIVE DescTheme (idT, libelle) AS (
+WITH DescTheme (idT, libelle) AS (
     SELECT idT, libelle
     FROM Theme
     WHERE libelle = 'SQL LDD'
@@ -377,7 +377,7 @@ CONNECT BY PRIOR idT = idTPere;
 -- Version CTE récursive.
 PROMPT "Q11 - Version CTE récursive";
 
-WITH RECURSIVE AncJointure (idT, idTPere) AS (
+WITH AncJointure (idT, idTPere) AS (
     SELECT idT, idTPere
     FROM Theme
     WHERE libelle = 'JOINTURE'
@@ -425,7 +425,7 @@ CONNECT BY PRIOR idT = idTPere;
 -- Version CTE récursive.
 PROMPT "Q12 - Version CTE récursive";
 
-WITH RECURSIVE AncJointure (idT, libelle, idTPere) AS (
+WITH AncJointure (idT, libelle, idTPere) AS (
     SELECT idT, libelle, idTPere
     FROM Theme
     WHERE libelle = 'JOINTURE'

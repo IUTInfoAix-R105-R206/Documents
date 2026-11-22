@@ -1,5 +1,8 @@
 -- V1.0.0
 
+-- SQL*Plus coupe sinon les requêtes à la ligne vide qui suit un CTE.
+SET SQLBLANKLINES ON;
+
 -- @title Requêtes avec SQL
 -- @intro Formulez, en SQL, sur la base de données exemple, les requêtes d'interrogation suivantes.
 
@@ -289,7 +292,7 @@ CONNECT BY codePere = PRIOR code;
 -- Version CTE récursive.
 PROMPT "Q10 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     DescModule (code, libelle, lvl) AS (
         SELECT code, libelle, 1
         FROM MODULE
@@ -318,7 +321,7 @@ CONNECT BY codePere = PRIOR code;
 -- Version CTE récursive.
 PROMPT "Q11 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     DescModule (code, libelle, lvl) AS (
         SELECT code, libelle, 1
         FROM MODULE
@@ -347,7 +350,7 @@ ORDER BY LEVEL DESC;
 -- Version CTE récursive.
 PROMPT "Q12 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     AncModule (code, libelle, codePere, lvl) AS (
         SELECT code, libelle, codePere, 1
         FROM MODULE
@@ -379,7 +382,7 @@ CONNECT BY codePere = PRIOR code;
 -- Version CTE récursive.
 PROMPT "Q13 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     DescModule (code, libelle, discipline, lvl) AS (
         SELECT code, libelle, discipline, 1
         FROM MODULE
@@ -577,7 +580,7 @@ AND libelle <> 'CODAGE ET CIRCUITS';
 -- Version CTE récursive.
 PROMPT "Q18 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     DescModule (code, libelle, discipline, lvl) AS (
         SELECT code, libelle, discipline, 1
         FROM MODULE
@@ -614,7 +617,7 @@ CONNECT BY code = PRIOR codePere;
 -- Version CTE récursive.
 PROMPT "Q19 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     AncModule (code, libelle, codePere, lvl) AS (
         SELECT M.code, M.libelle, M.codePere, 1
         FROM MODULE M
@@ -686,7 +689,7 @@ WHERE code IN (
 -- Version CTE récursive.
 PROMPT "Q21 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     DescModule (code) AS (
         SELECT code
         FROM MODULE

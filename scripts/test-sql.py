@@ -113,6 +113,16 @@ class DBEngine:
         raise NotImplementedError
 
 
+# Début d'un CTE : « WITH nom [(colonnes)] AS ( » (et non « WITH CHECK OPTION »).
+RE_CTE = re.compile(r"\bWITH\b(?=\s+\w+\s*(?:\([^)]*\)\s*)?AS\s*\()", re.IGNORECASE)
+
+
+def postgres_sql(sql: str) -> str:
+    """Les corrigés sont en syntaxe Oracle, qui refuse RECURSIVE ; PostgreSQL l'exige pour
+    un CTE récursif et l'accepte pour tout autre CTE : on l'ajoute donc partout."""
+    return RE_CTE.sub("WITH RECURSIVE", sql)
+
+
 class PostgresEngine(DBEngine):
 
     name = "postgres"
@@ -128,13 +138,13 @@ class PostgresEngine(DBEngine):
         return ["psql", "-h", self.host, "-U", self.user, "-d", self.db] + list(extra)
 
     def execute_query(self, sql: str) -> str:
-        r = self._run(self._psql("-t", "-A", "-F|", "-c", sql))
+        r = self._run(self._psql("-t", "-A", "-F|", "-c", postgres_sql(sql)))
         if r.returncode != 0:
             raise RuntimeError(r.stderr)
         return r.stdout
 
     def execute_block(self, sql: str) -> bool:
-        return self._run(self._psql("-c", sql)).returncode == 0
+        return self._run(self._psql("-c", postgres_sql(sql))).returncode == 0
 
     def cleanup_schema(self) -> None:
         """Supprime toutes les tables et vues du schéma PostgreSQL."""

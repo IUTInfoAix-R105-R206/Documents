@@ -1,5 +1,8 @@
 -- V1.0.2
 
+-- SQL*Plus coupe sinon les requêtes à la ligne vide qui suit un CTE.
+SET SQLBLANKLINES ON;
+
 -- @title Requêtes avec SQL
 -- @intro Vérifiez que lors du TD précédent, vous avez laissé la base de données dans l'état
 -- @+ initial ou réinitialisez-là. Formulez, en SQL, sur la base de données exemple, les requêtes

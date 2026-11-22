@@ -122,6 +122,8 @@ FROM T
 WHERE nbCode > 3;
 ```
 
+Par défaut, SQL\*Plus termine une instruction à la première ligne vide : exécuter `SET SQLBLANKLINES ON` en début de session ou de script. Oracle n'admet pas `WITH RECURSIVE` : un CTE récursif s'écrit `WITH`.
+
 ## Mots-clés en majuscules
 
 Les mots-clés SQL et les noms de fonctions s'écrivent en **lettres capitales**. Cela les distingue visuellement des noms de tables et de colonnes.

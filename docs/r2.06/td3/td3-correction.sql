@@ -1,5 +1,8 @@
 -- V1.1.0
 
+-- SQL*Plus coupe sinon les requêtes à la ligne vide qui suit un CTE.
+SET SQLBLANKLINES ON;
+
 -- @title Requêtes avec SQL
 -- @intro Formulez, en SQL, sur la base de données exemple, les requêtes d'interrogation suivantes.
 

@@ -1,5 +1,8 @@
 -- V1.0.0
 
+-- SQL*Plus coupe sinon les requêtes à la ligne vide qui suit un CTE.
+SET SQLBLANKLINES ON;
+
 -- @title Requêtes avec SQL
 -- @intro Formulez, en SQL, sur la base de données exemple, les requêtes d'interrogation suivantes.
 
@@ -129,9 +132,11 @@ SELECT MIN(moyTest), MAX(moyTest) -- noqa: AL03
 FROM Note
 WHERE code = 'ACSI';
 
-SELECT numEt, moyTest - moyMin, moyTest - moyMax -- noqa: AL03
+-- noqa: disable=AL03
+SELECT numEt, moyTest - moyMin, moyTest - moyMax
 FROM Note, Q6
 WHERE code = 'ACSI';
+-- noqa: enable=AL03
 
 -- Q7
 -- Créer une vue de mise à jour permettant d'assurer que les discipline insérées ou modifiées ne peuvent être que Gestion, Informatique ou Maths.
@@ -232,7 +237,7 @@ FROM Etudiant Et
 -- Version CTE récursive.
 PROMPT "Q9 - Version CTE récursive";
 
-WITH RECURSIVE
+WITH
     DescModule (code) AS (
         SELECT code
         FROM Module
