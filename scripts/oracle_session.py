@@ -21,7 +21,8 @@ les types, ni tenir un dictionnaire. La session garde donc son propre catalogue 
 Ce qui n'est pas simulé est refusé avec un message explicite, jamais exécuté autrement.
 
 Limite connue : SQLite contrôle l'unicité ligne à ligne, Oracle en fin d'instruction ;
-« UPDATE T SET cle = cle + 1 » peut donc être refusé (ORA-00001) à tort.
+« UPDATE T SET cle = cle + 1 » peut donc être refusé (ORA-00001) à tort, et, à travers
+une vue WITH CHECK OPTION, l'unicité est contrôlée avant la condition de la vue.
 Limite connue : un nombre rangé sans TO_CHAR dans une colonne de texte prend le format
 SQLite (« 0.5 », « 1.0 ») et non celui d'Oracle (« .5 », « 1 »).
 """
@@ -1303,28 +1304,34 @@ class Session:
         found = " AND ".join([f"{_quote(b['name'])} IS OLD.{shown[b['key']]}" for b in simple["cols"]]
                              + ([f"({cond})"] if cond else []))
         row = f"(SELECT {alias}.rowid FROM {base} AS {alias} WHERE {found} LIMIT 1)"
-        checks = {"INSERT": "", "UPDATE": ""}
+        checks = {"INSERT": ""}
         if view["check"] and cond:
             message = _raise("ORA-01402: view WITH CHECK OPTION where-clause violation")
-            for event in checks:
-                fields = []
-                for col in simple["table"]["cols"]:
-                    c = _quote(col["name"])
-                    if col["key"] in shown:
-                        expr = value("NEW", col)
-                    elif event == "UPDATE":
-                        expr = f"(SELECT {c} FROM {base} WHERE rowid = {row})"
-                    else:
-                        expr = "NULL"
-                    fields.append(f"{expr} AS {c}")
-                checks[event] = (f"{message} WHERE NOT EXISTS (SELECT 1 FROM"
-                                 f" (SELECT {', '.join(fields)}) AS {alias} WHERE {cond}); ")
+            fields = [f"{value('NEW', col) if col['key'] in shown else 'NULL'} AS {_quote(col['name'])}"
+                      for col in simple["table"]["cols"]]
+            checks["INSERT"] = (f"{message} WHERE NOT EXISTS (SELECT 1 FROM"
+                                f" (SELECT {', '.join(fields)}) AS {alias} WHERE {cond}); ")
         cols = ", ".join(_quote(b["name"]) for b in simple["cols"])
         new = ", ".join(f"NEW.{shown[b['key']]}" for b in simple["cols"])
         sets = ", ".join(f"{_quote(b['name'])} = NEW.{shown[b['key']]}" for b in simple["cols"])
+        # En UPDATE, Oracle contrôle la ligne de base (types, CHECK, clés étrangères) avant
+        # WITH CHECK OPTION ; en INSERT, WITH CHECK OPTION d'abord.
+        after = ""
+        if view["check"] and cond:
+            for c in simple["table"]["cons"]:
+                if c["type"] == "R" and not c["deferred"] and all(k in shown for k in c["cols"]):
+                    by_key = {b["key"]: b for b in simple["cols"]}
+                    given = " AND ".join(f"{value('NEW', by_key[k])} IS NOT NULL" for k in c["cols"])
+                    match = " AND ".join(f"{_quote(r)} = {value('NEW', by_key[k])}" for k, r in zip(c["cols"], c["refcols"]))
+                    message = _raise("ORA-02291: integrity constraint violated - parent key not found")
+                    after += f"; {message} WHERE {given} AND NOT EXISTS (SELECT 1 FROM {_quote(c['ref'])} WHERE {match})"
+            same = " AND ".join(f"{_quote(b['name'])} IS {value('NEW', b)}" for b in simple["cols"])
+            message = _raise("ORA-01402: view WITH CHECK OPTION where-clause violation")
+            after += (f"; {message} WHERE NOT EXISTS (SELECT 1 FROM {base} AS {alias}"
+                      f" WHERE {same} AND ({cond}))")
         for event, body in (
                 ("INSERT", f"{checks['INSERT']}INSERT INTO {base} ({cols}) VALUES ({new})"),
-                ("UPDATE", f"{checks['UPDATE']}UPDATE {base} SET {sets} WHERE rowid = {row}"),
+                ("UPDATE", f"UPDATE {base} SET {sets} WHERE rowid = {row}{after}"),
                 ("DELETE", f"DELETE FROM {base} WHERE rowid = {row}")):
             self._sql(f"CREATE TRIGGER {self._trigger_name(view, event)} INSTEAD OF {event}"
                       f" ON {name} BEGIN {body}; END")

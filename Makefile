@@ -1202,7 +1202,7 @@ publish-web-td5: web-td5 ## Publie la page du TD5 dans le dépôt étudiant (WEB
 # Corrections ciblées Oracle : --allow-multiple-hashes tolère l'ordre des colonnes
 # entre variantes ; les questions LDD/LCT (non-SELECT) sont auto-rendues « énoncé
 # seul » ; --manifest liste les requêtes Oracle-only (ALL/ANY, CONNECT BY, LPAD…)
-# rendues non évaluables. TD6 (15 % SQLite : vues/tables système) = page PDF seule.
+# rendues non évaluables. Questions LDD/LMD et dictionnaire (TD1, TD6) : session simulée.
 
 # ── R2.06 TD1 (voyages) : opérateurs ensemblistes, LDD et LCT ──
 web-r206-td1: ## Génère le site web du TD1 R2.06 (output/web/r206-td1)
@@ -1295,15 +1295,21 @@ publish-web-r206-td5: verify-web-r206-td5 ## Publie le TD5 R2.06 (WEB_R206_TD5_R
 	@if [ -z "$(WEB_R206_TD5_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD5_REPO=chemin"; exit 1; fi
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td5 $(WEB_R206_TD5_REPO)
 
-# ── R2.06 TD6 (gestion-pédagogique) : vues, tables système - PAGE PDF SEULE ──
-.PHONY: web-r206-td6 publish-web-r206-td6
+# ── R2.06 TD6 (gestion-pédagogique) : vues, dictionnaire de données (session simulée) ──
+web-r206-td6: ## Génère le site web du TD6 R2.06 (output/web/r206-td6)
+	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td6/td6-correction.sql \
+		--data-dir docs/shared/data/gestion-pedagogique \
+		--output $(OUTPUT_DIR)/web/r206-td6 --verify-out $(OUTPUT_DIR)/web-verify/r206-td6 \
+		--td-id r2.06-td6 --td-label "R2.06 - TD6" --template-dir $(WEB_TD_TEMPLATE) \
+		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td6/td6.pdf)
 
-web-r206-td6: ## Génère la page minimale (lien PDF) du TD6 R2.06
-	$(PYTHON) scripts/generate-web-td-landing.py --output $(OUTPUT_DIR)/web/r206-td6 \
-		--td-label "R2.06 - TD6" --title "Vues, tables système et rappels SQL" \
-		--pdf $(OUTPUT_DIR)/r2.06/td6/td6.pdf --deploy-workflow $(WEB_LANDING_DEPLOY)
+verify-web-r206-td6: web-r206-td6 ## Vérifie hash Python == hash WASM pour le TD6 R2.06
+	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td6 $(OUTPUT_DIR)/web-verify/r206-td6
 
-publish-web-r206-td6: web-r206-td6 ## Publie la page du TD6 R2.06 (WEB_R206_TD6_REPO=chemin)
+serve-web-r206-td6: web-r206-td6 ## Sert le TD6 R2.06 en local (http://localhost:8000)
+	@cd $(OUTPUT_DIR)/web/r206-td6 && $(PYTHON) -m http.server 8000
+
+publish-web-r206-td6: verify-web-r206-td6 ## Publie le TD6 R2.06 (WEB_R206_TD6_REPO=chemin)
 	@if [ -z "$(WEB_R206_TD6_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD6_REPO=chemin"; exit 1; fi
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td6 $(WEB_R206_TD6_REPO)
 

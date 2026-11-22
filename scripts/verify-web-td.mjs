@@ -118,31 +118,33 @@ console.log(`${DIM}Fixtures de canonicalisation : ${fixtures.cellFixtures.length
 // ── 2. Rejeu de toutes les variantes de correction ───────────────────────────
 // Questions LDD/LMD : session LIVRÉE (oracle-session.js) sur le script Oracle LIVRÉ, avec
 // les prérequis du corrigé, puis empreintes d'état et sondes, comme le fait app.js.
-let Session = null, oracleScript = null;
+let grader = null, oracleScript = null;
 async function verifySession(q, sol) {
-  if (!Session) {
-    ({ Session } = await import(resolve(siteDir, "js/oracle-session.js")));
-    oracleScript = readFileSync(resolve(siteDir, q.session && questions.database.oracleFile || "data/oracle.sql"), "utf8");
+  if (!grader) {
+    grader = await import(resolve(siteDir, "js/session-grade.js"));
+    oracleScript = readFileSync(resolve(siteDir, questions.database.oracleFile), "utf8");
   }
   for (let v = 0; v < sol.session.variants.length; v++) {
     checks++;
-    const s = new Session(SQL);
-    for (const script of [oracleScript, ...sol.session.prefix]) { s.run(script); s.execute("COMMIT"); }
-    s.run(sol.session.variants[v]);
-    const objects = {};
-    for (const [key, text] of Object.entries(s.canonicalState()).sort()) objects[key] = await canon.sha256Hex(text);
-    const probes = await canon.sha256Hex(s.probe(q.session.probes).join("\x1f"));
-    s.close();
-    const want = q.session.states[v];
+    const run = grader.runSessionAnswer(SQL, oracleScript, sol.session.prefix, sol.session.variants[v],
+      q.session.probes, q.session.mode);
+    const g = await grader.gradeSession(q, run);
     const tag = sol.session.variants.length > 1 ? `${sol.id} v${v + 1}` : sol.id;
-    const diff = [...new Set([...Object.keys(objects), ...Object.keys(want.objects)])]
-      .filter((k) => objects[k] !== want.objects[k]);
-    if (probes !== want.probes) diff.push("sondes");
+    const diff = [...g.missing, ...g.extra, ...g.different];
+    if (!g.probes) diff.push("sondes");
+    if (q.expectedCols !== null) {
+      const r = grader.lastResult(run.steps);
+      if (!r) diff.push("aucun résultat");
+      else {
+        if (!q.hashesSorted.includes(await canon.hashResult(r.cols.length, r.rows, false))) diff.push("résultat");
+        if (q.orderSensitive && await canon.hashResult(r.cols.length, r.rows, true) !== q.hashOrdered) diff.push("ordre");
+      }
+    }
     if (diff.length) {
       fails++;
       console.log(`${RED}✗${NC} ${tag} - état différent : ${diff.join(", ")}`);
     } else {
-      console.log(`${GREEN}✓${NC} ${tag} - état (${Object.keys(objects).length} objets, ${q.session.probes.length} sondes)`);
+      console.log(`${GREEN}✓${NC} ${tag} - ${q.session.mode} (${q.session.states.length ? Object.keys(q.session.states[0].objects).length : 0} objets, ${q.session.probes.length} sondes${q.expectedCols !== null ? ", résultat" : ""})`);
     }
   }
 }

@@ -157,17 +157,24 @@ def scenarios():
         data = (path.parent / "data" / "oracle.sql").read_text(encoding="utf-8")
         parsed = td_correction.parse_sql(path)
         for num, question in session_questions.questions_by_num(parsed).items():
-            # Mêmes questions que generate-web-td.py (une question avec c: n'y est pas prise en charge).
-            if not session_questions.is_session_question(question) or question.get("cols") is not None:
+            if not session_questions.is_session_question(question):
                 continue
             e = session_questions.expected(parsed, data, num)
             # Prérequis rejoués dans la partie comparée : leurs erreurs voulues aussi.
             start = "".join(f"{script}\nCOMMIT;\n" for script in e["prefix"])
             probes = "".join(f"\nSAVEPOINT ora__probe;\n{p};\nROLLBACK TO ora__probe;" for p in e["probes"])
+            name = f"question {path.parent.parent.name}/{path.parent.name} Q{num}"
             for i, script in enumerate(e["variants"]):
                 label = f" v{i + 1}" if len(e["variants"]) > 1 else ""
-                yield (f"question {path.parent.parent.name}/{path.parent.name} Q{num}{label}",
-                       data, start + script + probes)
+                if e["mode"] == "state":
+                    yield f"{name}{label}", data, start + script + probes
+                    continue
+                # Réponse entière (résultat noté), puis, en mode « views », l'état noté :
+                # les seules instructions de vue, suivies des sondes.
+                yield f"{name}{label}", data, start + script
+                if e["mode"] == "views":
+                    graded = session_questions.graded_script(script, "views")
+                    yield f"{name}{label} (vues notées)", data, start + graded + probes
     probes = json.loads((SCRIPT_DIR / "oracle-session-probes.json").read_text(encoding="utf-8"))
     for probe in probes["scenarios"]:
         data = ""

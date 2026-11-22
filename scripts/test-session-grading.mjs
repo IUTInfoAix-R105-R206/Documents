@@ -1,7 +1,7 @@
 // test-session-grading.mjs - notation des questions LDD/LMD d'un site généré, sur des
 // réponses d'étudiant : formes différentes du corrigé mais justes, erreurs plausibles,
 // et blocage tant qu'un prérequis n'est pas réussi. Utilise les fichiers LIVRÉS du site.
-//   node scripts/test-session-grading.mjs output/web/r206-td1
+//   node scripts/test-session-grading.mjs output/web/r206-td1   (ou r206-td6)
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -9,10 +9,11 @@ import { resolve } from "node:path";
 const site = resolve(process.argv[2] ?? "output/web/r206-td1");
 const SQL = await createRequire(import.meta.url)(resolve(site, "vendor/sqljs/sql-wasm.js"))(
   { locateFile: () => resolve(site, "vendor/sqljs/sql-wasm.wasm") });
-const { runSessionAnswer, gradeSession, missingPrerequisites } = await import(resolve(site, "js/session-grade.js"));
+const { runSessionAnswer, gradeSession, lastResult, missingPrerequisites } = await import(resolve(site, "js/session-grade.js"));
 const questions = JSON.parse(readFileSync(resolve(site, "questions.json"), "utf8"));
 const data = readFileSync(resolve(site, questions.database.oracleFile), "utf8");
 const byId = new Map(questions.sections.flatMap((s) => s.items).filter((i) => i.session).map((i) => [i.id, i]));
+const { hashResult } = await import(resolve(site, "js/canon.js"));
 
 // Réponses justes de l'étudiant aux prérequis (elles-mêmes vérifiées ci-dessous).
 const GOOD = {
@@ -34,7 +35,7 @@ const ARCHIVE = `INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbP
   FROM Reservation WHERE dateRes < TO_DATE('2004-01-01', 'YYYY-MM-DD');`;
 const PURGE = "DELETE FROM Reservation WHERE dateRes < TO_DATE('2004-01-01', 'YYYY-MM-DD');";
 
-const CASES = [
+const TD1 = [
   ["q11", true, "deux ALTER sans parenthèses", GOOD.q11],
   ["q11", true, "un seul ALTER par table, avec DESCRIBE", "alter table planning add (tarifenf number(6,2));\nalter table reservation add (nbenf number(2,0));\nDESCRIBE Planning"],
   ["q11", false, "un seul attribut", "ALTER TABLE Planning ADD (tarifEnf NUMBER(6,2));"],
@@ -81,12 +82,46 @@ const CASES = [
   ["q20", false, "réservations de 2004 archivées aussi", ARCHIVE.replace("2004-01-01", "2005-01-01") + "\n" + PURGE.replace("2004-01-01", "2005-01-01")],
 ];
 
+const JOINT = `FROM Professeur P INNER JOIN Enseigne E ON P.numProf = E.numProf
+  INNER JOIN Etudiant Et ON E.numEt = Et.numEt WHERE anneeEt = 2`;
+const MODULE = "INSERT INTO Q7 (code, libelle, discipline, coefTest, coefCC, resp, codePere) VALUES ('STA', 'STATISTIQUES', 'MATHS', 50, 50, 3, 'EGO');";
+const TD6 = [
+  ["q1", true, "sans liste de colonnes", `CREATE VIEW Q1 AS SELECT DISTINCT P.numProf, nomProf, prenomProf ${JOINT};\nSELECT * FROM Q1;`],
+  ["q1", false, "DISTINCT oublié", `CREATE VIEW Q1 AS SELECT P.numProf, nomProf, prenomProf ${JOINT};\nSELECT DISTINCT * FROM Q1;`],
+  ["q1", false, "requête juste mais pas de vue", `SELECT DISTINCT P.numProf, nomProf, prenomProf ${JOINT};`],
+  ["q1", false, "vue juste mais pas d'interrogation", `CREATE VIEW Q1 AS SELECT DISTINCT P.numProf, nomProf, prenomProf ${JOINT};`],
+  ["q2", true, "alias dans la vue", "CREATE VIEW Q2 AS SELECT groupeEt, COUNT(*) AS nb FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt;\nSELECT AVG(nb) FROM Q2;"],
+  ["q2", false, "toutes les années", "CREATE VIEW Q2 AS SELECT groupeEt, COUNT(*) AS nb FROM Etudiant GROUP BY groupeEt;\nSELECT AVG(nb) FROM Q2;"],
+  ["q5", true, "deux vues, jointure", "CREATE VIEW Q51 AS SELECT code, COUNT(DISTINCT numProf) AS nb FROM Enseigne GROUP BY code;\nCREATE VIEW Q52 AS SELECT code, MAX(moyTest) AS m FROM Note GROUP BY code;\nSELECT Q51.code, nb, m FROM Q51 INNER JOIN Q52 ON Q51.code = Q52.code;"],
+  ["q5", false, "une seule vue", "CREATE VIEW Q51 AS SELECT E.code, COUNT(DISTINCT numProf) AS nb, MAX(moyTest) AS m FROM Enseigne E INNER JOIN Note N ON E.code = N.code GROUP BY E.code;\nSELECT * FROM Q51;"],
+  ["q7", true, "autre insertion valide", `CREATE OR REPLACE VIEW Q7 AS SELECT * FROM Module WHERE discipline IN ('INFORMATIQUE', 'GESTION', 'MATHS') WITH CHECK OPTION;\n${MODULE}`],
+  ["q7", true, "OR, sans insertion", "CREATE VIEW Q7 AS SELECT * FROM Module WHERE discipline = 'INFORMATIQUE' OR discipline = 'GESTION' OR discipline = 'MATHS' WITH CHECK OPTION;"],
+  ["q7", false, "sans WITH CHECK OPTION", `CREATE VIEW Q7 AS SELECT * FROM Module WHERE discipline IN ('INFORMATIQUE', 'GESTION', 'MATHS');\n${MODULE}`],
+  ["q7", false, "MATHS oublié", "CREATE VIEW Q7 AS SELECT * FROM Module WHERE discipline IN ('INFORMATIQUE', 'GESTION') WITH CHECK OPTION;"],
+  ["q8", true, "EXISTS corrélé", "CREATE VIEW Q8 AS SELECT * FROM Module M WHERE EXISTS (SELECT * FROM Enseigne E WHERE E.code = M.code AND E.numProf = M.resp) WITH CHECK OPTION;"],
+  ["q8", true, "IN corrélé", "CREATE VIEW Q8 AS SELECT * FROM Module M WHERE resp IN (SELECT numProf FROM Enseigne E WHERE E.code = M.code) WITH CHECK OPTION;"],
+  ["q8", false, "sans WITH CHECK OPTION", "CREATE VIEW Q8 AS SELECT * FROM Module M WHERE resp IN (SELECT numProf FROM Enseigne E WHERE E.code = M.code);"],
+  ["q8", false, "sous-requête non corrélée", "CREATE VIEW Q8 AS SELECT * FROM Module M WHERE resp IN (SELECT numProf FROM Enseigne) WITH CHECK OPTION;"],
+  ["q12", true, "minuscules, tri", "select column_name from user_tab_columns where table_name = 'PROFESSEUR' order by column_id;"],
+  ["q12", false, "nom de table en minuscules", "SELECT column_Name FROM User_Tab_Columns WHERE table_Name = 'Professeur';"],
+  ["q13", true, "par User_Objects", "SELECT object_name FROM user_objects WHERE object_type = 'TABLE';"],
+  ["q14", false, "clés primaires seulement", "SELECT constraint_Name FROM User_Constraints WHERE constraint_Type = 'P';"],
+  ["q18", true, "tri", "SELECT constraint_name FROM user_constraints WHERE constraint_type = 'P' ORDER BY 1;"],
+  ["q19", true, "jointure sur column_Name", "SELECT A.column_Name, A.table_Name, B.table_Name FROM User_Tab_Columns A INNER JOIN User_Tab_Columns B ON A.column_Name = B.column_Name WHERE A.table_Name < B.table_Name;"],
+];
+const CASES = { "r2.06-td1": TD1, "r2.06-td6": TD6 }[questions.tdId];
+
 let pass = 0, fail = 0;
 for (const [id, wanted, what, answer] of CASES) {
   const q = byId.get(id);
   const prefix = q.session.requires.map((r) => GOOD[r]);
-  const run = runSessionAnswer(SQL, data, prefix, answer, q.session.probes);
+  const run = runSessionAnswer(SQL, data, prefix, answer, q.session.probes, q.session.mode);
   const g = await gradeSession(q, run);
+  if (q.expectedCols !== null) {
+    const r = lastResult(run.steps);
+    g.result = Boolean(r) && q.hashesSorted.includes(await hashResult(r.cols.length, r.rows, false));
+    g.exact = g.exact && g.result;
+  }
   if (g.exact === wanted) pass++;
   else {
     fail++;
@@ -97,7 +132,7 @@ for (const [id, wanted, what, answer] of CASES) {
 }
 
 // Blocage : une question ne se débloque que si tous ses prérequis sont exacts.
-const lock = [
+const lock = questions.tdId !== "r2.06-td1" ? [] : [
   ["q20", [], ["q11", "q16", "q19"]],
   ["q20", ["q11", "q19"], ["q16"]],
   ["q20", ["q11", "q16", "q19"], []],
