@@ -6,7 +6,9 @@ compatibles PostgreSQL/SQLite, mais deux constructions ne sont pas acceptées pa
 SQLite et doivent être filtrées avant chargement :
 
     - ` CASCADE` sur les `DROP TABLE IF EXISTS x CASCADE;`
-    - les blocs `ALTER TABLE … ADD CONSTRAINT … ;`
+    - les blocs `ALTER TABLE … ADD CONSTRAINT … ;` : les clés étrangères qu'ils ajoutent
+      (références circulaires) sont reportées dans le CREATE TABLE, où SQLite accepte
+      qu'une clé référence une table créée plus loin.
 
 Ce module fournit ces deux filtres comme fonctions pures, réutilisées par :
     - scripts/test-sql.py       (moteur SQLite des tests automatisés)
@@ -15,10 +17,23 @@ Ce module fournit ces deux filtres comme fonctions pures, réutilisées par :
 
 import re
 
+RE_ADDED_KEY = re.compile(
+    r"^\s*ALTER\s+TABLE\s+(\w+)\s+ADD\s+(CONSTRAINT\s+\w+\s+FOREIGN\s+KEY[^;]+);",
+    re.IGNORECASE | re.MULTILINE,
+)
 
-def filter_schema(text: str) -> str:
-    """Retire ` CASCADE` (non supporté par SQLite sur DROP TABLE)."""
-    return re.sub(r" CASCADE", "", text, flags=re.IGNORECASE)
+
+def filter_schema(text: str, insert_text: str = "") -> str:
+    """Retire ` CASCADE` (non supporté par SQLite sur DROP TABLE) et reporte dans le
+    CREATE TABLE les clés étrangères ajoutées par insert.sql après les données."""
+    text = re.sub(r" CASCADE", "", text, flags=re.IGNORECASE)
+    for table, key in RE_ADDED_KEY.findall(insert_text):
+        key = " ".join(key.split())
+        text, n = re.subn(rf"(CREATE\s+TABLE\s+{table}\s*\([^;]*?)\s*\);",
+                          rf"\g<1>,\n    {key}\n);", text, count=1, flags=re.IGNORECASE)
+        if not n:
+            raise ValueError(f"CREATE TABLE {table} introuvable pour reporter « {key} »")
+    return text
 
 
 def filter_insert(text: str) -> str:

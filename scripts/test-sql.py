@@ -202,8 +202,9 @@ class SQLiteEngine(DBEngine):
         schema = data_dir / "schema.sql"
         insert = data_dir / "insert.sql"
         if schema.exists():
-            # Filtrer CASCADE (non supporté par SQLite)
-            text = filter_schema(schema.read_text(encoding="utf-8"))
+            # Filtrer CASCADE (non supporté par SQLite), reporter les clés ajoutées après les données
+            text = filter_schema(schema.read_text(encoding="utf-8"),
+                                 insert.read_text(encoding="utf-8") if insert.exists() else "")
             self._run(self._sqlite(), input=text)
         if insert.exists():
             # Filtrer les blocs ALTER TABLE ... ADD CONSTRAINT ... ;

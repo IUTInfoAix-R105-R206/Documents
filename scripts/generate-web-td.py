@@ -124,8 +124,9 @@ def build_db(data_dir):
     insert = os.path.join(data_dir, "insert.sql")
     if not os.path.exists(schema):
         raise GenError(f"schema.sql introuvable dans {data_dir}")
-    schema_sql = filter_schema(open(schema, encoding="utf-8").read())
-    insert_sql = filter_insert(open(insert, encoding="utf-8").read()) if os.path.exists(insert) else ""
+    insert_raw = open(insert, encoding="utf-8").read() if os.path.exists(insert) else ""
+    schema_sql = filter_schema(open(schema, encoding="utf-8").read(), insert_raw)
+    insert_sql = filter_insert(insert_raw)
 
     conn = sqlite3.connect(":memory:")
     register_oracle_functions(conn)
