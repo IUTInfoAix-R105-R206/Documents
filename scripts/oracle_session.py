@@ -30,6 +30,8 @@ import copy
 import re
 import sqlite3
 
+from webtd_canon import canon_cell
+
 from oracle_compat import (
     ORACLE_FUNCTIONS, ORACLE_SETUP_SQL, _Rewriter, _TOKEN_RE, check_oracle,
     register_oracle_functions, translate_oracle,
@@ -70,6 +72,8 @@ DICTIONARY = (
     ("User_Views", ("view_Name", "text")),
 )
 _DICTIONARY_KEYS = tuple(name.upper() for name, _ in DICTIONARY)
+
+US, RS, GS = "\x1f", "\x1e", "\x1d"     # séparateurs de webtd_canon
 
 
 class SessionError(Exception):
@@ -1405,3 +1409,50 @@ class Session:
     def state(self):
         """Contenu de chaque table : {NOM: lignes}, dans l'ordre d'insertion."""
         return {t["key"]: self._rows(f"SELECT * FROM {_quote(t['name'])} ORDER BY rowid") for t in self.tables}
+
+    def canonical_state(self):
+        """État noté d'une question LDD/LMD : {OBJET: texte canonique}.
+
+        Table : colonnes (nom, type, nullabilité) dans l'ordre, clés primaires, uniques et
+        étrangères (sans leur nom), lignes triées. Vue : nombre de colonnes et lignes triées.
+        Les contraintes CHECK sont jugées par les sondes (probe), le jour de SYSDATE masqué."""
+        today = str(self._rows("SELECT ORA_SYSDATE()")[0][0])[:10]
+
+        def rows(name):
+            out = []
+            for row in self._rows(f"SELECT * FROM {_quote(name)}"):
+                cells = ["\x00SYSDATE" if isinstance(v, str) and v[:10] == today else canon_cell(v) for v in row]
+                out.append(US.join(cells))
+            return RS.join(sorted(out))
+
+        objects = {}
+        for t in self.tables:
+            cols = RS.join(US.join([c["key"], _display_type(c), "N" if self._not_null(t, c["key"]) else "Y"])
+                           for c in t["cols"])
+            keys = []
+            for c in t["cons"]:
+                if c["type"] in ("P", "U"):
+                    keys.append(US.join([c["type"], ",".join(sorted(c["cols"]))]))
+                elif c["type"] == "R":
+                    keys.append(US.join(["R", ",".join(c["cols"]), c["ref"], ",".join(c["refcols"])]))
+            objects[t["key"]] = GS.join(["TABLE", cols, RS.join(sorted(keys)), rows(t["name"])])
+        for v in self.views:
+            objects[v["key"]] = GS.join(["VIEW", str(len(v["cols"])), rows(v["name"])])
+        return objects
+
+    def probe(self, statements):
+        """Essaie chaque instruction puis l'annule : code d'erreur ORA, ou OK.
+
+        Juge le comportement des contraintes (CHECK, vue WITH CHECK OPTION) quel que
+        soit leur nom ou leur écriture."""
+        outcomes = []
+        for statement in statements:
+            self.execute("SAVEPOINT ora__probe")
+            r = self.execute(statement)
+            self.execute("ROLLBACK TO ora__probe")
+            if "error" in r:
+                m = re.match(r"^((?:ORA|SP2|PLS)-[0-9]+)", r["error"])
+                outcomes.append(m.group(1) if m else "ERREUR")
+            else:
+                outcomes.append("OK")
+        return outcomes

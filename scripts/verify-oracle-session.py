@@ -2,8 +2,10 @@
 """verify-oracle-session.py - Compare la session simulée (oracle_session.py) à Oracle,
 instruction par instruction.
 
-Deux jeux de scénarios :
+Trois jeux de scénarios :
   - chaque corrigé (docs/r*/td*/*-correction.sql), joué en entier sur ses données ;
+  - chaque question LDD/LMD notée par les pages web (session_questions.py) : son point de
+    départ (données, prérequis du corrigé), sa réponse, puis ses sondes de contraintes ;
   - les sondes de scripts/oracle-session-probes.json (LDD, LMD, transactions, refus).
 
 Après chaque instruction sont comparés : le code d'erreur ORA, le résultat (SELECT,
@@ -27,6 +29,8 @@ PROJECT_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from oracle_session import Session, split_script  # noqa: E402
+import session_questions  # noqa: E402
+import td_correction  # noqa: E402
 import webtd_canon as canon  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("verify_parity", SCRIPT_DIR / "verify-oracle-parity.py")
@@ -149,6 +153,21 @@ def scenarios():
         data = path.parent / "data" / "oracle.sql"
         yield (f"corrigé {path.parent.parent.name}/{path.parent.name}",
                data.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"))
+    for path in sorted(PROJECT_DIR.glob("docs/r*/td*/*-correction.sql")):
+        data = (path.parent / "data" / "oracle.sql").read_text(encoding="utf-8")
+        parsed = td_correction.parse_sql(path)
+        for num, question in session_questions.questions_by_num(parsed).items():
+            # Mêmes questions que generate-web-td.py (une question avec c: n'y est pas prise en charge).
+            if not session_questions.is_session_question(question) or question.get("cols") is not None:
+                continue
+            e = session_questions.expected(parsed, data, num)
+            # Prérequis rejoués dans la partie comparée : leurs erreurs voulues aussi.
+            start = "".join(f"{script}\nCOMMIT;\n" for script in e["prefix"])
+            probes = "".join(f"\nSAVEPOINT ora__probe;\n{p};\nROLLBACK TO ora__probe;" for p in e["probes"])
+            for i, script in enumerate(e["variants"]):
+                label = f" v{i + 1}" if len(e["variants"]) > 1 else ""
+                yield (f"question {path.parent.parent.name}/{path.parent.name} Q{num}{label}",
+                       data, start + script + probes)
     probes = json.loads((SCRIPT_DIR / "oracle-session-probes.json").read_text(encoding="utf-8"))
     for probe in probes["scenarios"]:
         data = ""

@@ -41,6 +41,8 @@ import td_correction
 import webtd_canon as canon
 from sqlite_compat import filter_schema, filter_insert
 from oracle_compat import translate_oracle, check_oracle, register_oracle_functions, ORACLE_SETUP_SQL
+from oracle_session import split_script
+import session_questions
 
 RE_ORDER_BY = re.compile(r'\border\s+by\b', re.IGNORECASE)
 
@@ -53,7 +55,7 @@ ALLOWED_QUESTION_KEYS = {
     "type", "id", "num", "statement",
     "expectedCols", "expectedRows", "expectedLabel",
     "orderSensitive", "hashesSorted", "hashOrdered",
-    "difficulty", "tags", "sameAs", "theoryNote",
+    "difficulty", "tags", "sameAs", "theoryNote", "session",
 }
 
 # Fixtures de parité (cellules + résultats) rehashées par le vérificateur en JS.
@@ -182,8 +184,9 @@ def is_query(sql):
 def expected_label(q):
     """Libellé lisible du résultat attendu (« 1 attribut, 5 tuples »), sans balise."""
     raw = td_correction.format_expected(q).strip()
-    m = re.match(r'^\[(.*)\]\{\.expected\}$', raw)
-    return m.group(1) if m else raw
+    # « [`A` : 14 tuples]{.expected}, [`B` : 18 tuples]{.expected} » → « A : 14 tuples, B : 18 tuples »
+    parts = re.findall(r'\[(.*?)\]\{\.expected\}', raw)
+    return ", ".join(p.replace("`", "") for p in parts) if parts else raw
 
 
 def process_question(conn, q, allow_multiple):
@@ -298,7 +301,30 @@ def theory_entry(q, note):
     }
 
 
-def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, theory=None):
+def session_entry(parsed, q, data_script):
+    """Question LDD/LMD (voir session_questions.py) : notée sur l'état de la base.
+    Renvoie (entrée publiée, solution du sidecar)."""
+    try:
+        e = session_questions.expected(parsed, data_script, q["num"])
+    except session_questions.SessionQuestionError as err:
+        raise GenError(str(err))
+    entry = theory_entry(q, None)
+    entry.pop("theoryNote")
+    entry.update(
+        difficulty=q.get("difficulty"), tags=q.get("tags", []),
+        expectedLabel=expected_label(q) or None,
+        session={"requires": ["q" + n for n in e["requires"]], "probes": e["probes"], "states": e["states"]},
+    )
+    solution = {
+        "id": entry["id"], "num": q["num"],
+        # Instructions du corrigé, pour l'audit anti-fuite.
+        "variants": [s for script in e["variants"] for s in split_script(script)],
+        "session": {"prefix": e["prefix"], "variants": e["variants"]},
+    }
+    return entry, solution
+
+
+def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, theory=None, data_script=None):
     oracle_only = oracle_only or set()
     theory = theory or set()
     sections_out = []
@@ -322,8 +348,15 @@ def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, t
                     items_out.append(theory_entry(
                         item, "Question de cours - pas d'auto-évaluation."))
                     continue
+                if not has_query and data_script is not None:
+                    # LDD / LMD (ALTER, CREATE, UPDATE, bloc…) : notée sur l'état de la base.
+                    entry, solution = session_entry(parsed, item, data_script)
+                    items_out.append(entry)
+                    solutions.append(solution)
+                    nquestions += 1
+                    continue
                 if not has_query:
-                    # LDD / LMD / LCT (ALTER, CREATE, INSERT, COMMIT…) : pas de résultat à comparer.
+                    # LDD / LMD / LCT sans script Oracle des données : pas de résultat à comparer.
                     items_out.append(theory_entry(
                         item, "Modification du schéma ou des données (LDD/LMD) : pas d'auto-évaluation ; "
                               "exécutez-la sous Oracle."))
@@ -401,7 +434,7 @@ def audit_no_leak(site_dir, solutions, questions):
                         f"Audit ANTI-FUITE : la requête de {sol['id']} apparaît dans {path}")
 
 
-def emit_site(template_dir, site_dir, schema_sql, insert_sql, questions, pdf_src=None):
+def emit_site(template_dir, site_dir, schema_sql, insert_sql, questions, pdf_src=None, oracle_script=None):
     if os.path.exists(site_dir):
         shutil.rmtree(site_dir)
     shutil.copytree(template_dir, site_dir)
@@ -412,6 +445,11 @@ def emit_site(template_dir, site_dir, schema_sql, insert_sql, questions, pdf_src
         f.write(schema_sql)
     with open(os.path.join(data_dir, "insert.sql"), "w", encoding="utf-8") as f:
         f.write(insert_sql)
+    # Script Oracle des données : point de départ des questions LDD/LMD, et à charger
+    # tel quel sous Oracle par les étudiants.
+    if oracle_script is not None:
+        with open(os.path.join(data_dir, "oracle.sql"), "w", encoding="utf-8") as f:
+            f.write(oracle_script)
     # PDF du sujet (facultatif) : copié dans le site pour rester accessible même
     # quand le dépôt Documents sera privé. Seul le SUJET est publié (pas la correction).
     if pdf_src:
@@ -499,10 +537,16 @@ def main():
     oracle_only = set(str(x) for x in manifest.get("oracleOnlyQuestions", []))
     theory = set(str(x) for x in manifest.get("theoryQuestions", []))
 
+    oracle_path = os.path.join(args.data_dir, "oracle.sql")
+    data_script = open(oracle_path, encoding="utf-8").read() if os.path.exists(oracle_path) else None
+
     log("→ Exécution des corrections et calcul des hashes")
     questions, solutions, nq = build_questions_json(
-        parsed, conn, meta, args.allow_multiple_hashes, oracle_only, theory)
+        parsed, conn, meta, args.allow_multiple_hashes, oracle_only, theory, data_script)
     conn.close()
+    sessions = any(item.get("session") for s in questions["sections"] for item in s["items"])
+    if sessions:
+        questions["database"]["oracleFile"] = "data/oracle.sql"
 
     pdf_src = None
     if args.pdf:
@@ -514,7 +558,8 @@ def main():
             log(f"⚠ PDF introuvable ({args.pdf}) - page générée sans lien vers le sujet")
 
     log(f"→ Émission du site dans {args.output}")
-    emit_site(args.template_dir, args.output, schema_sql, insert_sql, questions, pdf_src)
+    emit_site(args.template_dir, args.output, schema_sql, insert_sql, questions, pdf_src,
+              data_script if sessions else None)
 
     log(f"→ Émission du sidecar de vérification dans {verify_dir}")
     emit_verify(verify_dir, solutions)

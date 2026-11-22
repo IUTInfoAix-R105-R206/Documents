@@ -427,6 +427,7 @@ DESCRIBE Capacite;
 -- Le client numéro 2103 réserve toujours avec ses deux enfants et le client Thomas Jarolim avec son enfant unique.
 -- @difficulty 2
 -- @tags dml, imbrication, semi-jointure
+-- @requires Q11
 PROMPT "Q16";
 
 ALTER TABLE Planning ADD (tarifEnf NUMBER(6, 2));
@@ -459,6 +460,7 @@ WHERE
 -- Un tarif enfant est moitié prix du tarif correspondant.
 -- @difficulty 1
 -- @tags dml
+-- @requires Q11
 PROMPT "Q17";
 
 ALTER TABLE Planning ADD (tarifEnf NUMBER(6, 2));
@@ -474,6 +476,7 @@ FROM Planning;
 -- Insérez les données suivantes.
 -- @difficulty 1
 -- @tags dml
+-- @requires Q15
 --
 -- : Extension de la relation `Capacite` de la base de données Voyage
 --
@@ -550,6 +553,7 @@ DESCRIBE AncienneReservation;
 -- À l'aide d'une transaction, archivez les réservations antérieures à 2004.
 -- @difficulty 3
 -- @tags dml, transaction
+-- @requires Q11, Q16, Q19
 PROMPT "Q20";
 
 ALTER TABLE Reservation ADD (nbEnf NUMBER(2, 0));
