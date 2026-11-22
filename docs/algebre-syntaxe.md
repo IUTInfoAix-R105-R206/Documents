@@ -23,7 +23,7 @@ R2 := PROJECTION (R1 / numAv, nomAv)
 | Opérateurs         | MAJUSCULES, avec ou sans accent    | `SÉLECTION` ou `SELECTION`, `DIFFÉRENCE` ou `DIFFERENCE` |
 | Renommage (flèche) | `->` ou `→`                        | `numPil -> numPil2`         |
 | Booléens           | `ET`, `OU`, `NON`                  | `a > 1 ET b = 2`            |
-| Comparateurs       | `=`  `<>` (ou `!=`)  `<`  `>`  `<=`  `>=` | `salaire >= 5000`     |
+| Comparateurs       | `=`  `<>` (ou `!=`, `≠`)  `<`  `>`  `<=` (ou `≤`)  `>=` (ou `≥`) | `salaire >= 5000`, `salaire ≥ 5000` |
 | Chaînes            | apostrophes `'...'`                | `'NICE'`                    |
 | Heures             | `HH:MM` (sans apostrophes)         | `heureDep >= 18:00`         |
 | Commentaires       | `--` jusqu'en fin de ligne         | `-- pilotes en service`     |
