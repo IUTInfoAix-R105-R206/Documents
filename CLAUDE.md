@@ -23,7 +23,7 @@ Les sujets sont compilés en PDF via Pandoc + LaTeX. Le but est de remplacer les
 - `make test-sql-postgresql-local` : valide avec PostgreSQL local
 - `make test-sql-postgresql-docker` : valide avec PostgreSQL via Docker
 - `make test-sql-sqlite-local` : valide avec SQLite local (aucune dépendance hormis `sqlite3`)
-- `make test-sql-sqlite-docker` : valide avec SQLite dans Docker (image `debian:bookworm-slim`)
+- `make test-sql-sqlite-docker` : valide avec SQLite dans Docker (image `debian:trixie-slim`)
 - `make test-sql-oracle-local` : valide avec Oracle local (`sqlplus` requis, ou `ORACLE_DOCKER_CONTAINER` défini)
 - `make test-sql-oracle-docker` : valide avec Oracle Free via Docker (image `gvenzl/oracle-free`, ~1-2 min de démarrage)
 - `make verify-oracle-parity-local` / `make verify-oracle-parity-docker` : compare les **valeurs** renvoyées par Oracle et par la version web (SQLite + couche de compatibilité, chemin exact de `generate-web-td.py`), variante par variante, via les empreintes `webtd_canon`. Les `test-sql-*` ne comparent que le nombre de colonnes et de lignes. Divergences tolérées : `scripts/oracle-parity-known.json`. Bloquant en CI (job `test-oracle`)
@@ -190,7 +190,7 @@ Le projet utilise une stratégie multi-SGBD pour équilibrer les contraintes pé
 
 ### Workflow test-sql.yml
 - Déclenché à chaque modification des fichiers de correction SQL ou données
-- Teste sur 3 SGBD en parallèle : PostgreSQL 16 (via `services:`), SQLite, Oracle Free (Docker)
+- Teste sur 3 SGBD en parallèle : PostgreSQL 19 (via `services:`), SQLite, Oracle Free (Docker)
 - Utilise les cibles Make : `make test-sql-*-local REPORT=results-*.csv`
 - Génère un rapport HTML déployé sur GitHub Pages
 

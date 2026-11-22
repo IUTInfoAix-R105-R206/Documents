@@ -54,7 +54,7 @@ make install-hooks
 
 > **Note :** Si SQLFluff n'est pas installé sur votre machine, le hook est
 > ignoré sans bloquer le commit. Vous pouvez l'installer avec
-> `pip install sqlfluff`.
+> `pip install -r requirements.txt`.
 
 ### 3. Vérifier que tout fonctionne
 
