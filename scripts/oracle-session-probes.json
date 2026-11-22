@@ -1,0 +1,341 @@
+{
+ "_comment": "Scénarios joués sous Oracle et par la session simulée, comparés après chaque instruction par scripts/verify-oracle-session.py. Le comportement attendu est celui d'Oracle : rien n'est recopié ici.",
+ "scenarios": [
+  {
+   "name": "types et valeurs",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "INSERT INTO T VALUES (1, 'ABC', 2.555, TO_DATE('2004-05-04','YYYY-MM-DD'));",
+    "INSERT INTO T (a, c) VALUES (2.5, -0.005);",
+    "INSERT INTO T (a, b) VALUES (3, 12);",
+    "INSERT INTO T (a) VALUES (12345);",
+    "INSERT INTO T (c) VALUES (10000);",
+    "INSERT INTO T (c) VALUES (9999.999);",
+    "INSERT INTO T (b) VALUES ('TROPLONG');",
+    "INSERT INTO T (b) VALUES ('ÉÉÉ');",
+    "INSERT INTO T (a) VALUES ('abc');",
+    "INSERT INTO T (a) VALUES ('7');",
+    "INSERT INTO T (b) VALUES ('');",
+    "UPDATE T SET c = c / 3;",
+    "UPDATE T SET b = 'TROPLONG' WHERE a = 1;",
+    "INSERT INTO T VALUES (1, 'X');",
+    "INSERT INTO T (a) VALUES (1, 2);",
+    "INSERT INTO T (zz) VALUES (1);",
+    "INSERT INTO Inconnue VALUES (1);",
+    "SELECT * FROM Inconnue;",
+    "SELECT zz FROM T;",
+    "DESCRIBE T;",
+    "DESC T"
+   ]
+  },
+  {
+   "name": "types déclarés",
+   "script": [
+    "CREATE TABLE T (a INTEGER, b NUMBER, c NUMBER(5), d CHAR(3), e VARCHAR(8), f FLOAT, g NUMBER(*,2), h CHAR);",
+    "DESCRIBE T;",
+    "INSERT INTO T (a, d, h) VALUES (1.5, 'X', 'Y');",
+    "CREATE TABLE U (a VARCHAR2);",
+    "CREATE TABLE U (a VARCHAR2(5000));",
+    "CREATE TABLE U (a NUMBER(39));",
+    "CREATE TABLE U (a CHAINE);",
+    "CREATE TABLE U (a VARCHAR2(0));",
+    "CREATE TABLE U (a NUMBER, a DATE);",
+    "CREATE TABLE U (order NUMBER);"
+   ]
+  },
+  {
+   "name": "contraintes",
+   "script": [
+    "CREATE TABLE P (id NUMBER(3) PRIMARY KEY, code VARCHAR2(4) NOT NULL UNIQUE);",
+    "CREATE TABLE E (id NUMBER(3), p NUMBER(3) CONSTRAINT fk_E REFERENCES P, x NUMBER(2) CHECK (x > 0), y NUMBER(2), CONSTRAINT pk_E PRIMARY KEY (id), CONSTRAINT uk_E UNIQUE (p, y));",
+    "INSERT INTO P VALUES (1, 'A');",
+    "INSERT INTO P VALUES (1, 'B');",
+    "INSERT INTO P VALUES (2, 'A');",
+    "INSERT INTO P VALUES (2, NULL);",
+    "INSERT INTO P VALUES (NULL, 'C');",
+    "UPDATE P SET code = NULL;",
+    "INSERT INTO E VALUES (1, 1, 1, NULL);",
+    "INSERT INTO E VALUES (2, 1, 1, NULL);",
+    "INSERT INTO E VALUES (3, NULL, NULL, NULL);",
+    "INSERT INTO E VALUES (4, NULL, NULL, NULL);",
+    "INSERT INTO E VALUES (5, 9, 1, 1);",
+    "INSERT INTO E VALUES (5, 1, 0, 1);",
+    "DELETE FROM P WHERE id = 1;",
+    "UPDATE P SET id = 8 WHERE id = 1;",
+    "UPDATE E SET p = 9 WHERE id = 1;",
+    "DELETE E WHERE id = 3;",
+    "DESCRIBE E;"
+   ]
+  },
+  {
+   "name": "ALTER ADD",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "INSERT INTO T (a, b) VALUES (1, 'A');",
+    "INSERT INTO T (a, b) VALUES (2, 'A');",
+    "ALTER TABLE T ADD e NUMBER(2);",
+    "ALTER TABLE T ADD (f VARCHAR2(3) DEFAULT 'ND', g NUMBER);",
+    "ALTER TABLE T ADD (e NUMBER);",
+    "ALTER TABLE T ADD (h NUMBER NOT NULL);",
+    "ALTER TABLE T ADD (h NUMBER DEFAULT 0 NOT NULL);",
+    "ALTER TABLE T ADD COLUMN i NUMBER;",
+    "ALTER TABLE T ADD CONSTRAINT ck CHECK (a > 1);",
+    "ALTER TABLE T ADD CONSTRAINT ck CHECK (a >= 1);",
+    "ALTER TABLE T ADD CONSTRAINT ck CHECK (a < 100);",
+    "ALTER TABLE T ADD CONSTRAINT uk UNIQUE (b);",
+    "ALTER TABLE T ADD CONSTRAINT pk PRIMARY KEY (c);",
+    "ALTER TABLE T ADD CONSTRAINT pk PRIMARY KEY (a);",
+    "ALTER TABLE T ADD PRIMARY KEY (b);",
+    "ALTER TABLE T ADD CONSTRAINT c2 CHECK (zz > 0);",
+    "ALTER TABLE T ADD CHECK (NVL(c, 0) >= 0);",
+    "INSERT INTO T (a, c) VALUES (5, -1);",
+    "INSERT INTO T (a) VALUES (6);",
+    "ALTER TABLE Inconnue ADD x NUMBER;"
+   ]
+  },
+  {
+   "name": "ALTER MODIFY",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "INSERT INTO T VALUES (10, 'ABCD', 12.5, NULL);",
+    "ALTER TABLE T MODIFY b VARCHAR2(10);",
+    "ALTER TABLE T MODIFY (b VARCHAR2(2));",
+    "ALTER TABLE T MODIFY (b VARCHAR2(4));",
+    "ALTER TABLE T MODIFY a NUMBER(2);",
+    "ALTER TABLE T MODIFY a NUMBER(8);",
+    "ALTER TABLE T MODIFY c NUMBER(6,1);",
+    "ALTER TABLE T MODIFY a VARCHAR2(8);",
+    "ALTER TABLE T MODIFY d VARCHAR2(8);",
+    "ALTER TABLE T MODIFY d NOT NULL;",
+    "ALTER TABLE T MODIFY b NOT NULL;",
+    "ALTER TABLE T MODIFY b NOT NULL;",
+    "ALTER TABLE T MODIFY b NULL;",
+    "ALTER TABLE T MODIFY b NULL;",
+    "ALTER TABLE T MODIFY (b DEFAULT 'Z', a NOT NULL);",
+    "INSERT INTO T (a) VALUES (11);",
+    "ALTER TABLE T MODIFY zz NUMBER;",
+    "DESCRIBE T;"
+   ]
+  },
+  {
+   "name": "ALTER DROP",
+   "script": [
+    "CREATE TABLE P (a NUMBER, b NUMBER, c NUMBER, CONSTRAINT pk_P PRIMARY KEY (a), CONSTRAINT ck_P CHECK (b < c), CONSTRAINT uk_P UNIQUE (c));",
+    "CREATE TABLE E (x NUMBER, CONSTRAINT fk_E FOREIGN KEY (x) REFERENCES P (a));",
+    "ALTER TABLE P DROP CONSTRAINT inconnue;",
+    "ALTER TABLE P DROP CONSTRAINT pk_P;",
+    "ALTER TABLE P DROP COLUMN a;",
+    "ALTER TABLE P DROP COLUMN b;",
+    "ALTER TABLE P DROP CONSTRAINT ck_P;",
+    "ALTER TABLE P DROP COLUMN b;",
+    "ALTER TABLE P DROP UNIQUE (c);",
+    "ALTER TABLE E DROP COLUMN x;",
+    "ALTER TABLE P DROP PRIMARY KEY CASCADE;",
+    "ALTER TABLE P DROP PRIMARY KEY;",
+    "ALTER TABLE P DROP (c);"
+   ]
+  },
+  {
+   "name": "clés étrangères ajoutées",
+   "script": [
+    "CREATE TABLE P (a NUMBER, b NUMBER, s VARCHAR2(3));",
+    "CREATE TABLE E (x NUMBER, t VARCHAR2(3));",
+    "ALTER TABLE E ADD CONSTRAINT f FOREIGN KEY (x) REFERENCES P (a);",
+    "ALTER TABLE E ADD FOREIGN KEY (x) REFERENCES P;",
+    "ALTER TABLE P ADD CONSTRAINT pk_P PRIMARY KEY (a);",
+    "INSERT INTO E VALUES (5, 'A');",
+    "ALTER TABLE E ADD CONSTRAINT f FOREIGN KEY (x) REFERENCES P (a);",
+    "ALTER TABLE E ADD CONSTRAINT f FOREIGN KEY (t) REFERENCES P (a);",
+    "INSERT INTO P (a) VALUES (5);",
+    "ALTER TABLE E ADD CONSTRAINT f FOREIGN KEY (x) REFERENCES P (a) ON DELETE SET NULL;",
+    "DELETE FROM P;",
+    "TRUNCATE TABLE P;",
+    "DROP TABLE P;",
+    "DROP TABLE P CASCADE CONSTRAINTS PURGE;"
+   ]
+  },
+  {
+   "name": "transactions",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "INSERT INTO T (a) VALUES (1);",
+    "ROLLBACK;",
+    "INSERT INTO T (a) VALUES (2);",
+    "COMMIT;",
+    "INSERT INTO T (a) VALUES (3);",
+    "SAVEPOINT s1;",
+    "INSERT INTO T (a) VALUES (4);",
+    "ROLLBACK TO s1;",
+    "ROLLBACK TO inconnu;",
+    "CREATE TABLE U (x NUMBER);",
+    "ROLLBACK;",
+    "INSERT INTO T (a) VALUES (5);",
+    "ALTER TABLE Inconnue ADD x NUMBER;",
+    "ROLLBACK;",
+    "TRUNCATE TABLE T;",
+    "ROLLBACK;",
+    "INSERT INTO T (a) VALUES (7);",
+    "DELETE T X WHERE X.a = 7;"
+   ]
+  },
+  {
+   "name": "blocs",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "BEGIN\n INSERT INTO T (a) VALUES (1);\n INSERT INTO T (a) VALUES (2);\nEND;\n/",
+    "BEGIN\n INSERT INTO T (a) VALUES (3);\n INSERT INTO T (a) VALUES (99999);\nEND;\n/",
+    "ROLLBACK;",
+    "BEGIN\n INSERT INTO T (a) VALUES (4);\n COMMIT;\n INSERT INTO T (a) VALUES (5);\nEND;\n/",
+    "ROLLBACK;",
+    "INSERT INTO T (a) VALUES (6);",
+    "BEGIN\n DELETE FROM T;\n INSERT INTO T (a) VALUES (99999);\nEND;\n/",
+    "COMMIT;"
+   ]
+  },
+  {
+   "name": "clé différée",
+   "script": [
+    "CREATE TABLE P (a NUMBER PRIMARY KEY);",
+    "CREATE TABLE E (x NUMBER CONSTRAINT f REFERENCES P (a) DEFERRABLE INITIALLY DEFERRED);",
+    "INSERT INTO E VALUES (1);",
+    "INSERT INTO P VALUES (1);",
+    "COMMIT;",
+    "INSERT INTO E VALUES (2);",
+    "COMMIT;"
+   ]
+  },
+  {
+   "name": "CREATE et DROP",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "CREATE TABLE T (a NUMBER(4,0), b VARCHAR2(5), c NUMBER(6,2), d DATE);",
+    "CREATE TABLE IF NOT EXISTS T (z NUMBER);",
+    "CREATE TABLE U (x NUMBER, CONSTRAINT k CHECK (x > 0));",
+    "CREATE TABLE W (x NUMBER, CONSTRAINT k CHECK (x > 0));",
+    "CREATE VIEW T AS SELECT x FROM U;",
+    "DROP TABLE IF EXISTS Absente PURGE;",
+    "DROP TABLE Absente;",
+    "DROP TABLE U;",
+    "DROP VIEW Absente;",
+    "CREATE TABLE ORDER (x NUMBER);",
+    "CREATE TABLE Z (x NUMBER CHECK (y > 0));"
+   ]
+  },
+  {
+   "name": "vues",
+   "script": [
+    "CREATE TABLE M (code VARCHAR2(4) PRIMARY KEY, disc VARCHAR2(8), h NUMBER(3));",
+    "INSERT INTO M VALUES ('A', 'MATHS', 10);",
+    "INSERT INTO M VALUES ('B', 'INFO', 20);",
+    "CREATE VIEW V AS SELECT * FROM M WHERE disc = 'MATHS' WITH CHECK OPTION CONSTRAINT v_ck;",
+    "INSERT INTO V VALUES ('C', 'MATHS', 30);",
+    "INSERT INTO V VALUES ('D', 'INFO', 30);",
+    "UPDATE V SET h = 99;",
+    "UPDATE V SET disc = 'INFO' WHERE code = 'A';",
+    "DELETE FROM V WHERE code = 'B';",
+    "DELETE FROM V WHERE code = 'C';",
+    "ALTER TABLE M ADD n NUMBER;",
+    "SELECT * FROM V;",
+    "CREATE VIEW V AS SELECT code FROM M;",
+    "CREATE OR REPLACE VIEW V AS SELECT code, h FROM M;",
+    "INSERT INTO V VALUES ('E', 5);",
+    "UPDATE V SET h = 6 WHERE code = 'E';",
+    "CREATE VIEW W AS SELECT disc, COUNT(*) FROM M GROUP BY disc;",
+    "CREATE VIEW W (a) AS SELECT code, h FROM M;",
+    "CREATE VIEW W AS SELECT zz FROM M;",
+    "CREATE VIEW W AS SELECT disc, COUNT(*) AS nb FROM M GROUP BY disc;",
+    "INSERT INTO W VALUES ('X', 1);",
+    "CREATE VIEW L AS SELECT code, h FROM M WITH READ ONLY;",
+    "INSERT INTO L VALUES ('Z', 1);",
+    "DESCRIBE V;",
+    "DROP VIEW L;",
+    "DROP VIEW W;"
+   ]
+  },
+  {
+   "name": "dictionnaire",
+   "script": [
+    "CREATE TABLE P (a NUMBER(3) CONSTRAINT pk_P PRIMARY KEY, b VARCHAR2(20) NOT NULL);",
+    "CREATE TABLE E (x NUMBER(3), y DATE, CONSTRAINT fk_E FOREIGN KEY (x) REFERENCES P (a));",
+    "SELECT constraint_name FROM User_Constraints WHERE constraint_type = 'R';",
+    "SELECT column_name FROM User_Tab_Columns WHERE table_name = 'P' AND data_length >= 20;",
+    "SELECT table_name FROM User_Tables ORDER BY table_name;",
+    "DESCRIBE Absente;"
+   ]
+  },
+  {
+   "name": "archivage (TD1 R2.06 Q19-Q20)",
+   "data": "voyages",
+   "script": [
+    "ALTER TABLE Reservation ADD nbEnf NUMBER(2);",
+    "CREATE TABLE Archive (numCl NUMBER(6), idV NUMBER(6), dateDep DATE, nbPers NUMBER(2), dateArch DATE, nbEnf NUMBER(2), PRIMARY KEY (numCl, idV, dateDep));",
+    "INSERT INTO Archive SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('2004-01-01','YYYY-MM-DD');",
+    "DELETE Reservation WHERE dateRes < TO_DATE('2004-01-01','YYYY-MM-DD');",
+    "ROLLBACK;",
+    "UPDATE Planning SET tarif = tarif / 3;",
+    "ROLLBACK;",
+    "DELETE FROM Voyage WHERE idV = 100;"
+   ]
+  },
+  {
+   "name": "formes d'étudiants (TD1 R2.06)",
+   "data": "voyages",
+   "script": [
+    "alter table planning add tarifenf number(6,2);",
+    "ALTER TABLE reservation ADD (nbenf NUMBER(2));",
+    "ALTER TABLE OptionV MODIFY libelle VARCHAR(40);",
+    "INSERT INTO OptionV VALUES (999, 'UNE OPTION AU LIBELLE DE PLUS DE 20');",
+    "ALTER TABLE Client ADD CHECK (categorie = 'BON' OR categorie = 'PRIVILEGIE');",
+    "INSERT INTO Client (numCl, nom, prenom, categorie) VALUES (666, 'X', 'Y', 'MAUVAIS');",
+    "ALTER TABLE Voyage MODIFY nbEtoiles CHECK (nbEtoiles IN (3, 4, 5));",
+    "INSERT INTO Voyage (idV, nbEtoiles, duree) VALUES (666, 2, 6);",
+    "INSERT INTO Voyage (idV, nbEtoiles) VALUES (667, 3);",
+    "CREATE TABLE Capacite (hotel VARCHAR2(20), typeC VARCHAR2(15) CHECK (typeC IN ('SIMPLE', 'DOUBLE')), nbCh NUMBER(3), PRIMARY KEY (hotel, typeC));",
+    "INSERT INTO Capacite VALUES ('ANTIQUE', 'SIMPLE', 10), ('ANTIQUE', 'DOUBLE', 75);",
+    "UPDATE Planning SET tarifEnf = ROUND(tarif / 2, 2);",
+    "UPDATE Reservation R SET nbEnf = 1 WHERE R.numCl = 2103;",
+    "COMMIT;",
+    "DELETE FROM Planning WHERE idV = 100;"
+   ]
+  },
+  {
+   "name": "vues et dictionnaire (TD6 R2.06)",
+   "data": "gestion-pedagogique",
+   "script": [
+    "CREATE VIEW Q3 AS SELECT numProf, COUNT(DISTINCT numEt) AS nb FROM Enseigne GROUP BY numProf;",
+    "CREATE VIEW Q7 AS SELECT * FROM Module M WHERE M.discipline IN ('INFORMATIQUE', 'MATHS') WITH CHECK OPTION;",
+    "INSERT INTO Q7 (code, libelle, discipline) VALUES ('DRO', 'DROIT', 'GESTION');",
+    "INSERT INTO Q7 (code, libelle, discipline) VALUES ('STA', 'STATISTIQUES', 'MATHS');",
+    "UPDATE Q7 SET heureCMPrev = 12 WHERE code = 'STA';",
+    "UPDATE Q7 SET discipline = 'GESTION' WHERE code = 'STA';",
+    "SELECT constraint_Name, constraint_Type, deferrable FROM User_Constraints WHERE table_Name = 'ENSEIGNE';",
+    "UPDATE Professeur SET specProf = 'ZZZ' WHERE numProf = 1;",
+    "DESC Q7"
+   ]
+  },
+  {
+   "name": "cas limites",
+   "script": [
+    "CREATE TABLE T (a NUMBER(4) PRIMARY KEY, b VARCHAR2(12), d DATE);",
+    "INSERT INTO T (a, b) VALUES (1, 'x; -- y / z');",
+    "INSERT INTO T (a, b) VALUES (2, 'l''été');",
+    "UPDATE T SET a = a + 1 WHERE a = 2;",
+    "WITH x AS (SELECT 1 AS n FROM DUAL) DELETE FROM T;",
+    "INSERT OR REPLACE INTO T (a) VALUES (1);",
+    "PRAGMA foreign_keys = OFF;",
+    "REPLACE INTO T (a) VALUES (1);",
+    "INSERT INTO T (a, b) VALUES (9, TO_CHAR(7 / 7));",
+    "INSERT INTO T (a, b) VALUES (8, 1.50);",
+    "/* avant */ insert into t (a) values (7) -- après\n;",
+    "SELECT a\n\nFROM T\n/",
+    "INSERT INTO T (a, b) VALUES (6, NULL);",
+    "SELECT COUNT(*) FROM T WHERE b IS NULL;",
+    "CREATE TABLE \"U\" (\"X\" NUMBER);",
+    "INSERT INTO U VALUES (1);",
+    "INSERT INTO U SELECT a FROM T;",
+    "ALTER TABLE T ADD (CONSTRAINT ck_b CHECK (LENGTH(b) < 20));",
+    "COMMIT WORK;"
+   ]
+  }
+ ]
+}

@@ -313,9 +313,10 @@ def main():
     log(f"→ Parsing {args.correction}")
     intro, questions = parse_md(args.correction, args.section_marker)
 
-    schema_sql = filter_schema(open(os.path.join(args.data_dir, "schema.sql"), encoding="utf-8").read())
     insert_path = os.path.join(args.data_dir, "insert.sql")
-    insert_sql = filter_insert(open(insert_path, encoding="utf-8").read()) if os.path.exists(insert_path) else ""
+    insert_raw = open(insert_path, encoding="utf-8").read() if os.path.exists(insert_path) else ""
+    schema_sql = filter_schema(open(os.path.join(args.data_dir, "schema.sql"), encoding="utf-8").read(), insert_raw)
+    insert_sql = filter_insert(insert_raw)
 
     # Jobs : uniquement les questions non-théoriques ayant au moins un bloc de référence/alternative.
     jobs = []

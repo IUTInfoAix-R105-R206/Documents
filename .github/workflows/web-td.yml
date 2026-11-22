@@ -20,6 +20,9 @@ on:
       - 'scripts/test-sql-quantifiers.mjs'
       - 'scripts/oracle_compat.py'
       - 'scripts/test-oracle-compat.mjs'
+      - 'scripts/oracle_session.py'
+      - 'scripts/oracle-session-probes.json'
+      - 'scripts/test-oracle-session.mjs'
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
@@ -54,6 +57,9 @@ on:
       - 'scripts/test-sql-quantifiers.mjs'
       - 'scripts/oracle_compat.py'
       - 'scripts/test-oracle-compat.mjs'
+      - 'scripts/oracle_session.py'
+      - 'scripts/oracle-session-probes.json'
+      - 'scripts/test-oracle-session.mjs'
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
@@ -104,6 +110,10 @@ jobs:
       - name: Parité de la couche de compatibilité Oracle (Python == JS)
         if: matrix.td == 'r206-td2'
         run: node scripts/test-oracle-compat.mjs
+
+      - name: Parité de la session Oracle LDD/LMD (Python == JS)
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-oracle-session.mjs
 
       - name: Logique d'autocomplétion contextuelle
         if: matrix.td == 'r206-td2'
