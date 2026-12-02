@@ -24,7 +24,7 @@ INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (23, 'CHEVALIE
 INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (24, 'DUVAL', 'MAEVA', 'GENERAL', 2);
 INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (25, 'DUPUIS', 'ROMAIN', 'GENERAL', 3);
 INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (26, 'COLIN', 'SEBASTIEN', 'TECHNOLOGIQUE', 3);
-INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (27, 'SKŁODOWSKA', 'MARIE', 'INTERNATIONAL', 2);
+INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (27, 'SKLODOWSKA', 'MARIE', 'INTERNATIONAL', 2);
 INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (28, 'BARBIER', 'KEVIN', 'GENERAL', 3);
 INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (29, 'MARTIN', 'PIERRE', 'TECHNOLOGIQUE', 1);
 INSERT INTO Etudiant (numEt, nom, prenom, typeBac, groupe) VALUES (30, 'RICHARD', 'PAUL', 'GENERAL', 2);
