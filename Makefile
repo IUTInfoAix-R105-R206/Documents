@@ -1191,6 +1191,7 @@ web-td2-immobilier: ## Génère le site d'algèbre du TD2 R1.05 exercice 2 (agen
 		--td-id r1.05-td2-immobilier --td-label "R1.05 - TD2 (agence immobilière)" \
 		--title "Agence immobilière - langage algébrique" \
 		--section-marker "Exercice n° 2" --schema-md docs/r1.05/td2/td2.md \
+		--intro '' \
 		--manifest docs/r1.05/td2/web-td-ex2.json --template-dir $(WEB_TD_TEMPLATE) \
 		$(call pdf-arg,$(WEB_TD2_PDF))
 
@@ -1206,8 +1207,6 @@ publish-web-td2-immobilier: verify-web-td2-immobilier ## Publie le TD2 immobilie
 		echo "Erreur : définissez WEB_TD2_REPO=chemin/vers/depot"; exit 1; fi
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/td2-immobilier $(WEB_TD2_REPO) immobilier
 
-WEB_TD2_AIRBASE_SCHEMA_EXTRA = <strong>PILOTE</strong> (<u>NUMPIL</u>, NOMPIL, ADR, SALAIRE)|<strong>AVION</strong> (<u>NUMAV</u>, NOMAV, CAPACITE, LOCALISATION)|<strong>VOL</strong> (<u>NUMVOL</u>, <em>NUMPIL\#</em>, <em>NUMAV\#</em>, VILLE_DEP, VILLE_ARR)
-
 web-td2-airbase: ## Génère le site d'algèbre du TD2 R1.05 exercice 1 (Airbase, formations)
 	$(PYTHON) scripts/generate-web-td-algebra.py docs/r1.05/td2/td2-correction.md \
 		--data-dir docs/shared/data/airbase-td2 \
@@ -1215,7 +1214,7 @@ web-td2-airbase: ## Génère le site d'algèbre du TD2 R1.05 exercice 1 (Airbase
 		--td-id r1.05-td2-airbase --td-label "R1.05 - TD2 (Airbase, formations)" \
 		--title "Airbase - langage algébrique" \
 		--section-marker "Exercice n° 1" --schema-md docs/r1.05/td2/td2.md \
-		--schema-extra '$(WEB_TD2_AIRBASE_SCHEMA_EXTRA)' \
+		--intro '' \
 		--manifest docs/r1.05/td2/web-td-ex1.json --template-dir $(WEB_TD_TEMPLATE) \
 		$(call pdf-arg,$(WEB_TD2_PDF))
 
