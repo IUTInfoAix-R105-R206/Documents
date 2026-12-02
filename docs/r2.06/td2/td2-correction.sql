@@ -5,7 +5,7 @@ SET SQLBLANKLINES ON;
 
 -- @title Requêtes avec SQL
 -- @intro Vérifiez que lors du TD précédent, vous avez laissé la base de données dans l'état
--- @+ initial ou réinitialisez-là. Formulez, en SQL, sur la base de données exemple, les requêtes
+-- @+ initial ou réinitialisez-la. Formulez, en SQL, sur la base de données exemple, les requêtes
 -- @+ d'interrogation suivantes.
 
 -- @section Jointures externes
@@ -31,11 +31,11 @@ PROMPT "Q2";
 
 SELECT C.numCl, nom, idV, dateRes
 FROM Client C
-    LEFT JOIN Reservation R
+    LEFT OUTER JOIN Reservation R
         ON
             C.numCl = R.numCl
             AND dateRes < TO_DATE('2003-11-10', 'YYYY-MM-DD')
-WHERE C.numCl IS NULL OR idV IS NULL;
+WHERE R.numCl IS NULL;
 
 -- Q3
 -- Formulez les variations de requêtes suivantes de deux manières différentes :
@@ -185,7 +185,7 @@ FROM Voyage
 GROUP BY paysArr;
 
 -- Q10 - c:3, t:15
--- Donnez, pour chaque identifiant et ville d'arrivée de voyage, le nombre de dates planifiées.
+-- Donnez, pour chaque voyage planifié (ayant au moins une date de départ), son identifiant, sa ville d'arrivée et le nombre de dates planifiées.
 -- @difficulty 2
 -- @tags jointure, groupement, calcul-vertical
 PROMPT "Q10";
@@ -196,7 +196,7 @@ FROM Voyage V
 GROUP BY V.idV, villeArr;
 
 -- Q11 - c:3, t:11
--- Donnez, pour chaque identifiant et ville d'arrivée de voyage, le nombre d'options gratuites.
+-- Donnez, pour chaque voyage ayant au moins une option gratuite, son identifiant, sa ville d'arrivée et le nombre d'options gratuites.
 -- @difficulty 2
 -- @tags jointure, groupement, calcul-vertical, sélection, null
 PROMPT "Q11";
@@ -219,7 +219,7 @@ WHERE categorie IS NOT NULL
 GROUP BY categorie;
 
 -- Q13 - c:4, t:9
--- Donnez, par identifiant de voyage et ville d'arrivée, le nombre de voyages réservés et le nombre total de personnes.
+-- Donnez, pour chaque voyage réservé, son identifiant, sa ville d'arrivée, le nombre de réservations et le nombre total de personnes.
 -- @difficulty 2
 -- @tags jointure, groupement, calcul-vertical, null
 PROMPT "Q13";
@@ -237,7 +237,7 @@ PROMPT "Q14 - V1";
 
 SELECT idV, AVG(prix) AS prixMoyen
 FROM Carac
-WHERE (prix <> 0 OR prix IS NOT NULL)
+WHERE prix IS NOT NULL
 GROUP BY idV;
 
 -- Version alternative.
@@ -249,7 +249,7 @@ GROUP BY idV
 HAVING AVG(prix) IS NOT NULL;
 
 -- Q15 - c:4, t:6
--- Donnez, pour chaque identifiant de voyage et ville d'arrivée, le nombre d'options gratuites et le nombre d'options payantes.
+-- Donnez, pour chaque voyage ayant à la fois des options gratuites et des options payantes, son identifiant, sa ville d'arrivée, le nombre d'options gratuites et le nombre d'options payantes.
 -- @difficulty 3
 -- @tags jointure, groupement, calcul-vertical, distinct
 PROMPT "Q15";
@@ -260,7 +260,7 @@ FROM Voyage V
     INNER JOIN Carac CaP ON V.idV = CaP.idV
 WHERE
     (CaG.prix = 0 OR CaG.prix IS NULL)
-    AND (CaP.prix <> 0 OR CaP.prix IS NOT NULL)
+    AND CaP.prix <> 0
 GROUP BY V.idV, villeArr;
 
 -- Q16 - c:2, t:2
@@ -283,11 +283,14 @@ PROMPT "Q17";
 SELECT V.idV, paysArr, SUM(tarif * nbPers) AS montantTotal
 FROM Voyage V
     INNER JOIN Reservation R ON V.idV = R.idV
-    INNER JOIN Planning P ON R.idV = P.idV
+    INNER JOIN Planning P
+        ON
+            R.idV = P.idV
+            AND R.dateDep = P.dateDep
 GROUP BY V.idV, paysArr;
 
 -- Q18 - c:3, t:17
--- Quel est, pour chaque identifiant de voyage et date de départ planifiée, le montant total, tenant compte du nombre de personnes, réglé par les clients ?
+-- Quel est, pour chaque départ réservé (identifiant de voyage et date de départ planifiée), le montant total, tenant compte du nombre de personnes, réglé par les clients ?
 -- @difficulty 2
 -- @tags jointure, groupement, calcul-vertical
 PROMPT "Q18";
@@ -388,7 +391,7 @@ GROUP BY C.numCl, nom;
 -- @tags groupement, calcul-vertical, imbrication, semi-jointure
 PROMPT "Q23";
 
-SELECT paysArr, COUNT(DISTINCT Hotel) AS nbHotels
+SELECT paysArr, COUNT(DISTINCT hotel) AS nbHotels
 FROM Voyage
 WHERE
     paysArr IN (
@@ -401,7 +404,7 @@ GROUP BY paysArr;
 -- @section Requêtes complexes
 
 -- Q24 - c:1, t:3
--- Quelles sont les libellés des options gratuites incluses dans le voyage réservé par le Client Hubert Marin à destination d'Istanbul en date du 04/05/2004 ?
+-- Quels sont les libellés des options gratuites incluses dans le voyage réservé par le client Hubert Marin à destination d'Istanbul en date du 04/05/2004 ?
 -- @difficulty 3
 -- @tags jointure, sélection, null
 PROMPT "Q24";
@@ -420,7 +423,7 @@ WHERE
     AND (prix = 0 OR prix IS NULL);
 
 -- Q25 - c:1, t:2
--- Quelles sont les libellés des options gratuites pour au moins un voyage et payante pour au moins un autre ? Donner deux formulations différentes.
+-- Quels sont les libellés des options gratuites pour au moins un voyage et payantes pour au moins un autre ? Donnez deux formulations différentes.
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, null, cte
 PROMPT "Q25 - V1";
@@ -431,7 +434,7 @@ FROM Carac C1
     INNER JOIN OptionV O ON C2.code = O.code
 WHERE
     (C2.prix = 0 OR C2.prix IS NULL)
-    AND (C1.prix <> 0 OR C1.prix IS NOT NULL);
+    AND C1.prix <> 0;
 
 -- Version alternative.
 PROMPT "Q25 - V2";
@@ -450,46 +453,61 @@ WHERE
     AND code IN (
         SELECT code
         FROM CaracParOption
-        WHERE (prix <> 0 OR prix IS NOT NULL)
+        WHERE prix <> 0
     );
 
 -- Q26 - c:1, t:5
--- Quelles sont les libellés des options toujours gratuites ? Proposer quatre formulations différentes.
+-- Quels sont les libellés des options proposées pour au moins un voyage et toujours gratuites ? Proposez au moins quatre formulations différentes.
 -- @difficulty 3
 -- @tags anti-jointure, différence, imbrication, not-exists, jointure-externe, null
 PROMPT "Q26 - V1";
 
 SELECT libelle
 FROM OptionV
-WHERE code NOT IN (
-    SELECT code
-    FROM Carac
-    WHERE (prix <> 0 OR prix IS NOT NULL)
-);
+WHERE
+    code IN (
+        SELECT code
+        FROM Carac
+    )
+    AND code NOT IN (
+        SELECT code
+        FROM Carac
+        WHERE prix <> 0
+    );
 
 -- Version alternative.
 PROMPT "Q26 - V2";
 
 SELECT libelle
 FROM OptionV
-WHERE code <> ALL(
-    SELECT code
-    FROM Carac
-    WHERE (prix <> 0 OR prix IS NOT NULL)
-);
+WHERE
+    code IN (
+        SELECT code
+        FROM Carac
+    )
+    AND code <> ALL(
+        SELECT code
+        FROM Carac
+        WHERE prix <> 0
+    );
 
 -- Version alternative.
 PROMPT "Q26 - V3";
 
 SELECT libelle
 FROM OptionV O
-WHERE NOT EXISTS (
-    SELECT *
-    FROM Carac Ca
-    WHERE
-        Ca.code = O.code -- noqa: RF03
-        AND (prix <> 0 OR prix IS NOT NULL) -- noqa: RF03
-);
+WHERE
+    code IN (
+        SELECT code
+        FROM Carac
+    )
+    AND NOT EXISTS (
+        SELECT *
+        FROM Carac Ca
+        WHERE
+            Ca.code = O.code -- noqa: RF03
+            AND prix <> 0 -- noqa: RF03
+    );
 
 -- Version alternative.
 PROMPT "Q26 - V4";
@@ -499,8 +517,13 @@ FROM OptionV O
     LEFT OUTER JOIN Carac Ca
         ON
             O.code = Ca.code
-            AND (prix <> 0 OR prix IS NOT NULL)
-WHERE idV IS NULL;
+            AND prix <> 0
+WHERE
+    idV IS NULL
+    AND O.code IN (
+        SELECT code
+        FROM Carac
+    );
 
 -- Version alternative.
 PROMPT "Q26 - V5";
@@ -513,11 +536,11 @@ WHERE code IN (
     EXCEPT
     SELECT code
     FROM Carac
-    WHERE (prix <> 0 OR prix IS NOT NULL)
+    WHERE prix <> 0
 );
 
 -- Q27 - c:3, t:7
--- Quels sont les numéros, noms et prénoms des autres clients ayant réservé pour un des voyages réservé par Arnaud Peyroche ?
+-- Quels sont les numéros, noms et prénoms des autres clients ayant réservé pour un des voyages réservés par Arnaud Peyroche ?
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, sous-requête, cte
 PROMPT "Q27";
@@ -552,10 +575,10 @@ FROM Client C
     INNER JOIN Reservation R ON C.numCl = R.numCl
 WHERE categorie = 'PRIVILEGIE';
 
--- @remark Il faut gérer les valeurs nulles dans le calcul horizontal, car si nbPers prend une valeur nulle, sa somme sera à NULL et la fonction agrégative SUM rendra un résultat faux.
+-- @remark La fonction agrégative `SUM` ignore les valeurs nulles : `SUM(nbPers)` donne ici le même résultat. `SUM(COALESCE(nbPers, 0))` ne s'en distingue que si toutes les valeurs de `nbPers` sont nulles : elle rend alors 0 au lieu de NULL (sur un ensemble vide, les deux rendent NULL). Les valeurs nulles sont en revanche à gérer dans un calcul horizontal, comme `nbPers * tarif`, qui vaut NULL dès qu'un des opérandes est nul.
 
 -- Q29 - c:3, t:1
--- Quels sont les numéros, noms et prénoms des clients ayant fait une réservation avec un nombre total maximal de personnes ?
+-- Quels sont les numéros, noms et prénoms des clients ayant fait la réservation comportant le plus grand nombre de personnes ?
 -- @difficulty 3
 -- @tags jointure, calcul-vertical, imbrication, sous-requête, extrémum, null, cte
 PROMPT "Q29";
@@ -574,15 +597,18 @@ WHERE COALESCE(nbPers, 0) = (
     FROM ClientReservation
 );
 
--- Q30 - c:1, t:1 (14484)
--- Quel est le montant total des réservations du Client numéro 2101 ?
+-- Q30 - c:1, t:1 (1230)
+-- Quel est le montant total des réservations du client numéro 2101 ?
 -- @difficulty 2
 -- @tags jointure, calcul-vertical, null
 PROMPT "Q30";
 
-SELECT SUM(COALESCE(nbPers, 0) * COALESCE(tarif, 0))
+SELECT SUM(COALESCE(nbPers, 0) * COALESCE(tarif, 0)) AS montantTotal
 FROM Reservation R
-    INNER JOIN Planning P ON R.idV = P.idV
+    INNER JOIN Planning P
+        ON
+            R.idV = P.idV
+            AND R.dateDep = P.dateDep
 WHERE numCl = 2101;
 
 -- Q31 - c:1, t:4
@@ -591,7 +617,7 @@ WHERE numCl = 2101;
 -- @tags imbrication, calcul-vertical, extrémum, distinct
 PROMPT "Q31";
 
-SELECT DISTINCT Hotel
+SELECT DISTINCT hotel
 FROM Voyage
 WHERE nbEtoiles = (
     SELECT MAX(nbEtoiles)
@@ -615,7 +641,7 @@ WHERE paysArr NOT IN (
     )
 );
 
--- Q33 - c:5, t:66
+-- Q33 - c:5, t:47
 -- Donnez les numéros et ville de résidence des clients, y compris ceux sans voyage, ainsi que les identifiants, villes de départ et pays d'arrivée des voyages, y compris ceux sans client, à destination du Kenya partant de la ville de résidence des clients.
 -- @difficulty 2
 -- @tags jointure-externe, sélection
@@ -623,10 +649,13 @@ PROMPT "Q33";
 
 SELECT numCl, ville, idV, villeDep, paysArr
 FROM Client
-    FULL OUTER JOIN Voyage
-        ON
-            ville = villeDep
-            AND paysArr = 'KENYA';
+    FULL OUTER JOIN (
+        SELECT idV, villeDep, paysArr
+        FROM Voyage
+        WHERE paysArr = 'KENYA'
+    ) VK ON ville = villeDep;
+
+-- @remark La sélection des voyages à destination du Kenya doit précéder la jointure externe complète : placée dans la condition de jointure (`ON ville = villeDep AND paysArr = 'KENYA'`), elle conserverait aussi, sans client, les voyages vers les autres pays (66 tuples au lieu de 47).
 
 -- Q34 - c:2, t:26
 -- Quels sont les numéros et noms des clients qui n'ont fait aucune réservation pour un voyage au Maroc ? Donnez deux formulations : une avec jointure externe et une avec test de non-existence.
