@@ -23,7 +23,7 @@ WHERE paysArr = 'MAROC';
 -- Version prédicative.
 PROMPT "Q1 - Version prédicative";
 
-SELECT DISTINCT dateDep, tarif, villeArr
+SELECT DISTINCT dateDep, villeArr, tarif
 FROM Voyage V, Planning P
 WHERE
     V.idV = P.idV
@@ -58,7 +58,7 @@ FROM Voyage V
                 WHERE ville NOT IN ('PARIS', 'MARSEILLE')
             );
 
--- @remark La version imbriquée ne peut pas être effectuée parfaitement car dateDep est un attribut de Reservation et dateDep et tarif sont des attributs de Voyage.
+-- @remark La version imbriquée ne peut pas être effectuée parfaitement car dateDep est un attribut de Reservation et villeArr, paysArr sont des attributs de Voyage.
 
 -- Version prédicative.
 PROMPT "Q2 - Version prédicative";
@@ -86,7 +86,7 @@ FROM OptionV O
     INNER JOIN Client C
         ON R.numCl = C.numCl
 WHERE
-    prix IS NULL
+    (prix = 0 OR prix IS NULL)
     AND prenom = 'NICOLAS'
     AND nom = 'BARBIER';
 
@@ -124,7 +124,7 @@ WHERE
     AND R.numCl = C.numCl
     AND nom = 'BARBIER'
     AND prenom = 'NICOLAS'
-    AND prix IS NULL;
+    AND (prix = 0 OR prix IS NULL);
 
 -- Q4 - c:3, t:5
 -- Quels sont les noms, prénoms et villes de résidence des clients ayant réservé un voyage à destination d'Istanbul partant de leur ville de résidence ?
@@ -237,7 +237,7 @@ WHERE code IN (
     SELECT code
     FROM Carac
     WHERE
-        (prix <> 0 OR prix IS NOT NULL)
+        prix <> 0
         AND idV = 952
 );
 
@@ -344,7 +344,7 @@ WHERE NOT EXISTS (
 -- noqa: disable=all
 
 -- Q11
--- Ajoutez les attributs correspondant au tarif enfant, `tarifEnf` de type `NUMBER(6,2)`, et au nombre d'enfants, `nbEnf` de type `NUMBER(2,0)`.
+-- Ajoutez à `Planning` l'attribut correspondant au tarif enfant, `tarifEnf` de type `NUMBER(6,2)`, et à `Reservation` l'attribut correspondant au nombre d'enfants, `nbEnf` de type `NUMBER(2,0)`.
 -- @difficulty 1
 -- @tags ddl
 PROMPT "Q11";
@@ -375,6 +375,8 @@ ALTER TABLE Client ADD (CONSTRAINT ck_Client_categorie CHECK (categorie IN ('PRI
 
 DESCRIBE Client;
 
+-- @remark `DESCRIBE` n'affiche pas les contraintes `CHECK` : seule l'insertion invalide qui suit permet de vérifier la contrainte.
+
 -- Insertion invalide.
 PROMPT "Q13 - Insertion invalide";
 
@@ -392,15 +394,17 @@ ALTER TABLE Voyage ADD (CONSTRAINT ck_Voyage_nbEtoiles CHECK (nbEtoiles BETWEEN 
 
 DESCRIBE Voyage;
 
+-- @remark `DESCRIBE` n'affiche pas les contraintes `CHECK` : seule l'insertion invalide qui suit permet de vérifier la contrainte.
+
 -- Insertion invalide.
 PROMPT "Q14 - Insertion invalide";
 
-INSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) VALUES (666, 'DUBLIN', 'IRELAND', 'MARSEILLE', 'TEMPLE BAR HOTEL', '2', '6');
+INSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2, 6);
 
 -- @remark Cette insertion provoque une erreur.
 
 -- Q15
--- Créez une nouvelle relation `Capacite` permettant de connaître par hôtel et type de chambre `typeC`, pouvant être `SIMPLE`, `DOUBLE`, `DOUBLE LUXE`, `SUITE`, `SUITE JUNIOR` et `SUITE PRESTIGE`, le nombre de chambres `nbCh`. Les types sont `VARCHAR2(20)` pour `hotel`, `VARCHAR2(15)` pour `typeC` et `NUMBER(3,0)` pour `nbCh`.
+-- Créez une nouvelle relation `Capacite` permettant de connaître par hôtel et type de chambre `typeC`, pouvant être `SIMPLE`, `DOUBLE`, `DOUBLE LUXE`, `SUITE`, `SUITE JUNIOR` et `SUITE PRESTIGE`, le nombre de chambres `nbCh`, de clef primaire (`hotel`, `typeC`). Les types sont `VARCHAR2(20)` pour `hotel`, `VARCHAR2(15)` pour `typeC` et `NUMBER(3,0)` pour `nbCh`.
 -- @difficulty 2
 -- @tags ddl
 PROMPT "Q15";
@@ -474,9 +478,6 @@ FROM Planning;
 
 -- Q18 - t:12
 -- Insérez les données suivantes.
--- @difficulty 1
--- @tags dml
--- @requires Q15
 --
 -- : Extension de la relation `Capacite` de la base de données Voyage
 --
@@ -494,6 +495,9 @@ FROM Planning;
 -- | SAFARI JAMBO | DOUBLE | 100 |
 -- | TRANSATLANTIQUE | DOUBLE | 200 |
 -- | BAMBURI | DOUBLE | 150 |
+-- @difficulty 1
+-- @tags dml
+-- @requires Q15
 PROMPT "Q18";
 
 DROP TABLE IF EXISTS Capacite PURGE;
@@ -530,7 +534,7 @@ FROM Capacite;
 -- @+ sans pour autant perdre les informations existantes.
 
 -- Q19
--- Créez une nouvelle relation `AncienneReservation` permettant d'archiver toutes les réservations programmées passées, la date de réservation étant remplacée par la date d'archivage. Ses attributs sont, dans cet ordre, `numCl`, `idV`, `dateDep`, `nbPers`, `dateArch` de type `DATE` et `nbEnf`, les autres ayant le même type que dans `Reservation`.
+-- Créez une nouvelle relation `AncienneReservation` permettant d'archiver les réservations effectuées (date de réservation) avant une date donnée, la date de réservation étant remplacée par la date d'archivage. Ses attributs sont, dans cet ordre, `numCl`, `idV`, `dateDep`, `nbPers`, `dateArch` de type `DATE` et `nbEnf`, les autres ayant le même type que dans `Reservation`, et sa clef primaire est (`numCl`, `idV`, `dateDep`).
 -- @difficulty 2
 -- @tags ddl
 PROMPT "Q19";
@@ -550,7 +554,7 @@ CREATE TABLE AncienneReservation (
 DESCRIBE AncienneReservation;
 
 -- Q20 - [`AncienneReservation` : 14 tuples]{.expected}, [`Reservation` : 18 tuples]{.expected}
--- À l'aide d'une transaction, archivez les réservations antérieures à 2004.
+-- À l'aide d'une transaction, archivez les réservations effectuées (date de réservation) avant le 1er janvier 2004, la date d'archivage étant la date du jour.
 -- @difficulty 3
 -- @tags dml, transaction
 -- @requires Q11, Q16, Q19
@@ -582,6 +586,10 @@ BEGIN
     WHERE dateRes < TO_DATE('2004-01-01', 'YYYY-MM-DD');
 END;
 /
+
+COMMIT;
+
+-- @remark Le bloc `BEGIN … END;` est exécuté comme une seule instruction : si l'une de ses requêtes échoue, tout le bloc est annulé, de sorte qu'aucune réservation n'est supprimée sans avoir été archivée. Rien n'est pour autant validé tant que `COMMIT` n'est pas exécuté (`ROLLBACK` annulerait l'archivage). Les instructions du LDD qui précèdent (`ALTER TABLE`, `DROP TABLE`, `CREATE TABLE`), comme toute instruction du LDD, valident implicitement la transaction en cours : la transaction d'archivage ne commence qu'après elles.
 
 SELECT *
 FROM AncienneReservation;
