@@ -30,10 +30,10 @@ Ajouter ensuite une base de données nommée `zenetude-bd`.
 
 Voici la convention de nommage proposé dans cet enseignement :
 
-- **mots clefs** : en lettre capitales (*upper case*) ;
+- **mots clefs** : en lettres capitales (*upper case*) ;
 - **relation** : première lettre de chaque mot en capitale (*pascal case*) ;
 - **attributs** : premier mot en minuscule et première lettre de chaque mot suivant en capitale (*camel case*) ;
-- **domaine** : en lettre capitales (*upper case*) au format `D_XXX`[^1].
+- **domaine** : en lettres capitales (*upper case*) au format `D_XXX`[^1].
 
 [^1]: Les domaines identiques sont surlignés avec la même couleur.
 
@@ -63,9 +63,9 @@ La base de données Voyage a été élaborée à partir du dictionnaire des donn
 | `villeDep` | Ville de départ d'un voyage | `D_VILLE : VARCHAR2(20)` | |
 | `hotel` | Nom d'un hôtel | `D_HOTEL : VARCHAR2(20)` | |
 | `nbEtoiles` | Nombre d'étoiles d'un hôtel | `D_NBETOILE : NUMBER(1,0)` | |
-| `duree` | Nombre de jours d'un voyage | `D_DUREE : NUMBER(2,0)` | |
+| `duree` | Nombre de jours d'un voyage | `D_DUREE : NUMBER(2,0)` | Obligatoire |
 | `dateDep` | Date de départ | `D_DATE : DATE` | |
-| `tarif` | Prix unitaire du voyage | `D_TARIF : NUMBER(6,2)` | |
+| `tarif` | Prix unitaire du voyage | `D_TARIF : NUMBER(6,2)` | Obligatoire |
 | `numCl` | Numéro d'un client | `D_NUMCL : NUMBER(6,0)` | Valeurs uniques |
 | `nom` | Nom d'un client | `D_NOM : VARCHAR2(25)` | |
 | `prenom` | Prénom d'un client | `D_PRENOM : VARCHAR2(20)` | |
@@ -81,7 +81,7 @@ La base de données Voyage a été élaborée à partir du dictionnaire des donn
 
 ::: remarques
 Chaque voyage a une destination composée d'une ville et d'un pays d'arrivée, une ville de départ, le
-nom de l'hôtel où sont accueillis les clients, son nombre d'étoiles et la durée du voyage en jour.
+nom de l'hôtel où sont accueillis les clients, son nombre d'étoiles et la durée du voyage en jours.
 
 Pour chaque voyage, plusieurs départs sont planifiés, généralement longtemps à l'avance. Le tarif
 unitaire, pour une personne, varie selon la période.
