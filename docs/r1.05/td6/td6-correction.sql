@@ -44,13 +44,13 @@ SELECT DISTINCT nomPil
 FROM Pilote
 WHERE
     adresse = 'PARIS'
-    AND salaire > 5000;
+    AND salaire >= 5000;
 
 -- Q5 - c:2, t:3
 -- Quels sont les numéros et noms d'avions localisés à Nice ou dont la capacité est strictement inférieure à 350 passagers ?
 -- @difficulty 1
 -- @tags sélection
-PROMPT "Q5 - V1";
+PROMPT "Q5";
 
 SELECT numAv, nomAv
 FROM Avion
@@ -58,8 +58,9 @@ WHERE
     localisation = 'NICE'
     OR capacite < 350;
 
--- Version alternative (pas au programme mais plus fidèle la à requête correspondante en algèbre relationnelle).
-PROMPT "Q5 - V2";
+-- Version ensembliste.
+PROMPT "Q5 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle.
 
 SELECT numAv, nomAv
 FROM Avion
@@ -73,18 +74,18 @@ WHERE capacite < 350;
 -- Donnez la liste des vols au départ de Nice allant à Paris à partir de 18 heures.
 -- @difficulty 1
 -- @tags sélection
-PROMPT "Q6 - V1";
+PROMPT "Q6";
 
 SELECT *
 FROM Vol
 WHERE
     villeDep = 'NICE'
     AND villeArr = 'PARIS'
-    AND heureDep > '18:00';
---  AND heureDep > TO_DATE('18', 'HH24');
+    AND heureDep >= '18:00';
 
--- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
-PROMPT "Q6 - V2";
+-- Version ensembliste.
+PROMPT "Q6 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle.
 
 SELECT *
 FROM Vol
@@ -96,14 +97,13 @@ WHERE villeArr = 'PARIS'
 INTERSECT
 SELECT *
 FROM Vol
-WHERE heureDep > '18:00';
--- WHERE heureDep > TO_DATE('18', 'HH24');
+WHERE heureDep >= '18:00';
 
 -- Q7 - c:2, t:5
 -- Quels sont les numéros et villes de départ des vols effectués par les pilotes de numéro 100 ou 204 ?
 -- @difficulty 1
 -- @tags sélection
-PROMPT "Q7 - V1";
+PROMPT "Q7";
 
 SELECT numVol, villeDep
 FROM Vol
@@ -112,16 +112,17 @@ WHERE
     OR numPil = 204;
 
 -- Version alternative.
-PROMPT "Q7 - V2";
+PROMPT "Q7 - Version alternative";
 
 SELECT numVol, villeDep
 FROM Vol
 WHERE numPil IN (100, 204);
 
--- @remark `= ANY` est synonyme de `IN` sous Oracle même pour les ensembles de valeurs mais ce n'est pas portable dans d'autres systèmes de gestion de base de données. L'alternative n'est donc pas intéréssantes ici.
+-- @remark Sous Oracle, `= ANY` est synonyme de `IN`, même pour une liste de valeurs (`WHERE numPil = ANY (100, 204)`), mais cette écriture n'est pas portable vers d'autres systèmes de gestion de bases de données : cette alternative n'est donc pas intéressante ici.
 
--- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
-PROMPT "Q7 - V3";
+-- Version ensembliste.
+PROMPT "Q7 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle.
 
 SELECT numVol, villeDep
 FROM Vol
@@ -264,28 +265,41 @@ WHERE EXISTS (
 -- Q13 - c:1, t:2
 -- Quels sont les numéros des pilotes qui ne sont pas en service ?
 -- @difficulty 2
--- @tags imbrication, anti-jointure, différence
-PROMPT "Q13 - V1";
+-- @tags imbrication, anti-jointure, différence, not-exists
+-- Version imbriquée.
+PROMPT "Q13 - Version imbriquée";
 
 SELECT numPil
 FROM Pilote
-WHERE NumPil NOT IN (
-    SELECT NumPil
+WHERE numPil NOT IN (
+    SELECT numPil
     FROM Vol
 );
 
 -- Version alternative.
-PROMPT "Q13 - V2";
+PROMPT "Q13 - Version alternative";
 
 SELECT numPil
 FROM Pilote
-WHERE NumPil <> ALL(
-    SELECT NumPil
+WHERE numPil <> ALL(
+    SELECT numPil
     FROM Vol
 );
 
--- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
-PROMPT "Q13 - V3";
+-- Version existentielle.
+PROMPT "Q13 - Version existentielle";
+
+SELECT numPil
+FROM Pilote P
+WHERE NOT EXISTS (
+    SELECT *
+    FROM Vol V
+    WHERE V.numPil = P.numPil -- noqa: RF03
+);
+
+-- Version ensembliste.
+PROMPT "Q13 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle.
 
 SELECT numPil
 FROM Pilote
@@ -552,7 +566,6 @@ WHERE villeDep IN (
     WHERE villeDep = 'PARIS'
 );
 
-
 -- Version prédicative.
 PROMPT "Q18 - Version prédicative";
 
@@ -591,7 +604,7 @@ WHERE
 -- Version imbriquée.
 PROMPT "Q19 - Version imbriquée";
 
-SELECT DISTINCT numPil, nomPil
+SELECT numPil, nomPil
 FROM Pilote
 WHERE
     nomPil <> 'MARTIN'
@@ -614,7 +627,7 @@ WHERE
 -- Version existentielle.
 PROMPT "Q19 - Version existentielle";
 
-SELECT DISTINCT numPil, nomPil
+SELECT numPil, nomPil
 FROM Pilote Px
 WHERE
     nomPil <> 'MARTIN'
@@ -680,8 +693,9 @@ WHERE
 -- Q21 - c:1, t:1
 -- Quelles sont les villes de départ de vols dans lesquelles ne réside aucun pilote ?
 -- @difficulty 2
--- @tags imbrication, anti-jointure, différence
-PROMPT "Q21 - V1";
+-- @tags imbrication, anti-jointure, différence, not-exists
+-- Version imbriquée.
+PROMPT "Q21 - Version imbriquée";
 
 SELECT DISTINCT villeDep
 FROM Vol
@@ -691,7 +705,7 @@ WHERE villeDep NOT IN (
 );
 
 -- Version alternative.
-PROMPT "Q21 - V2";
+PROMPT "Q21 - Version alternative";
 
 SELECT DISTINCT villeDep
 FROM Vol
@@ -700,8 +714,20 @@ WHERE villeDep <> ALL(
     FROM Pilote
 );
 
--- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
-PROMPT "Q21 - V3";
+-- Version existentielle.
+PROMPT "Q21 - Version existentielle";
+
+SELECT DISTINCT villeDep
+FROM Vol V
+WHERE NOT EXISTS (
+    SELECT *
+    FROM Pilote P
+    WHERE P.adresse = V.villeDep -- noqa: RF03
+);
+
+-- Version ensembliste.
+PROMPT "Q21 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle.
 
 SELECT villeDep
 FROM Vol
@@ -712,8 +738,9 @@ FROM Pilote;
 -- Q22 - c:1, t:6
 -- Quels sont les noms des pilotes n'effectuant pas de vol au départ de Lyon ?
 -- @difficulty 2
--- @tags imbrication, anti-jointure, différence
-PROMPT "Q22 - V1";
+-- @tags imbrication, anti-jointure, différence, not-exists
+-- Version imbriquée.
+PROMPT "Q22 - Version imbriquée";
 
 SELECT DISTINCT nomPil
 FROM Pilote
@@ -724,7 +751,7 @@ WHERE numPil NOT IN (
 );
 
 -- Version alternative.
-PROMPT "Q22 - V2";
+PROMPT "Q22 - Version alternative";
 
 SELECT DISTINCT nomPil
 FROM Pilote
@@ -734,11 +761,23 @@ WHERE numPil <> ALL(
     WHERE villeDep = 'LYON'
 );
 
--- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
-PROMPT "Q22 - V3";
+-- Version existentielle.
+PROMPT "Q22 - Version existentielle";
 
--- La différence porte sur numPil (clef) et non sur nomPil : sur les noms, un pilote
--- serait éliminé dès qu'un homonyme part de Lyon.
+SELECT DISTINCT nomPil
+FROM Pilote P
+WHERE NOT EXISTS (
+    SELECT *
+    FROM Vol V
+    WHERE
+        V.numPil = P.numPil -- noqa: RF03
+        AND villeDep = 'LYON'
+);
+
+-- Version ensembliste.
+PROMPT "Q22 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle. La différence porte sur `numPil` (clef) et non sur `nomPil` : sur les noms, un pilote serait éliminé dès qu'un homonyme part de Lyon.
+
 SELECT DISTINCT nomPil
 FROM Pilote P
     INNER JOIN (
@@ -753,10 +792,10 @@ FROM Pilote P
 -- Q23 - c:2, t:2
 -- Donnez les numéros et noms des pilotes homonymes.
 -- @difficulty 3
--- @tags jointure
+-- @tags jointure, exists
 PROMPT "Q23 - Version algébrique";
 
-SELECT P1.numPil, P1.nomPil
+SELECT DISTINCT P1.numPil, P1.nomPil
 FROM Pilote P1
     INNER JOIN Pilote P2
         ON
@@ -764,22 +803,43 @@ FROM Pilote P1
             AND P1.numPil <> P2.numPil;
 
 -- Version imbriquée.
--- @remark La version imbriquée n'est pas possible quand nous utilisons l'opérateur <> comme critère d'une condition de jointure.
+-- @remark Il n'y a pas de version imbriquée non corrélée avec les opérateurs vus jusqu'ici : la condition de jointure utilise l'opérateur `<>`, que `IN` ne permet pas d'exprimer (la version existentielle, corrélée, le permet).
 
 -- Version prédicative.
 PROMPT "Q23 - Version prédicative";
 
-SELECT P1.numPil, P1.nomPil
+SELECT DISTINCT P1.numPil, P1.nomPil
 FROM Pilote P1, Pilote P2
 WHERE
     P1.nomPil = P2.nomPil
     AND P1.numPil <> P2.numPil;
 
+-- Version existentielle.
+PROMPT "Q23 - Version existentielle";
+
+SELECT numPil, nomPil
+FROM Pilote P1
+WHERE EXISTS (
+    SELECT *
+    FROM Pilote P2
+    WHERE
+        P2.nomPil = P1.nomPil -- noqa: RF03
+        AND P2.numPil <> P1.numPil -- noqa: RF03
+);
+
 -- Q24 - c:1, t:4
 -- Quelles sont les villes où habitent des pilotes et où sont localisés des avions ?
 -- @difficulty 2
--- @tags intersection, imbrication, semi-jointure, exists
-PROMPT "Q24 - V1";
+-- @tags jointure, intersection, imbrication, semi-jointure, exists
+-- Version algébrique.
+PROMPT "Q24 - Version algébrique";
+
+SELECT DISTINCT adresse
+FROM Pilote P
+    INNER JOIN Avion A ON P.adresse = A.localisation;
+
+-- Version imbriquée.
+PROMPT "Q24 - Version imbriquée";
 
 SELECT DISTINCT adresse
 FROM Pilote
@@ -787,15 +847,6 @@ WHERE adresse IN (
     SELECT localisation
     FROM Avion
 );
-
--- Version alternative (pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle).
-PROMPT "Q24 - V2";
-
-SELECT adresse
-FROM Pilote
-INTERSECT
-SELECT localisation
-FROM Avion;
 
 -- Version existentielle.
 PROMPT "Q24 - Version existentielle";
@@ -807,6 +858,16 @@ WHERE EXISTS (
     FROM Avion A
     WHERE A.localisation = P.adresse -- noqa: RF03
 );
+
+-- Version ensembliste.
+PROMPT "Q24 - Version ensembliste";
+-- @remark Version alternative, pas au programme mais plus fidèle à la requête correspondante en algèbre relationnelle.
+
+SELECT adresse
+FROM Pilote
+INTERSECT
+SELECT localisation
+FROM Avion;
 
 -- Q25 - c:1, t:4
 -- Quels sont les noms des pilotes qui effectuent des vols au départ de leur ville de résidence ?
@@ -826,8 +887,7 @@ PROMPT "Q25 - Version imbriquée";
 
 SELECT DISTINCT nomPil
 FROM Pilote
-WHERE (
-    numPil, adresse) IN (
+WHERE (numPil, adresse) IN (
     SELECT numPil, villeDep
     FROM Vol
 );
@@ -855,12 +915,12 @@ WHERE EXISTS (
 );
 
 -- Q26 - c:3, t:1
--- Quels sont les numéros, noms et salaires des pilotes domiciliés dans les mêmes villes que les pilotes nommés Martin tout en ayant un salaire supérieur à eux ?
+-- Quels sont les numéros, noms et salaires des pilotes dont le salaire est strictement supérieur à celui d'au moins un pilote nommé Martin habitant la même ville qu'eux (un pilote nommé Martin pouvant lui-même faire partie du résultat) ?
 -- @difficulty 3
--- @tags jointure
+-- @tags jointure, exists
 PROMPT "Q26 - Version algébrique";
 
-SELECT Px.numPil, Px.nomPil, Px.salaire
+SELECT DISTINCT Px.numPil, Px.nomPil, Px.salaire
 FROM Pilote Px
     INNER JOIN Pilote PMar
         ON
@@ -869,23 +929,38 @@ FROM Pilote Px
 WHERE PMar.nomPil = 'MARTIN';
 
 -- Version imbriquée.
--- @remark La version imbriquée n'est pas possible quand nous utilisons l'opérateur > comme critère d'une condition de jointure.
+-- @remark Il n'y a pas de version imbriquée non corrélée avec les opérateurs vus jusqu'ici : la condition de jointure utilise l'opérateur `>`, que `IN` ne permet pas d'exprimer (la version existentielle, corrélée, le permet).
 
 -- Version prédicative.
 PROMPT "Q26 - Version prédicative";
 
-SELECT Px.numPil, Px.nomPil, Px.salaire
+SELECT DISTINCT Px.numPil, Px.nomPil, Px.salaire
 FROM Pilote Px, Pilote PMar
 WHERE
     Px.adresse = PMar.adresse
     AND Px.salaire > PMar.salaire
     AND PMar.nomPil = 'MARTIN';
 
+-- Version existentielle.
+PROMPT "Q26 - Version existentielle";
+
+SELECT numPil, nomPil, salaire
+FROM Pilote Px
+WHERE EXISTS (
+    SELECT *
+    FROM Pilote PMar
+    WHERE
+        PMar.nomPil = 'MARTIN'
+        AND PMar.adresse = Px.adresse -- noqa: RF03
+        AND Px.salaire > PMar.salaire -- noqa: RF03
+);
+
 -- Q27 - c:2, t:1
 -- Quels sont les numéros et villes d'arrivée des vols dont l'horaire de départ est le plus tardif ?
 -- @difficulty 2
--- @tags imbrication, calcul-vertical, extrémum
-PROMPT "Q27 - V1";
+-- @tags imbrication, calcul-vertical, extrémum, not-exists
+-- Version imbriquée.
+PROMPT "Q27 - Version imbriquée";
 
 SELECT numVol, villeArr
 FROM Vol
@@ -895,7 +970,7 @@ WHERE heureDep = (
 );
 
 -- Version alternative.
-PROMPT "Q27 - V2";
+PROMPT "Q27 - Version alternative";
 
 SELECT numVol, villeArr
 FROM Vol
@@ -904,11 +979,23 @@ WHERE heureDep >= ALL(
     FROM Vol
 );
 
+-- Version existentielle.
+PROMPT "Q27 - Version existentielle";
+
+SELECT numVol, villeArr
+FROM Vol V1
+WHERE NOT EXISTS (
+    SELECT *
+    FROM Vol V2
+    WHERE V2.heureDep > V1.heureDep -- noqa: RF03
+);
+
 -- Q28 - c:1, t:1
--- Donnez le nombre de vols effectués par les pilotes ayant les plus petits salaires.
+-- Donnez le nombre de vols effectués par les pilotes ayant le plus petit salaire.
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, calcul-vertical, extrémum, exists
-PROMPT "Q28 - V1";
+-- Version imbriquée.
+PROMPT "Q28 - Version imbriquée";
 
 SELECT COUNT(*)
 FROM Vol
@@ -921,8 +1008,8 @@ WHERE numPil IN (
     )
 );
 
--- Version alternative.
-PROMPT "Q28 - V2";
+-- Version algébrique.
+PROMPT "Q28 - Version algébrique";
 
 SELECT COUNT(*)
 FROM Vol V
@@ -933,7 +1020,7 @@ WHERE salaire = (
 );
 
 -- Version alternative.
-PROMPT "Q28 - V3";
+PROMPT "Q28 - Version alternative";
 
 SELECT COUNT(*)
 FROM Vol V

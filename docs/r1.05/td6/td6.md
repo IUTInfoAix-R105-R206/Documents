@@ -36,7 +36,8 @@ Les clefs étrangères font référence aux clefs primaires de même nom.
 
 On considère qu'un vol, référencé par son numéro `numVol`, est effectué par un unique pilote, de
 numéro `numPil`, sur un avion identifié par son numéro `numAv`. L'attribut `nomAv` correspond au modèle
-de l'avion (voir 3 ci-dessous).
+de l'avion (voir la section « Rappel : tuples » ci-dessous). Tous les attributs sont obligatoires :
+aucun ne peut être indéterminé (contrainte `NOT NULL`).
 
 ## Schéma relationnel sans domaine
 
