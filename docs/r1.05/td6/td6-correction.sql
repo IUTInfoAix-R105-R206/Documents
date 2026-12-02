@@ -771,7 +771,7 @@ WHERE NOT EXISTS (
     FROM Vol V
     WHERE
         V.numPil = P.numPil -- noqa: RF03
-        AND villeDep = 'LYON'
+        AND V.villeDep = 'LYON' -- noqa: RF03
 );
 
 -- Version ensembliste.
@@ -950,7 +950,7 @@ WHERE EXISTS (
     SELECT *
     FROM Pilote PMar
     WHERE
-        PMar.nomPil = 'MARTIN'
+        PMar.nomPil = 'MARTIN' -- noqa: RF03
         AND PMar.adresse = Px.adresse -- noqa: RF03
         AND Px.salaire > PMar.salaire -- noqa: RF03
 );
