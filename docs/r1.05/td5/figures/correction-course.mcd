@@ -1,0 +1,11 @@
+CATEGORIE: Categorie, Tarif
+Appartient, 11 ADHERENT, 0n CATEGORIE
+ADHERENT: NumA, NomA, PrenomA, DateNaiss, Batiment, Rue, Ville, CP, Telephone
+Participe, 0n ADHERENT, 0n COURSE, 0n ANNEE: Temps, Classement
+COURSE: NomC, Distance, Depart, Arrivee
+
+:
+Adhère, 1n ADHERENT, 0n ANNEE: DateInsc, Montant
+:
+ANNEE: Annee
+Se déroule, 1n COURSE, 0n ANNEE: NbInscrits

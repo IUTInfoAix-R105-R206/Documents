@@ -68,7 +68,7 @@ Le flag `--shell-escape` est requis pour que le package LaTeX `svg` puisse invoq
 
 Les figures sont des fichiers LaTeX `standalone` compilés séparément en PDF puis inclus dans le document principal. Elles utilisent les packages `forest` (arbres) et `tikz-er2` (diagrammes MCD).
 
-Exception : les MCD du TD4 R1.05 sont générés par **Mocodo** (sources `.mcd`) au lieu de TikZ, voir la section « Figures Mocodo ».
+Exception : les MCD des TD4 et TD5 R1.05 sont générés par **Mocodo** (sources `.mcd`) au lieu de TikZ, voir la section « Figures Mocodo ».
 
 ## Conventions Markdown des sujets
 
@@ -240,7 +240,7 @@ Le template LaTeX reproduit l'apparence d'un document professionnel :
 - **Attributs** : noms camelCase du schéma relationnel (`numEt`, `heureCMPrev`, `coefCC`…), pas les anciens noms `H_Cours_Prev`
 - **Cardinalités** : placées via des **ancres de bord** des entités (ex: `mat.south`, `etud.north`, `mat.315`) plutôt que le centre, pour que `pos=0.1` tombe dans l'espace entre entité et association - les valeurs `pos` sont ajustées manuellement par lien
 
-### Figures Mocodo (MCD du TD4 R1.05)
+### Figures Mocodo (MCD des TD4 et TD5 R1.05)
 - Sources `.mcd` dans `docs/r1.05/td4/figures/`, pipeline : `.mcd` → Mocodo → `.svg` → Inkscape → `.pdf`
 - Style commun dans `templates/` : `mocodo-colors.json` (bleu/jaune comme tikz-er2) et `mocodo-shapes.json` (police Latin Modern Roman, la seule sans-empattement connue de Mocodo qui corresponde au corps du document ; les polices Liberation ne sont pas dans ses métriques et retomberaient sur Courier New)
 - Cardinalités écrites en minuscules dans les `.mcd` (`0n`, `11`, `12`) + `--card_format "({min_card},{max_card})"` → rendu `(0,n)` identique aux figures TikZ
@@ -295,12 +295,12 @@ Toutes les corrections du TD3 R2.06 (Q1-Q26) ont été validées avec les résul
 
 | Ressource | TD1 | TD2 | TD3 | TD4 | TD5 | TD6 | TD7 |
 |-----------|-----|-----|-----|-----|-----|-----|-----|
-| R1.05     | ✅ algèbre | ✅ algèbre | ✅ DF/normalisation | ✅ modèle E/A | - (modèle E/A) | ✅ SQL (c:t complets) | ✅ SQL |
+| R1.05     | ✅ algèbre | ✅ algèbre | ✅ DF/normalisation | ✅ modèle E/A | ✅ modèle E/A | ✅ SQL (c:t complets) | ✅ SQL |
 | R2.06     | ✅ SQL | ✅ SQL | ✅ SQL (validé Q1-Q26) | ✅ SQL | ✅ SQL | ✅ SQL | - |
 
 Notes :
 - R1.05 TD1-TD2 : corrections en algèbre relationnelle (fichiers Markdown, pas de SQL)
-- R1.05 TD3-TD5 : pas de correction SQL (dépendances fonctionnelles, modèle E/A) ; TD3 et TD4 : corrigés Markdown `tdN-correction.md` (MCD du TD4 en Mocodo, `figures/correction-*.mcd`)
+- R1.05 TD3-TD5 : pas de correction SQL (dépendances fonctionnelles, modèle E/A) ; TD3, TD4 et TD5 : corrigés Markdown `tdN-correction.md` (MCD des TD4 et TD5 en Mocodo, `figures/correction-*.mcd`)
 - R1.05 TD6 : 28 questions SQL, toutes annotées c:t
 - R2.06 TD1 : Q1-Q10 ont des annotations c:t ; Q11-Q20 sont des DDL/DML (ALTER, CREATE, INSERT, UPDATE, transactions) pour lesquels les annotations c:t ne sont pas pertinentes
 
@@ -319,7 +319,6 @@ Notes :
 - ✅ CI GitHub Actions (build PDF + test SQL PostgreSQL/SQLite/Oracle)
 
 ### À faire
-- **Corrections Markdown R1.05** : convertir la correction du TD5 (modèle E/A) depuis les PDF originaux
 - **Adaptations PostgreSQL/SQLite** : créer schema.sql + insert.sql pour les BD Questionnaire et Airbase
 - **SAE** : intégrer S1.04 et S2.04 quand prêts
 - **Linter SQL** : intégrer un linter SQL (ex : SQLFluff) pour garantir les bonnes pratiques dans les corrections SQL, avec vérification en CI

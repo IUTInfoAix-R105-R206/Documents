@@ -1,0 +1,35 @@
+{
+  "width": 594,
+  "height": 275,
+  "cx": [
+    [ "PERSONNE", 54 ],
+    [ "POSSEDE", 167 ],
+    [ "LOGEMENT", 282 ],
+    [ "RELEVE_DE", 402 ],
+    [ "BAREME", 539 ],
+    [ "LOUE", 167 ],
+    [ "EST_REGLE", 402 ],
+    [ "ECHEANCE", 539 ]
+  ],
+  "cy": [
+    [ "PERSONNE", 83 ],
+    [ "POSSEDE", 83 ],
+    [ "LOGEMENT", 83 ],
+    [ "RELEVE_DE", 83 ],
+    [ "BAREME", 83 ],
+    [ "LOUE", 225 ],
+    [ "EST_REGLE", 225 ],
+    [ "ECHEANCE", 225 ]
+  ],
+  "shift": [
+    [ "POSSEDE,PERSONNE,0", 0 ],
+    [ "POSSEDE,LOGEMENT,0", 0 ],
+    [ "RELEVE_DE,LOGEMENT,0", 0 ],
+    [ "RELEVE_DE,BAREME,0", 0 ],
+    [ "LOUE,PERSONNE,0", 0 ],
+    [ "LOUE,LOGEMENT,0", 0 ],
+    [ "EST_REGLE,LOGEMENT,0", 0 ],
+    [ "EST_REGLE,ECHEANCE,0", 0 ]
+  ],
+  "ratio": []
+}

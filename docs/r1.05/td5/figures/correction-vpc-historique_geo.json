@@ -1,0 +1,38 @@
+{
+  "width": 565,
+  "height": 275,
+  "cx": [
+    [ "ANNEE", 42 ],
+    [ "HISTORIQUE", 148 ],
+    [ "CATEGORIE", 272 ],
+    [ "APPARTIENT", 398 ],
+    [ "CLIENT", 42 ],
+    [ "PASSE", 148 ],
+    [ "COMMANDE", 272 ],
+    [ "COMPORTE", 398 ],
+    [ "PRODUIT", 514 ]
+  ],
+  "cy": [
+    [ "ANNEE", 39 ],
+    [ "HISTORIQUE", 39 ],
+    [ "CATEGORIE", 39 ],
+    [ "APPARTIENT", 39 ],
+    [ "CLIENT", 181 ],
+    [ "PASSE", 181 ],
+    [ "COMMANDE", 181 ],
+    [ "COMPORTE", 181 ],
+    [ "PRODUIT", 181 ]
+  ],
+  "shift": [
+    [ "HISTORIQUE,CLIENT,0", 0 ],
+    [ "HISTORIQUE,CATEGORIE,0", 0 ],
+    [ "HISTORIQUE,ANNEE,0", 0 ],
+    [ "APPARTIENT,PRODUIT,0", 0 ],
+    [ "APPARTIENT,CATEGORIE,0", 0 ],
+    [ "PASSE,CLIENT,0", 0 ],
+    [ "PASSE,COMMANDE,0", 0 ],
+    [ "COMPORTE,COMMANDE,0", 0 ],
+    [ "COMPORTE,PRODUIT,0", 0 ]
+  ],
+  "ratio": []
+}

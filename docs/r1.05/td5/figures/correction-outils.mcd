@@ -1,0 +1,17 @@
+CLIENT: NumCl, Nom, Adresse, Tel
+Effectue, 0n CLIENT, 11 EMPRUNT
+EMPRUNT: NumEmp, DateEmprunt, DateRetour
+Concerne, 1n EMPRUNT, 0n OUTIL
+OUTIL: NumOutil, DateAchat, DureeService
+
+:
+:
+DATE: DateDebut
+Subit, 0n OUTIL, 1n ENTRETIEN, 1n DATE: Duree
+De marque, 11 OUTIL, 0n MARQUE
+
+:
+:
+:
+ENTRETIEN: Libelle
+MARQUE: NomMarque

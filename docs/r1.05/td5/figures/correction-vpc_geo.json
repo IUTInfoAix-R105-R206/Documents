@@ -1,0 +1,25 @@
+{
+  "width": 538,
+  "height": 188,
+  "cx": [
+    [ "CLIENT", 42 ],
+    [ "PASSE", 136 ],
+    [ "COMMANDE", 247 ],
+    [ "COMPORTE", 371 ],
+    [ "PRODUIT", 487 ]
+  ],
+  "cy": [
+    [ "CLIENT", 94 ],
+    [ "PASSE", 94 ],
+    [ "COMMANDE", 94 ],
+    [ "COMPORTE", 94 ],
+    [ "PRODUIT", 94 ]
+  ],
+  "shift": [
+    [ "PASSE,CLIENT,0", 0 ],
+    [ "PASSE,COMMANDE,0", 0 ],
+    [ "COMPORTE,COMMANDE,0", 0 ],
+    [ "COMPORTE,PRODUIT,0", 0 ]
+  ],
+  "ratio": []
+}
