@@ -218,36 +218,36 @@
   "r2.06/td5": {
     "title": "TD5 : Interrogations avancées en SQL",
     "report_file": "r2.06-td5.html",
-    "total": 132,
-    "pass": 112,
+    "total": 135,
+    "pass": 115,
     "error": 20,
     "fail": 0,
     "skip": 0,
-    "tested": 132,
+    "tested": 135,
     "dbms": {
       "postgres": {
-        "total": 44,
-        "pass": 37,
+        "total": 45,
+        "pass": 38,
         "error": 7,
         "fail": 0,
         "skip": 0,
-        "tested": 44
+        "tested": 45
       },
       "sqlite": {
-        "total": 44,
-        "pass": 31,
+        "total": 45,
+        "pass": 32,
         "error": 13,
         "fail": 0,
         "skip": 0,
-        "tested": 44
+        "tested": 45
       },
       "oracle": {
-        "total": 44,
-        "pass": 44,
+        "total": 45,
+        "pass": 45,
         "error": 0,
         "fail": 0,
         "skip": 0,
-        "tested": 44
+        "tested": 45
       }
     }
   },
