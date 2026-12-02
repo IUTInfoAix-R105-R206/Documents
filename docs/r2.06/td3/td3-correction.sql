@@ -7,10 +7,10 @@ SET SQLBLANKLINES ON;
 -- @intro Formulez, en SQL, sur la base de données exemple, les requêtes d'interrogation suivantes.
 
 -- @section Expression des jointures
--- @instruction Quand cela possible, formulez les requêtes suivantes de trois manières différentes.
+-- @instruction Quand cela est possible, formulez les requêtes suivantes de trois manières différentes.
 
 -- Q1 - c:2, t:9
--- Donnez, pour l'étudiant Stéphane Rocchi, les moyennes de test obtenues par ordre décroissant avec le code du module associé.
+-- Donnez, pour l'étudiant Stéphane Rocchi, les moyennes de test obtenues avec le code du module associé, par ordre décroissant des moyennes, puis par code de module.
 -- @difficulty 2
 -- @tags jointure, imbrication, semi-jointure, sélection, tri
 -- Version algébrique.
@@ -22,7 +22,7 @@ FROM Etudiant Et
 WHERE
     nomEt = 'ROCCHI'
     AND prenomEt = 'STEPHANE'
-ORDER BY moyTest DESC;
+ORDER BY moyTest DESC, code ASC;
 
 -- Version imbriquée.
 PROMPT "Q1 - Version imbriquée";
@@ -37,18 +37,18 @@ WHERE
             nomEt = 'ROCCHI'
             AND prenomEt = 'STEPHANE'
     )
-ORDER BY moyTest DESC;
+ORDER BY moyTest DESC, code ASC;
 
 -- Version prédicative.
 PROMPT "Q1 - Version prédicative";
 
 SELECT code, moyTest
-FROM Etudiant Et
-    INNER JOIN Note N ON Et.numEt = N.numEt
+FROM Etudiant Et, Note N
 WHERE
-    nomEt = 'ROCCHI'
+    Et.numEt = N.numEt
+    AND nomEt = 'ROCCHI'
     AND prenomEt = 'STEPHANE'
-ORDER BY moyTest DESC;
+ORDER BY moyTest DESC, code ASC;
 
 -- Q2 - c:2, t:2
 -- Donnez les codes et libellés des modules enseignés par Didier Boitard.
@@ -236,7 +236,7 @@ ORDER BY nomEt ASC;
 -- @instruction Formulez les requêtes suivantes, en veillant particulièrement à l'évaluation des valeurs nulles pour les calculs horizontaux.
 
 -- Q6 - c:1, t:1 (17)
--- Combien y-a-t-il de professeurs ?
+-- Combien y a-t-il de professeurs ?
 -- @difficulty 1
 -- @tags calcul-vertical
 PROMPT "Q6";
@@ -281,6 +281,7 @@ FROM Note N
 WHERE libelle = 'PROLOG';
 
 -- @remark L’alias moyenne spécifié après l’expression de calcul horizontal est introduit pour, notamment, éviter l’affichage de l’expression.
+-- @remark Dans la base exemple, aucune note du module Prolog n’est NULL : la requête sans NVL (ou COALESCE) donne ici le même résultat, mais elle reste fausse en général. Pour le module Bases de données, dont certaines notes sont inconnues, la moyenne vaut 11,33 en remplaçant les notes nulles par 0 avec NVL, contre 12,39 sans : le calcul horizontal vaut alors NULL et AVG ignore les étudiants concernés.
 
 -- Q10 - c:1, t:1 (0)
 -- Quel est le coefficient de test le plus faible ?
@@ -292,7 +293,7 @@ SELECT MIN(coefTest)
 FROM Module;
 
 -- Q11 - c:1, t:1 (ETUDE DE CAS 1)
--- Quels sont les libellés des modules dont le coefficient de test est le plus faible ? Proposer deux formulations différentes de cette requête.
+-- Quels sont les libellés des modules dont le coefficient de test est le plus faible ? Proposez deux formulations différentes de cette requête.
 -- @difficulty 2
 -- @tags imbrication, calcul-vertical, extrémum
 PROMPT "Q11 - V1";
@@ -326,10 +327,12 @@ PROMPT "Q12";
 SELECT AVG(((COALESCE(moyCC, 0) * coefCC) + (COALESCE(moyTest, 0) * coefTest)) / (coefCC + coefTest)) AS moyenne
 FROM Module M
     INNER JOIN Note N ON M.code = N.code
-    INNER JOIN Etudiant
-        Et ON N.numEt = Et.numEt
-    AND nomEt = 'LEVY'
+    INNER JOIN Etudiant Et ON N.numEt = Et.numEt
+WHERE
+    nomEt = 'LEVY'
     AND prenomEt = 'SANDRINE';
+
+-- @remark Comme pour Q9, aucune note de Sandrine Levy n’est NULL dans la base exemple : la requête sans NVL (ou COALESCE) donne ici le même résultat, mais elle ignorerait sinon les modules dont une note est inconnue (voir l’exemple du module Bases de données en Q9 : 11,33 avec NVL contre 12,39 sans).
 
 -- Q13 - c:1, t:2
 -- Quels sont les codes des modules pour lesquels la meilleure note de test a été obtenue ?
@@ -345,7 +348,7 @@ WHERE moyTest = (
 );
 
 -- Q14 - c:2, t:2
--- Quels sont les numéros et noms des étudiants qui ont obtenu, tous modules confondus, la meilleure note de test ? Proposer deux formulations différentes de cette requête.
+-- Quels sont les numéros et noms des étudiants qui ont obtenu, tous modules confondus, la meilleure note de test ? Proposez deux formulations différentes de cette requête.
 -- @difficulty 2
 -- @tags jointure, imbrication, calcul-vertical, extrémum, null
 PROMPT "Q14 - V1";
@@ -391,7 +394,7 @@ WHERE numEt IN (
 -- @section Utilisation des opérateurs ensemblistes
 
 -- Q15 - c:1, t:6
--- Donnez les villes de résidence des étudiants et des professeurs.
+-- Donnez les villes de résidence (connues) des étudiants et des professeurs.
 -- @difficulty 1
 -- @tags union, null
 PROMPT "Q15";
@@ -455,8 +458,7 @@ PROMPT "Q18 - V2";
 
 SELECT resp, code
 FROM Module
-WHERE (
-    resp, code) IN (
+WHERE (resp, code) IN (
     SELECT numProf, code
     FROM Enseigne
 );
@@ -663,7 +665,7 @@ WHERE numProf <> ALL(
     WHERE resp IS NOT NULL
 );
 
--- @remark Dans les deux versions précédente de la requête, la condition de sélection « resp IS NOT NULL » est nécessaire. Sans elle, l’attribut resp ayant des valeurs nulles, le résultat de la sous-requête est évalué à « inconnu » et la requête ne rend aucun tuple.
+-- @remark Dans les deux versions précédentes de la requête, la condition de sélection « resp IS NOT NULL » est nécessaire. Sans elle, l’attribut resp ayant des valeurs nulles, le résultat de la sous-requête est évalué à « inconnu » et la requête ne rend aucun tuple.
 
 -- Version alternative.
 PROMPT "Q22 - V3";
@@ -719,7 +721,7 @@ FROM Etudiant Et
 WHERE anneeEt = 2
 GROUP BY Et.numEt, nomEt, code;
 
--- @remark La projection de l'attribut clef primaire numEt assure que des fragments différents sont créées par le partitionnement même en cas d'homonymie des étudiants. il est aussi inutile de préciser DISTINCT avant l'argument de la fonction COUNT. En effet, par définition de la relation Enseigne, pour une matière et un étudiant donnés, un numéro de professeur n'apparaît qu'une seule fois.
+-- @remark La projection de l'attribut clef primaire numEt assure que des fragments différents sont créés par le partitionnement même en cas d'homonymie des étudiants. Il est aussi inutile de préciser DISTINCT avant l'argument de la fonction COUNT. En effet, par définition de la relation Enseigne, pour une matière et un étudiant donnés, un numéro de professeur n'apparaît qu'une seule fois.
 
 -- Q26 - c:2, t:2
 -- Donnez, pour chaque ville de plus de cinq professeurs, le nombre de professeurs y résidant.

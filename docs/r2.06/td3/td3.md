@@ -61,10 +61,10 @@ suivant[^2] :
 | `prenomEt` | Prénom d'un étudiant | `D_PRENOM : VARCHAR2(20)` | |
 | `cpEt` | Code postal d'un étudiant | `D_CP : VARCHAR2(5)` | |
 | `villeEt` | Ville d'un étudiant | `D_VILLE : VARCHAR2(20)` | |
-| `anneeEt` | Année d'étude d'un étudiant | `D_ANNEE : NUMBER(2,0)` | \[1..2\] |
+| `anneeEt` | Année d'étude d'un étudiant | `D_ANNEE : NUMBER(2,0)` | \[1..3\] |
 | `groupeEt` | Numéro de groupe d'un étudiant | `D_GROUPE : NUMBER(1,0)` | \[1..5\] |
 | `numProf` | Numéro d'un professeur | `D_NUMPROF : NUMBER(3,0)` | Valeurs uniques |
-| `nomProf` | Nom d'un professeur | `D_NOM : VARCHAR2(20)` | |
+| `nomProf` | Nom d'un professeur | `D_NOM : VARCHAR2(30)` | |
 | `prenomProf` | Prénom d'un professeur | `D_PRENOM : VARCHAR2(20)` | |
 | `adresseProf` | Adresse d'un professeur | `D_ADRESSE : VARCHAR2(40)` | |
 | `cpProf` | Code postal d'un professeur | `D_CP : VARCHAR2(5)` | |
@@ -140,7 +140,7 @@ Le schéma relationnel de la base de données exemple est présenté ci-après :
 
 `Professeur` ([numProf]{.pk}, nomProf, prenomProf, adresseProf, cpProf, villeProf, [*specProf#*]{.fk})
 
-`Module` ([code]{.pk}, libelle, heureCMPrev, heureCMReal, heureTDPrev, heureTDReal, discipline, coefCC, coefTest, [*resp#*]{.fk}, [*codePere#*]{.fk})
+`Module` ([code]{.pk}, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefCC, coefTest, [*resp#*]{.fk}, [*codePere#*]{.fk})
 
 `Note` ([*numEt#*]{.pkfk}, [*code#*]{.pkfk}, moyCC, moyTest)
 
