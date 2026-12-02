@@ -217,6 +217,9 @@ marginparwidth=27mm}
 \newenvironment{schema-relationnel}{%
   \par\vspace{4pt}\noindent%
   \setlength{\parskip}{3pt}%
+  % Noms de domaine longs et insécables (D\_APPRECIATION…) : espacement plus lâche
+  % plutôt qu'un débordement dans la marge (sans effet sur une relation qui tient).
+  \setlength{\emergencystretch}{3em}%
 }{%
   \par\vspace{4pt}%
 }

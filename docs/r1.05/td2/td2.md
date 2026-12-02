@@ -19,11 +19,17 @@ compréhension des concepts relationnels.
 
 # Exercice n° 1 : base de données AIRBASE
 
-Considérons la base de données exemple AIRBASE, avec les relations supplémentaires
-suivantes :
+Considérons la base de données exemple AIRBASE (relations `PILOTE`, `AVION` et `VOL`), avec
+les relations supplémentaires `FORMATION` et `STAGE` :
 
 :::: schema-relationnel
-`FORMATION` ([NUMPIL]{.pk} : D\_NUMPIL, [DATE]{.pk} : D\_DATE, APPRECIATION : D\_APPRECIATION, [*TYPE\_F#*]{.fk} : D\_TYPE\_F)
+`PILOTE` ([NUMPIL]{.pk} : D\_NUMPIL, NOMPIL : D\_NOMPIL, ADR : D\_VILLE, SALAIRE : D\_SAL)
+
+`AVION` ([NUMAV]{.pk} : D\_NUMAV, NOMAV : D\_NOMAV, CAPACITE : D\_CAP, LOCALISATION : D\_VILLE)
+
+`VOL` ([NUMVOL]{.pk} : D\_NUMVOL, [*NUMPIL#*]{.fk} : D\_NUMPIL, [*NUMAV#*]{.fk} : D\_NUMAV, VILLE\_DEP : D\_VILLE, VILLE\_ARR : D\_VILLE)
+
+`FORMATION` ([*NUMPIL#*]{.pkfk} : D\_NUMPIL, [DATE]{.pk} : D\_DATE,\newline APPRECIATION : D\_APPRECIATION, [*TYPE\_F#*]{.fk} : D\_TYPE\_F)
 
 `STAGE` ([TYPE\_F]{.pk} : D\_TYPE\_F, NOMAV : D\_NOMAV, CATEGORIE : D\_CATEGORIE)
 ::::
@@ -33,13 +39,13 @@ Le jeu de données de cet exercice (page web du TD) est propre au TD2 : ses attr
 en majuscules (`NUMPIL`, `ADR`, `VILLE_DEP`…) et ses valeurs diffèrent de celles du TD1.
 
 La relation `FORMATION` permet de stocker les différentes formations effectuées par les
-pilotes de la compagnie. Le couple (`NUMPIL`, `DATE`) constitue la clé primaire de cette
+pilotes de la compagnie. Le couple (`NUMPIL`, `DATE`) constitue la clef primaire de cette
 relation. En effet, l'attribut `DATE` correspond à la date de début de la formation, or à une
 date donnée, un pilote ne peut effectuer (au plus) qu'une formation.
 
 La relation `STAGE` répertorie les types de formations proposées aux pilotes. Un stage est
 caractérisé par le type d'appareil (`NOMAV`) sur lequel il se déroule et par une catégorie dont
-les valeurs peuvent être : \{'De nuit', 'Instruments', …\}.
+les valeurs peuvent être : \{'JOUR', 'NUIT', 'INSTRUMENTS', …\}.
 
 D'après la **structure du schéma relationnel** donné, on vous demande de répondre aux
 questions suivantes et de **justifier vos réponses** :
@@ -77,7 +83,7 @@ Q8
 
 Q9
 : Quels sont les noms et adresses des pilotes ayant reçu des formations sur, au moins,
-les mêmes appareils que le pilote 104 ?
+les mêmes appareils que le pilote 104 (celui-ci compris) ?
 
 Q10
 : Quels sont les noms et adresses des pilotes n'ayant pas reçu de formation ?
@@ -100,7 +106,7 @@ du schéma vous est donnée ci-après.
 | NOM DOMAINE | SIGNIFICATION | TYPE SYNTAXIQUE |
 |---|---|---|
 | D\_NUM | Identifiant des appartements | valeurs entières |
-| D\_TYPE | Type des appartements | chaînes parmi : \{Studio, Villa, T1, T2, T3, …\} |
+| D\_TYPE | Type des appartements | chaînes parmi : \{STUDIO, VILLA, T1, T2, T3, …\} |
 | D\_ADR | Adresse des appartements | chaînes |
 | D\_VILLE | Ville des appartements | chaînes |
 | D\_SURFACE | Surface en m² des appartements | valeurs entières |

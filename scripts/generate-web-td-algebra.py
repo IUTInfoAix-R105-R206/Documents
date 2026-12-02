@@ -47,6 +47,7 @@ def convert_schema_line(l):
     """
     l = re.sub(r'\s*:\s*D\\?_[A-Za-z0-9_\\]+', '', l)   # retire les domaines
     l = l.replace('\\_', '_')                           # déséchappe les underscores
+    l = l.replace('\\newline ', ' ')                    # coupure de ligne propre au PDF
     l = re.sub(r'`([^`]+)`', r'<strong>\1</strong>', l)
     l = re.sub(r'\[\*([^\]]*?)\*\]\{\.pkfk\}', r'<u><em>\1</em></u>', l)
     l = re.sub(r'\[\*([^\]]*?)\*\]\{\.fk\}', r'<em>\1</em>', l)
@@ -295,6 +296,10 @@ def main():
                     help="Fichier .md d'où extraire le schéma relationnel (défaut : la correction)")
     ap.add_argument("--schema-extra", default=None,
                     help="Lignes HTML de schéma ajoutées en tête (séparées par |), ex. relations de base")
+    ap.add_argument("--intro", default=None,
+                    help="Texte d'introduction de la page (remplace celui lu dans la correction ; "
+                         "'' = aucun). Utile quand la correction recopie un énoncé (schéma, tableaux) "
+                         "avant la première question.")
     ap.add_argument("--template-dir",
                     default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                          "templates", "web-td"))
@@ -314,6 +319,8 @@ def main():
 
     log(f"→ Parsing {args.correction}")
     intro, questions = parse_md(args.correction, args.section_marker)
+    if args.intro is not None:
+        intro = args.intro
 
     insert_path = os.path.join(args.data_dir, "insert.sql")
     insert_raw = open(insert_path, encoding="utf-8").read() if os.path.exists(insert_path) else ""

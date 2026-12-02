@@ -39,7 +39,7 @@ clefs étrangères font référence aux clefs primaires de même nom.
 
 On considère qu'un vol, référencé par son numéro `numVol`, est effectué par un unique pilote,
 de numéro `numPil`, sur un avion identifié par son numéro `numAv`. L'attribut `nomAv`
-correspond au modèle de l'avion (voir 3 ci-dessous).
+correspond au modèle de l'avion (voir la section « Tuples » ci-dessous).
 
 ## Schéma relationnel sans domaine
 
@@ -408,9 +408,9 @@ R23.9 := PROJECTION (R23.8 / numPil, nomPil, salaire)
 Remarque : dans l'hypothèse où cela serait permis, on projette non seulement les attributs
 demandés, `numPil`, `nomPil`, `salaire`, des pilotes recherchés par la requête, mais aussi
 ceux, `numPil`, des pilotes Martin, dans l'ordre des attributs des jointures. De cette
-manière, on tient en compte dans chaque comparaison du salaire et de l'adresse de chaque
-même Martin. Ce n'est pas permis : `numPil` apparaît deux fois (projection ambiguë), d'où le
-renommage de la version précédente.
+manière, on tient compte dans chaque comparaison du salaire et de l'adresse de chaque
+même Martin. Ce n'est pas permis : `numPil` et `salaire` apparaissent deux fois (projection
+ambiguë), d'où le renommage de la version précédente.
 
 Version incorrecte :
 
@@ -426,8 +426,9 @@ R23.8 := PROJECTION (R23.7 / numPil, nomPil, salaire)
 R23.9 := INTERSECTION (R23.4, R23.8)
 ```
 
-Remarque : cette requête retourne les pilotes vivant dans les villes où habitent les Martin,
-ayant un salaire supérieur au salaire le plus bas des Martin (pas le plus haut !).
+Remarque : cette requête retient les pilotes qui habitent la ville d'un Martin et gagnent
+plus qu'un Martin quelconque, pas forcément le même ; ici DUPRE et MARTIN 104 (PARIS, 6000)
+sont retenus à cause du MARTIN de Marseille (5000).
 
 Autre version incorrecte :
 
@@ -440,3 +441,5 @@ R23.5 := JOINTURE (Pilote, R23.2 / adresse = adresse)
 R23.6 := JOINTURE (R23.5, R23.4 / salaire > salaireMartin)
 R23.7 := PROJECTION (R23.6 / numPil, nomPil, salaire)
 ```
+
+Remarque : même défaut (même résultat que la version précédente).
