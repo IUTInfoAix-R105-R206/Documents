@@ -1,0 +1,5 @@
+VEHICULE: Num_immat, Puissance
+Est de marque, 11 VEHICULE, 0n MARQUE
+MARQUE: Marque, Pays
+Distribue, 2n MARQUE, 1n AGENCE: Chiffre_Aff
+AGENCE: Agence

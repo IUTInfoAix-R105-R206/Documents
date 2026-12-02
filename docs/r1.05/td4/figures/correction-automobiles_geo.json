@@ -1,0 +1,25 @@
+{
+  "width": 594,
+  "height": 100,
+  "cx": [
+    [ "VEHICULE", 55 ],
+    [ "EST_DE_MARQUE", 189 ],
+    [ "MARQUE", 315 ],
+    [ "DISTRIBUE", 433 ],
+    [ "AGENCE", 549 ]
+  ],
+  "cy": [
+    [ "VEHICULE", 50 ],
+    [ "EST_DE_MARQUE", 50 ],
+    [ "MARQUE", 50 ],
+    [ "DISTRIBUE", 50 ],
+    [ "AGENCE", 50 ]
+  ],
+  "shift": [
+    [ "EST_DE_MARQUE,VEHICULE,0", 0 ],
+    [ "EST_DE_MARQUE,MARQUE,0", 0 ],
+    [ "DISTRIBUE,MARQUE,0", 0 ],
+    [ "DISTRIBUE,AGENCE,0", 0 ]
+  ],
+  "ratio": []
+}

@@ -1,0 +1,25 @@
+{
+  "width": 514,
+  "height": 253,
+  "cx": [
+    [ "FAMILLE", 57 ],
+    [ "APPARTIENT", 182 ],
+    [ "PLANTE", 307 ],
+    [ "SE_MULTIPLIE", 307 ],
+    [ "TYPE_MULTIP", 446 ]
+  ],
+  "cy": [
+    [ "FAMILLE", 72 ],
+    [ "APPARTIENT", 72 ],
+    [ "PLANTE", 72 ],
+    [ "SE_MULTIPLIE", 203 ],
+    [ "TYPE_MULTIP", 203 ]
+  ],
+  "shift": [
+    [ "APPARTIENT,PLANTE,0", 0 ],
+    [ "APPARTIENT,FAMILLE,0", 0 ],
+    [ "SE_MULTIPLIE,PLANTE,0", 0 ],
+    [ "SE_MULTIPLIE,TYPE_MULTIP,0", 0 ]
+  ],
+  "ratio": []
+}

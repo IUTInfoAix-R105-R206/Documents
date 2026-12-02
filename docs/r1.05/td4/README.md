@@ -5,10 +5,14 @@ TD4 de la ressource R1.05 (Introduction aux bases de données et SQL).
 ## Contenu
 
 - `td4.md` : source Markdown du sujet
-- `figures/*.mcd` : sources Mocodo des MCD (gestion artistique 1 et 2, gestion sportive 1 et 2)
+- `td4-correction.md` : corrigé (rappels, puis réponses justifiées Q1 à Q17)
+- `figures/*.mcd` : sources Mocodo des MCD du sujet (gestion artistique 1 et 2, gestion sportive 1 et 2)
+  et du corrigé (`correction-*.mcd` : automobiles, livraisons, botanique, botanique avec types de sol)
 - `figures/*_geo.json` : géométrie figée de chaque figure, versionnée et relue via `--reuse_geo`
 
-Pas encore de corrigé versionné : la conversion depuis le PDF original reste à faire.
+Le corrigé reprend et complète le corrigé officiel (PDF de R. Cicchetti et L. Lakhal) en
+rectifiant ses erreurs : DF du camion (Q4) et MCD des livraisons (Q5, Q6), cardinalités
+minimales de Q7 et Q10, requête des joueurs battus (Q12).
 
 ## Figures Mocodo
 
@@ -24,6 +28,7 @@ Détails dans le `CLAUDE.md` du dépôt (section « Figures Mocodo »).
 
 ```bash
 make output/r1.05/td4/td4.pdf
+make output/r1.05/td4/td4-correction.pdf
 ```
 
 ## Version web

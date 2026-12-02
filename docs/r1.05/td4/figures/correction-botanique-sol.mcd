@@ -1,0 +1,11 @@
+FAMILLE: IdF, NomCommun, NomScient
+Appartient, 11 PLANTE, 0n FAMILLE
+PLANTE: IdP, NomCommun, NomScient, Hauteur
+Apprécie, 0n PLANTE, 0n TYPE_SOL
+TYPE_SOL: IdSol, NomSol
+
+:
+:
+Se multiplie, 0n PLANTE, 0n TYPE_MULTIP: Remarque
+TYPE_MULTIP: IdM, NomM
+:
