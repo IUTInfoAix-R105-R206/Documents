@@ -2,36 +2,36 @@
   "r1.05/td6": {
     "title": "TD6 : Interrogation en SQL",
     "report_file": "r1.05-td6.html",
-    "total": 228,
-    "pass": 223,
+    "total": 249,
+    "pass": 244,
     "error": 5,
     "fail": 0,
     "skip": 0,
-    "tested": 228,
+    "tested": 249,
     "dbms": {
       "postgres": {
-        "total": 76,
-        "pass": 76,
+        "total": 83,
+        "pass": 83,
         "error": 0,
         "fail": 0,
         "skip": 0,
-        "tested": 76
+        "tested": 83
       },
       "sqlite": {
-        "total": 76,
-        "pass": 71,
+        "total": 83,
+        "pass": 78,
         "error": 5,
         "fail": 0,
         "skip": 0,
-        "tested": 76
+        "tested": 83
       },
       "oracle": {
-        "total": 76,
-        "pass": 76,
+        "total": 83,
+        "pass": 83,
         "error": 0,
         "fail": 0,
         "skip": 0,
-        "tested": 76
+        "tested": 83
       }
     }
   },
