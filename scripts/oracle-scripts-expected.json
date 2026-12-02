@@ -42,7 +42,7 @@
       "errors": [
         "ORA-01402"
       ],
-      "reason": "insertion invalide demandée par le sujet"
+      "reason": "insertion invalide demandée par le sujet : le responsable (professeur 1, existant) n'enseigne pas le module, seule la vue la refuse"
     }
   }
 }
