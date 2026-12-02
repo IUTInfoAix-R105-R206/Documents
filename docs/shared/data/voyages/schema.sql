@@ -41,7 +41,7 @@ CREATE TABLE OptionV (
 CREATE TABLE Planning (
     idV         INTEGER,
     dateDep     DATE,
-    tarif       NUMERIC(6,2),
+    tarif       NUMERIC(6,2) NOT NULL,
     CONSTRAINT pk_Planning PRIMARY KEY (idV, dateDep),
     CONSTRAINT fk_Planning_Voyage FOREIGN KEY (idV) REFERENCES Voyage(idV)
 );
