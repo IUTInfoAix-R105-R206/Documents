@@ -7,5 +7,5 @@ BAREME: Ville, _Surface, Coef
 :
 Loue, 0n PERSONNE, 0n LOGEMENT
 :
-Est réglé, 0n LOGEMENT, 0n ECHEANCE: DateReglement, Montant
+Est réglé, 0n LOGEMENT, 1n ECHEANCE: DateReglement, Montant
 ECHEANCE: DateEch
