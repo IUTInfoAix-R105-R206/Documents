@@ -21,9 +21,9 @@ WHERE paysArr = 'MAROC';
 -- @tags sélection
 PROMPT "Q2";
 
-SELECT *
+SELECT code, libelle
 FROM OptionV
-WHERE Libelle LIKE '%VISITE%';
+WHERE libelle LIKE '%VISITE%';
 
 -- Q3 - c:1, t:4
 -- Donnez, triées par ordre chronologique, les dates de départ proposées pour le voyage d'identifiant 927 entre le 1er juin 2004 et le 30 juillet 2004.
@@ -35,8 +35,7 @@ SELECT dateDep
 FROM Planning
 WHERE
     idV = 927
-    AND dateDep BETWEEN TO_DATE('2004-06-01', 'YYYY-MM-DD')
-    AND TO_DATE('2004-07-30', 'YYYY-MM-DD')
+    AND dateDep BETWEEN TO_DATE('2004-06-01', 'YYYY-MM-DD') AND TO_DATE('2004-07-30', 'YYYY-MM-DD')
 ORDER BY dateDep ASC;
 
 -- Version alternative.
@@ -88,7 +87,7 @@ WHERE adresse IS NULL;
 -- Version algébrique.
 PROMPT "Q6 - Version algébrique";
 
-SELECT idV
+SELECT DISTINCT idV
 FROM Reservation R
     INNER JOIN Client C ON R.numCl = C.numCl
 WHERE
@@ -98,7 +97,7 @@ WHERE
 -- Version imbriquée.
 PROMPT "Q6 - Version imbriquée";
 
-SELECT idV
+SELECT DISTINCT idV
 FROM Reservation
 WHERE numCl IN (
     SELECT numCl
@@ -111,7 +110,7 @@ WHERE numCl IN (
 -- Version prédicative.
 PROMPT "Q6 - Version prédicative";
 
-SELECT idV
+SELECT DISTINCT idV
 FROM Reservation R, Client C
 WHERE
     R.numCl = C.numCl
@@ -121,7 +120,7 @@ WHERE
 -- Version existentielle.
 PROMPT "Q6 - Version existentielle";
 
-SELECT idV
+SELECT DISTINCT idV
 FROM Reservation R
 WHERE EXISTS (
     SELECT *
@@ -371,7 +370,7 @@ FROM Voyage
 WHERE paysArr = 'KENYA';
 
 -- Q13 - c:1, t:1 (9)
--- Combien y a-t-il de places réservées pour les voyages réservés d’identifiant 122 ?
+-- Combien y a-t-il de places réservées pour le voyage d’identifiant 122 ?
 -- @difficulty 1
 -- @tags calcul-vertical
 PROMPT "Q13";
@@ -381,7 +380,7 @@ FROM Reservation
 WHERE idV = 122;
 
 -- Q14 - c:1, t:1 (179)
--- Quel est le tarif de voyage le moins cher ?
+-- Quel est le tarif le plus bas ?
 -- @difficulty 1
 -- @tags calcul-vertical
 PROMPT "Q14";
@@ -400,7 +399,7 @@ FROM Planning P
     INNER JOIN Voyage V ON P.idV = V.idV
 WHERE V.idV = 122;
 
--- @remark Il est inutile d'utiliser COALESCE(dateDep, 0) car l'attribut dateDep faisant partie de la clef primaire de la relation Planning, les valeurs nulles ne sont pas acceptées. De même, il est inutile d'utiliser COALESCE(duree, 0)  car l'attribut est non null.
+-- @remark Inutile de protéger dateDep : il fait partie de la clef primaire de Planning, donc n'est jamais NULL ; de même duree est déclaré NOT NULL.
 
 -- Q16 - c:5, t:1
 -- Quels sont les identifiants, pays d’arrivée, villes d’arrivée et hôtels ainsi que leurs nombres d’étoiles des voyages pour lesquels le tarif est le plus faible ? Donnez deux formulations.
@@ -428,7 +427,7 @@ WHERE tarif <= ALL(
 );
 
 -- Q17 - c:4, t:1
--- Quels sont les pays d’arrivée et villes d’arrivée et hôtels ainsi que leurs nombres d’étoiles des voyages réservés les plus chers ? Donnez deux formulations.
+-- Quels sont les pays d’arrivée, villes d’arrivée et hôtels ainsi que leurs nombres d’étoiles des voyages pour lesquels le tarif est le plus élevé ? Donnez deux formulations.
 -- @difficulty 2
 -- @tags jointure, imbrication, calcul-vertical, extrémum
 PROMPT "Q17 - V1";
@@ -441,6 +440,7 @@ WHERE tarif = (
     FROM Planning
 );
 
+-- Version alternative.
 PROMPT "Q17 - V2";
 
 SELECT DISTINCT paysArr, villeArr, hotel, nbEtoiles
@@ -471,7 +471,7 @@ WHERE
 -- @remark Si l'un des deux attributs a une valeur nulle, le calcul horizontal rend NULL et la fonction agrégative SUM n'en tient pas compte.
 
 -- Version alternative.
-PROMPT "Q18 - V2";
+PROMPT "Q18 - Version imbriquée";
 
 SELECT SUM(tarif * nbPers)
 FROM Planning P
@@ -480,11 +480,11 @@ FROM Planning P
             P.idV = R.idV
             AND P.dateDep = R.dateDep
 WHERE R.numCl IN (
-    SELECT NUMCL
-    FROM CLIENT
+    SELECT numCl
+    FROM Client
     WHERE
-        NOM = 'PEYROCHE'
-        AND PRENOM = 'ARNAUD'
+        nom = 'PEYROCHE'
+        AND prenom = 'ARNAUD'
 );
 
 -- Version existentielle.
@@ -506,7 +506,7 @@ WHERE EXISTS (
 );
 
 -- Q19 - c:1, t:1 (35)
--- Donnez le prix total des options proposées pour les voyages réservés par le client Nicolas Potier.
+-- Donnez le prix total des options proposées pour les voyages réservés par le client Nicolas Potier, en comptant les options de chaque réservation.
 -- @difficulty 3
 -- @tags jointure, calcul-vertical
 PROMPT "Q19";
@@ -546,12 +546,12 @@ WHERE numCl <> ALL(
 );
 
 -- Q21 - c:3, t:8
--- Quels sont les identifiants, pays d’arrivée et ville d’arrivée des voyages qui ne sont planifiés à aucune date ?
+-- Quels sont les identifiants, pays d’arrivée et villes d’arrivée des voyages qui ne sont planifiés à aucune date ?
 -- @difficulty 2
 -- @tags imbrication, anti-jointure
 PROMPT "Q21 - V1";
 
-SELECT idv, paysArr, villeArr
+SELECT idV, paysArr, villeArr
 FROM Voyage
 WHERE idV NOT IN (
     SELECT idV
@@ -561,7 +561,7 @@ WHERE idV NOT IN (
 -- Version alternative.
 PROMPT "Q21 - V2";
 
-SELECT idv, paysArr, villeArr
+SELECT idV, paysArr, villeArr
 FROM Voyage
 WHERE idV <> ALL(
     SELECT idV
@@ -576,8 +576,7 @@ PROMPT "Q22 - V1";
 
 SELECT DISTINCT paysArr, villeArr
 FROM Voyage
-WHERE (
-    paysArr, villeArr) NOT IN (
+WHERE (paysArr, villeArr) NOT IN (
     SELECT paysArr, villeArr
     FROM Voyage
     WHERE villeDep = 'MARSEILLE'
@@ -588,8 +587,7 @@ PROMPT "Q22 - V2";
 
 SELECT DISTINCT paysArr, villeArr
 FROM Voyage
-WHERE (
-    paysArr, villeArr) <> ALL( -- noqa: LT01
+WHERE (paysArr, villeArr) <> ALL( -- noqa: LT01
     SELECT paysArr, villeArr
     FROM Voyage
     WHERE villeDep = 'MARSEILLE'
@@ -601,25 +599,23 @@ WHERE (
 -- @tags jointure, imbrication, anti-jointure
 PROMPT "Q23 - V1";
 
-SELECT code, Libelle
+SELECT code, libelle
 FROM OptionV
 WHERE code NOT IN (
     SELECT code
     FROM Carac Ca
-        INNER JOIN Voyage
-            V ON Ca.idV = V.idV
-        AND paysArr = 'CHYPRE'
+        INNER JOIN Voyage V ON Ca.idV = V.idV
+    WHERE paysArr = 'CHYPRE'
 );
 
 -- Version alternative.
 PROMPT "Q23 - V2";
 
-SELECT code, Libelle
+SELECT code, libelle
 FROM OptionV
 WHERE code <> ALL(
     SELECT code
     FROM Carac Ca
-        INNER JOIN Voyage
-            V ON Ca.idV = V.idV
-        AND paysArr = 'CHYPRE'
+        INNER JOIN Voyage V ON Ca.idV = V.idV
+    WHERE paysArr = 'CHYPRE'
 );
