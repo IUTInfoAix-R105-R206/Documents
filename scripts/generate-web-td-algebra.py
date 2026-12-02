@@ -41,7 +41,8 @@ def convert_schema_line(l):
     """Convertit une ligne de schéma relationnel Pandoc en HTML.
 
     `Rel` -> gras ; [pk]{.pk} -> souligné ; [*fk#*]{.fk} -> italique ;
-    [*pkfk#*]{.pkfk} -> souligné + italique. Les annotations de domaine
+    [*pkfk#*]{.pkfk} -> souligné + italique (attributs consécutifs d'une clef
+    composée soulignés d'un seul trait). Les annotations de domaine
     « : D_XXX » sont retirées et les underscores LaTeX déséchappés.
     """
     l = re.sub(r'\s*:\s*D\\?_[A-Za-z0-9_\\]+', '', l)   # retire les domaines
@@ -50,6 +51,7 @@ def convert_schema_line(l):
     l = re.sub(r'\[\*([^\]]*?)\*\]\{\.pkfk\}', r'<u><em>\1</em></u>', l)
     l = re.sub(r'\[\*([^\]]*?)\*\]\{\.fk\}', r'<em>\1</em>', l)
     l = re.sub(r'\[([^\]]*?)\]\{\.pk\}', r'<u>\1</u>', l)
+    l = l.replace('</u>, <u>', ', ')   # clef composée : un seul soulignement continu
     return l
 
 

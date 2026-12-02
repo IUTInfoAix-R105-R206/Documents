@@ -168,18 +168,18 @@ Une base de données est utilisée pour donner diverses informations sur des pla
 familles et les différentes manières de les multiplier. Son schéma est le suivant :
 
 :::: schema-relationnel
-`Plante` ([IdP]{.pk}, NomCommun, NomScient, [*IdFamille*]{.fk}, Hauteur)
+`Plante` ([IdP]{.pk}, NomCommun, NomScient, [*IdFamille#*]{.fk}, Hauteur)
 
 `Famille` ([IdF]{.pk}, NomCommun, NomScient)
 
 `TypeMultip` ([IdM]{.pk}, NomM)
 
-`SeMultiplie` ([*IdP#*]{.pkfk}, [*IdM*]{.pkfk}, Remarque)
+`SeMultiplie` ([*IdP#*]{.pkfk}, [*IdM#*]{.pkfk}, Remarque)
 ::::
 
 ::: remarques
-- Les clefs primaires sont soulignées. Les clefs étrangères sont en italique gras. Les attributs
-  IDF et IDFamille sont compatibles.
+- Les clefs primaires sont soulignées. Les clefs étrangères sont en italique et suffixées
+  par\ #. Les attributs IDF et IDFamille sont compatibles.
 - Chaque tuple de la relation TYPE\_MULTIP décrit une technique de multiplication de
   plante. L'attribut NomM est un énuméré : {Semis, Bouturage, Marcottage...}.
 :::

@@ -18,8 +18,54 @@ local function inlines_to_text(inlines)
   return escape_latex(text)
 end
 
+-- Clef primaire composée : les attributs consécutifs [a]{.pk}, [*b#*]{.pkfk}
+-- (séparés par « , ») sont soulignés d'un seul trait continu, virgules comprises.
+local function pk_kind(el)
+  if el and el.t == "Span" then
+    if el.classes:includes("pk") then return "pk" end
+    if el.classes:includes("pkfk") then return "pkfk" end
+  end
+  return nil
+end
+
+local function pk_attr(el)
+  local content = inlines_to_text(el.content)
+  if pk_kind(el) == "pkfk" then
+    return "\\textit{" .. content .. "}"
+  end
+  return content
+end
+
+local function merge_composite_keys(inlines)
+  local out = pandoc.Inlines({})
+  local i, n = 1, #inlines
+  while i <= n do
+    if pk_kind(inlines[i]) then
+      local parts = { pk_attr(inlines[i]) }
+      local j = i
+      while j + 3 <= n and inlines[j + 1].t == "Str" and inlines[j + 1].text == ","
+          and inlines[j + 2].t == "Space" and pk_kind(inlines[j + 3]) do
+        table.insert(parts, pk_attr(inlines[j + 3]))
+        j = j + 3
+      end
+      if j > i then
+        out:insert(pandoc.RawInline("latex",
+          "\\underline{" .. table.concat(parts, ", ") .. "}"))
+        i = j + 1
+      else
+        out:insert(inlines[i])
+        i = i + 1
+      end
+    else
+      out:insert(inlines[i])
+      i = i + 1
+    end
+  end
+  return out
+end
+
 -- Traitement des spans personnalisés
-function Span(el)
+local function Span(el)
   -- Texte attendu (résultats en bleu italique)
   if el.classes:includes("expected") then
     local content = inlines_to_text(el.content)
@@ -52,7 +98,7 @@ function Span(el)
 end
 
 -- Traitement des divs personnalisés
-function Div(el)
+local function Div(el)
   -- Bloc remarques
   if el.classes:includes("remarques") then
     local result = {}
@@ -88,3 +134,10 @@ function Div(el)
 
   return el
 end
+
+-- Deux passes : la fusion des clefs composées doit voir les spans avant leur
+-- conversion en LaTeX brut par Span.
+return {
+  { Inlines = merge_composite_keys },
+  { Span = Span, Div = Div },
+}
