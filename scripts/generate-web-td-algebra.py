@@ -47,6 +47,7 @@ def convert_schema_line(l):
     """
     l = re.sub(r'\s*:\s*D\\?_[A-Za-z0-9_\\]+', '', l)   # retire les domaines
     l = l.replace('\\_', '_')                           # déséchappe les underscores
+    l = l.replace('\\newline ', ' ')                    # coupure de ligne propre au PDF
     l = re.sub(r'`([^`]+)`', r'<strong>\1</strong>', l)
     l = re.sub(r'\[\*([^\]]*?)\*\]\{\.pkfk\}', r'<u><em>\1</em></u>', l)
     l = re.sub(r'\[\*([^\]]*?)\*\]\{\.fk\}', r'<em>\1</em>', l)

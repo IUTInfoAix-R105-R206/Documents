@@ -29,7 +29,7 @@ les relations supplémentaires `FORMATION` et `STAGE` :
 
 `VOL` ([NUMVOL]{.pk} : D\_NUMVOL, [*NUMPIL#*]{.fk} : D\_NUMPIL, [*NUMAV#*]{.fk} : D\_NUMAV, VILLE\_DEP : D\_VILLE, VILLE\_ARR : D\_VILLE)
 
-`FORMATION` ([*NUMPIL#*]{.pkfk} : D\_NUMPIL, [DATE]{.pk} : D\_DATE, APPRECIATION : D\_APPRECIATION, [*TYPE\_F#*]{.fk} : D\_TYPE\_F)
+`FORMATION` ([*NUMPIL#*]{.pkfk} : D\_NUMPIL, [DATE]{.pk} : D\_DATE,\newline APPRECIATION : D\_APPRECIATION, [*TYPE\_F#*]{.fk} : D\_TYPE\_F)
 
 `STAGE` ([TYPE\_F]{.pk} : D\_TYPE\_F, NOMAV : D\_NOMAV, CATEGORIE : D\_CATEGORIE)
 ::::
