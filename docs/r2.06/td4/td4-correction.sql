@@ -30,7 +30,7 @@ WHERE idT NOT IN (
 );
 
 -- Q3 - c:2, t:17
--- Donnez les identifiants et libellés de la hiérarchie des fils du thème Langage de requêtes.
+-- Donnez les identifiants et libellés du thème Langage de requêtes et de toute la hiérarchie de ses sous-thèmes.
 -- @difficulty 2
 -- @tags récursion
 PROMPT "Q3";
@@ -58,7 +58,7 @@ SELECT idT, libelle
 FROM DescTheme;
 
 -- Q4 - c:2, t:5
--- Donnez les identifiants et libellés des thèmes subordonnés directement ou pas (l' ensemble des themes plus spécifiques) au thème Jointure à l’exception du sous-thème Jointure imbriquée. 
+-- Donnez les identifiants et libellés du thème Jointure et des thèmes qui lui sont subordonnés directement ou pas, à l'exception du sous-thème Jointure imbriquée.
 -- @difficulty 2
 -- @tags récursion, sélection
 PROMPT "Q4";
@@ -86,7 +86,7 @@ FROM DescTheme
 WHERE libelle <> 'JOINTURE IMBRIQUEE';
 
 -- Q5 - c:2, t:4
--- Donnez les identifiants et libellés des thèmes subordonnés directement ou pas au thème Jointure à l'exception du thème Jointure imbriquée et de ses sous-thèmes.
+-- Donnez les identifiants et libellés du thème Jointure et des thèmes qui lui sont subordonnés directement ou pas, à l'exception du thème Jointure imbriquée et de ses sous-thèmes.
 -- @difficulty 3
 -- @tags récursion, sélection
 PROMPT "Q5";
@@ -115,7 +115,7 @@ SELECT idT, libelle
 FROM DescTheme;
 
 -- Q6 - c:2, t:4
--- Donnez les identifiants et libellés généralisant strictement le thème Jointure externe en triant du thème le plus général au thème le plus spécifique.
+-- Donnez les identifiants et libellés des thèmes généralisant strictement le thème Jointure externe en triant du thème le plus général au thème le plus spécifique.
 -- @difficulty 2
 -- @tags récursion, tri
 PROMPT "Q6";
@@ -145,7 +145,7 @@ WHERE libelle <> 'JOINTURE EXTERNE'
 ORDER BY lvl DESC;
 
 -- Q7 - c:2, t:28
--- Quels sont les identifiants des questions et numéros de TP se rapportant à un thème subordonné directement ou indirectement au thème Jointure ?
+-- Quels sont les identifiants des questions et numéros de TP se rapportant au thème Jointure ou à un thème qui lui est subordonné directement ou indirectement ?
 -- @difficulty 3
 -- @tags récursion, jointure, imbrication, semi-jointure
 PROMPT "Q7 - V1";
@@ -197,7 +197,7 @@ FROM Question Q
 WHERE TQ.idT IN (SELECT idT FROM DescTheme);
 
 -- Q8 - c:2, t:5
--- Quels sont les identifiants et libellés des thèmes généralisant les thèmes Jointure ou Sélection simple ?
+-- Quels sont les identifiants et libellés des thèmes généralisant le thème Jointure ou le thème Sélection simple, y compris ces deux thèmes ?
 -- @difficulty 2
 -- @tags récursion, union
 PROMPT "Q8 - V1";
@@ -293,7 +293,7 @@ SELECT idT, libelle
 FROM AncSelection;
 
 -- Q10 - c:2, t:3
--- Quels sont les identifiants et libellés des thèmes subordonnés directement ou indirectement au thème SQL LDD et qui ne sont utilisés par aucune question ?
+-- Quels sont les identifiants et libellés des thèmes subordonnés directement ou indirectement au thème SQL LDD, y compris SQL LDD lui-même, qui ne sont utilisés par aucune question ?
 -- @difficulty 3
 -- @tags récursion, anti-jointure, différence, imbrication
 PROMPT "Q10 - V1";
@@ -353,7 +353,7 @@ WHERE idT NOT IN (
 );
 
 -- Q11 - c:2, t:10
--- Quels sont les identifiants et libellés des thèmes feuilles de la hiérarchie des thèmes qui sont subordonnés directement ou indirectement à la même racine que celle du thème Jointure.
+-- Quels sont les identifiants et libellés des thèmes feuilles de la hiérarchie des thèmes qui sont subordonnés directement ou indirectement à la même racine que celle du thème Jointure ?
 -- @difficulty 3
 -- @tags récursion, imbrication, null
 PROMPT "Q11";
@@ -453,7 +453,7 @@ SELECT idT, libelle FROM DescJointure;
 -- @section Expression des divisions
 
 -- Q13 - c:3, t:4
--- Donnez les numéros, noms et prénoms des étudiants ayant fait toutes les questions du TP numéro 1. Proposer deux formulations différentes, avec double NOT EXISTS et HAVING, de cette requête.
+-- Donnez les numéros, noms et prénoms des étudiants ayant fait toutes les questions du TP numéro 1. Proposez deux formulations différentes, avec double NOT EXISTS et HAVING, de cette requête.
 -- @difficulty 3
 -- @tags division, not-exists, jointure, groupement, calcul-vertical
 PROMPT "Q13 - Version double NOT EXISTS";
@@ -476,7 +476,7 @@ WHERE NOT EXISTS (
 );
 -- noqa: enable=RF03
 
--- @remark Cette requête correspond au paraphrasage "Quels sont les numéros, noms et prénoms des étudiants ayant fait autant de questions du TP numéro 1 qu’il en existe ?"
+-- @remark Cette requête correspond au paraphrasage "Quels sont les numéros, noms et prénoms des étudiants tels qu’il n’existe aucune question du TP numéro 1 qu’ils n’aient pas faite ?"
 
 PROMPT "Q13 - Version HAVING";
 
@@ -494,10 +494,10 @@ HAVING COUNT(*) = (
     WHERE numTP = 1
 );
 
--- @remark Cette requête correspond au paraphrasage "Quels sont les numéros, noms et prénoms des étudiants tels qu’il n’existe aucune question du TP numéro 1 qu’ils n’aient pas faite ?"
+-- @remark Cette requête correspond au paraphrasage "Quels sont les numéros, noms et prénoms des étudiants ayant fait autant de questions du TP numéro 1 qu’il en existe ?"
 
 -- Q14 - c:1, t:3
--- Quels sont les groupes d'étudiants dans lesquels tous les types de BAC sont représentés ? Proposer deux formulations différentes, avec double NOT EXISTS et HAVING, de cette requête. 
+-- Quels sont les groupes d'étudiants dans lesquels tous les types de BAC sont représentés ? Proposez deux formulations différentes, avec double NOT EXISTS et HAVING, de cette requête.
 -- @difficulty 3
 -- @tags division, not-exists, groupement, calcul-vertical, distinct
 PROMPT "Q14 - Version double NOT EXISTS";
@@ -513,27 +513,27 @@ WHERE NOT EXISTS (
         FROM Etudiant Et3
         WHERE 
             Et.groupe = Et3.groupe
-            AND Et2.typeBAC = Et3.typeBAC
+            AND Et2.typeBac = Et3.typeBac
     )
 );
 -- noqa: enable=RF03
 
--- @remark Cette requête correspond au paraphrasage "Quels sont les groupes d'étudiants pour lesquels il n’existe pas de type de BAC qui ne soit pas représenté ?
+-- @remark Cette requête correspond au paraphrasage "Quels sont les groupes d'étudiants pour lesquels il n’existe pas de type de BAC qui ne soit pas représenté ?"
 
 PROMPT "Q14 - Version HAVING";
 
 SELECT groupe
 FROM Etudiant
 GROUP BY groupe
-HAVING COUNT(DISTINCT typeBAC) = (
-    SELECT COUNT(DISTINCT typeBAC)
+HAVING COUNT(DISTINCT typeBac) = (
+    SELECT COUNT(DISTINCT typeBac)
     FROM Etudiant
 );
 
--- @remark Cette requête correspond au paraphrasage "Quels sont les groupes d'étudiants ayant autant de Types de BAC qu’il en existe ?"
+-- @remark Cette requête correspond au paraphrasage "Quels sont les groupes d'étudiants ayant autant de types de BAC qu’il en existe ?"
 
 -- Q15 - c:1, t:2
--- Quels sont les groupes d'étudiants pour lesquels au moins un étudiant a été évalué pour chaque TP ?
+-- Quels sont les groupes d'étudiants pour lesquels chaque TP a été évalué pour au moins un étudiant du groupe ?
 -- @difficulty 3
 -- @tags division, not-exists, jointure, groupement, calcul-vertical, distinct
 PROMPT "Q15 - Version double NOT EXISTS";
@@ -556,7 +556,7 @@ WHERE NOT EXISTS (
     )
 );
 
--- @remark Cette requête correspond au paraphrasage "Quels sont les groupes pour lesquels il y a autant de TP évalués qu’il en existe ?"
+-- @remark Cette requête correspond au paraphrasage "Quels sont les groupes tels qu’il n’existe aucun TP pour lequel ils n’aient pas été évalué ?"
 
 PROMPT "Q15 - Version HAVING";
 
@@ -572,12 +572,12 @@ HAVING COUNT(DISTINCT numTP) = (
     FROM Question
 );
 
--- @remark Cette requête correspond au paraphrasage "Quels sont les groupes tels qu’il n’existe aucun TP pour lequel ils n’aient pas été évalué ?"
+-- @remark Cette requête correspond au paraphrasage "Quels sont les groupes pour lesquels il y a autant de TP évalués qu’il en existe ?"
 
 -- @section Requêtes complexes
 
 -- Q16 - c:3, t:1
--- Donnez les numéros, noms et prénoms des étudiants ayant eu au moins un résultat faux au TP numéro 2 et au TP numéro 3. Proposer trois formulations différentes.
+-- Donnez les numéros, noms et prénoms des étudiants ayant eu au moins un résultat faux au TP numéro 2 et au TP numéro 3. Proposez trois formulations différentes.
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, intersection, sélection
 PROMPT "Q16 - V1";
@@ -612,16 +612,15 @@ WHERE
     resultat = 'FAUX'
     AND numTP = 2
     AND Et.numEt IN (
-        SELECT Et.numEt
-        FROM Etudiant Et
-        INNER JOIN Evalue E 
-            ON Et.numEt = E.numEt
-        INNER JOIN Question Q 
-            ON 
-                E.idQ = Q.idQ
-                AND E.idQ = Q.idQ
-                AND resultat = 'FAUX'
-                AND numTP = 3
+        SELECT Et3.numEt
+        FROM Etudiant Et3
+        INNER JOIN Evalue E3
+            ON Et3.numEt = E3.numEt
+        INNER JOIN Question Q3
+            ON
+                E3.idQ = Q3.idQ
+                AND E3.resultat = 'FAUX'
+                AND Q3.numTP = 3
 );
 -- noqa: enable=LT02
 
@@ -673,7 +672,7 @@ WHERE numEt IN (
 );
 
 -- Q17 - c:1, t:1 (4)
--- Donnez les numéros des groupes d'étudiants dont aucun étudiant n'a obtenu un résultat faux au TP numéro 1. 
+-- Donnez les numéros des groupes d'étudiants dont aucun étudiant n'a obtenu un résultat faux au TP numéro 1.
 -- @difficulty 2
 -- @tags jointure, anti-jointure, imbrication
 PROMPT "Q17";
@@ -693,7 +692,7 @@ WHERE groupe NOT IN (
 );
 
 -- Q18 - c:3, t:7
--- Donnez les numéros, noms et prénoms des étudiants dans le même groupe et ayant le même type de Bac que l'étudiante Marie Dujardin.
+-- Donnez les numéros, noms et prénoms des étudiants dans le même groupe et ayant le même type de Bac que l'étudiante Marie Dujardin (y compris elle-même).
 -- @difficulty 2
 -- @tags jointure, imbrication, semi-jointure
 PROMPT "Q18 - V1";
@@ -703,7 +702,7 @@ FROM Etudiant Et
     INNER JOIN Etudiant EtMD
         ON 
             Et.groupe = EtMD.groupe 
-            AND Et.typeBAC = EtMD.typeBAC
+            AND Et.typeBac = EtMD.typeBac
 WHERE 
     EtMD.nom = 'DUJARDIN'
     AND EtMD.prenom = 'MARIE';
@@ -714,8 +713,8 @@ PROMPT "Q18 - V2";
 -- noqa: disable=LT02
 SELECT numEt, nom, prenom
 FROM Etudiant
-WHERE (groupe, typeBAC) IN (
-    SELECT groupe, typeBAC
+WHERE (groupe, typeBac) IN (
+    SELECT groupe, typeBac
     FROM Etudiant
     WHERE nom = 'DUJARDIN'
     AND prenom = 'MARIE'
@@ -723,7 +722,7 @@ WHERE (groupe, typeBAC) IN (
 -- noqa: enable=LT02
 
 -- Q19 - c:3, t:19
--- Donnez les numéros, noms et prénoms des étudiants ayant réalisés le nombre de variantes demandées pour au moins une Question du TP numéro 2.
+-- Donnez les numéros, noms et prénoms des étudiants ayant réalisé le nombre de variantes demandées pour au moins une question du TP numéro 2.
 -- @difficulty 2
 -- @tags jointure, imbrication, semi-jointure, sélection
 PROMPT "Q19 - V1";
@@ -794,12 +793,12 @@ FROM Question Q
 WHERE T.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE';
 
 -- Q21 - c:2, t:4
--- Donnez, pour chaque TP, le nombre de points obtenu par l'étudiante Marie Dujardin.
+-- Donnez, pour chaque TP, le nombre de points obtenus par l'étudiante Marie Dujardin.
 -- @difficulty 2
 -- @tags jointure, groupement, calcul-vertical, sélection
 PROMPT "Q21";
 
-SELECT numTP, SUM(E.NbPoints) AS totalPoints
+SELECT numTP, SUM(E.nbPoints) AS totalPoints
 FROM Etudiant Et
     INNER JOIN Evalue E 
         ON Et.numEt = E.numEt
@@ -823,13 +822,13 @@ FROM Etudiant Et
     INNER JOIN Question Q 
         ON Ev.idQ = Q.idQ
 WHERE 
-    Niveau = 'COMPLEXE'
+    niveau = 'COMPLEXE'
     AND resultat = 'JUSTE'
 GROUP BY Et.numEt, nom
 HAVING COUNT(*) >= 3;
 
 -- Q23 - c:3, t:12
--- Donnez, pour chaque étudiant ayant au moins une réponse juste au TP numéro 3, le nombre de réponses effectivement justes à ce TP.
+-- Donnez les numéros et noms des étudiants ayant au moins une réponse juste au TP numéro 3, avec le nombre de réponses justes à ce TP.
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, groupement, calcul-vertical, sélection
 PROMPT "Q23";
@@ -842,9 +841,7 @@ WHERE (Et.numEt, idQ) IN (
     SELECT numEt, E.idQ
     FROM Evalue E
         INNER JOIN Question Q
-            ON
-                E.idQ = Q.idQ
-                AND E.idQ = Q.idQ
+            ON E.idQ = Q.idQ
     WHERE
         resultat = 'JUSTE'
         AND numTP = 3
