@@ -45,6 +45,7 @@ R105_CORRECTION_PDFS = \
 	$(OUTPUT_DIR)/r1.05/td2/td2-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf \
+	$(OUTPUT_DIR)/r1.05/td5/td5-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td6/td6-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td7/td7-correction.pdf
 
@@ -672,6 +673,43 @@ $(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf: docs/r1.05/td4/td4-correction.md $(T
 		-o ../../../$@
 
 # --- TD5 : Conception avec le modèle Entité/Association ---
+
+R105_TD5_CORRECTION_FIGURES = docs/r1.05/td5/figures/correction-vpc.pdf \
+	docs/r1.05/td5/figures/correction-vpc-historique.pdf \
+	docs/r1.05/td5/figures/correction-immobilier.pdf \
+	docs/r1.05/td5/figures/correction-course.pdf \
+	docs/r1.05/td5/figures/correction-congres.pdf \
+	docs/r1.05/td5/figures/correction-congres-a.pdf \
+	docs/r1.05/td5/figures/correction-congres-b.pdf \
+	docs/r1.05/td5/figures/correction-congres-c.pdf \
+	docs/r1.05/td5/figures/correction-congres-d.pdf \
+	docs/r1.05/td5/figures/correction-outils.pdf
+
+# Figures Mocodo du corrigé du TD5 : même chaîne que celles du TD4.
+docs/r1.05/td5/figures/%.svg: docs/r1.05/td5/figures/%.mcd docs/r1.05/td5/figures/%_geo.json $(TEMPLATE_DIR)/mocodo-colors.json $(TEMPLATE_DIR)/mocodo-shapes.json scripts/mocodo-static-notes.py
+	cd docs/r1.05/td5/figures && $(MOCODO) --input $*.mcd --reuse_geo \
+		--colors $(CURDIR)/$(TEMPLATE_DIR)/mocodo-colors.json \
+		--shapes $(CURDIR)/$(TEMPLATE_DIR)/mocodo-shapes.json \
+		--card_format "({min_card},{max_card})"
+	$(PYTHON) scripts/mocodo-static-notes.py $@
+	rm -f docs/r1.05/td5/figures/$*_static.svg
+
+docs/r1.05/td5/figures/%.pdf: docs/r1.05/td5/figures/%.svg
+	$(INKSCAPE) $< --export-type=pdf --export-area-page --export-filename=$@
+
+$(OUTPUT_DIR)/r1.05/td5/td5-correction.pdf: docs/r1.05/td5/td5-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD5_CORRECTION_FIGURES)
+	@mkdir -p $(OUTPUT_DIR)/r1.05/td5
+	cd docs/r1.05/td5 && $(PANDOC) \
+		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
+		--pdf-engine=pdflatex \
+		--pdf-engine-opt=-shell-escape \
+		--template=../../../$(TEMPLATE_DIR)/template.tex \
+		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
+		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
+		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
+		--variable=version:$(GIT_VERSION) \
+		td5-correction.md \
+		-o ../../../$@
 
 $(OUTPUT_DIR)/r1.05/td5/td5.pdf: docs/r1.05/td5/td5.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
 	@mkdir -p $(OUTPUT_DIR)/r1.05/td5

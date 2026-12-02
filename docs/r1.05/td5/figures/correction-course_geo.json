@@ -1,0 +1,36 @@
+{
+  "width": 594,
+  "height": 322,
+  "cx": [
+    [ "CATEGORIE", 58 ],
+    [ "APPARTIENT", 184 ],
+    [ "ADHERENT", 308 ],
+    [ "PARTICIPE", 433 ],
+    [ "COURSE", 546 ],
+    [ "ADHERE", 184 ],
+    [ "ANNEE", 433 ],
+    [ "SE_DEROULE", 546 ]
+  ],
+  "cy": [
+    [ "CATEGORIE", 127 ],
+    [ "APPARTIENT", 127 ],
+    [ "ADHERENT", 127 ],
+    [ "PARTICIPE", 127 ],
+    [ "COURSE", 127 ],
+    [ "ADHERE", 272 ],
+    [ "ANNEE", 272 ],
+    [ "SE_DEROULE", 272 ]
+  ],
+  "shift": [
+    [ "APPARTIENT,ADHERENT,0", 0 ],
+    [ "APPARTIENT,CATEGORIE,0", 0 ],
+    [ "PARTICIPE,ADHERENT,0", 0 ],
+    [ "PARTICIPE,COURSE,0", 0 ],
+    [ "PARTICIPE,ANNEE,0", 0 ],
+    [ "ADHERE,ADHERENT,0", 0 ],
+    [ "ADHERE,ANNEE,0", 0 ],
+    [ "SE_DEROULE,COURSE,0", 0 ],
+    [ "SE_DEROULE,ANNEE,0", 0 ]
+  ],
+  "ratio": []
+}

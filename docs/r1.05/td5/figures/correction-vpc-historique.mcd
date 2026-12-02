@@ -1,0 +1,11 @@
+ANNEE: Annee
+Historique, 0n CLIENT, 0n CATEGORIE, 1n ANNEE: Montant
+CATEGORIE: Categorie
+Appartient, 11 PRODUIT, 0n CATEGORIE
+:
+
+CLIENT: NumCl, Nom, Prenom, Adresse, Ville, CP
+Passe, 0n CLIENT, 11 COMMANDE
+COMMANDE: NumCde, DateCde, Traitee
+Comporte, 1n COMMANDE, 0n PRODUIT: Quantite
+PRODUIT: Reference, Designation, Prix, Couleur, Taille

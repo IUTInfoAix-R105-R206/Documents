@@ -1,0 +1,40 @@
+{
+  "width": 564,
+  "height": 307,
+  "cx": [
+    [ "CLIENT", 42 ],
+    [ "EFFECTUE", 144 ],
+    [ "EMPRUNT", 261 ],
+    [ "CONCERNE", 381 ],
+    [ "OUTIL", 509 ],
+    [ "DATE", 261 ],
+    [ "SUBIT", 381 ],
+    [ "DE_MARQUE", 509 ],
+    [ "ENTRETIEN", 381 ],
+    [ "MARQUE", 509 ]
+  ],
+  "cy": [
+    [ "CLIENT", 72 ],
+    [ "EFFECTUE", 72 ],
+    [ "EMPRUNT", 72 ],
+    [ "CONCERNE", 72 ],
+    [ "OUTIL", 72 ],
+    [ "DATE", 181 ],
+    [ "SUBIT", 181 ],
+    [ "DE_MARQUE", 181 ],
+    [ "ENTRETIEN", 268 ],
+    [ "MARQUE", 268 ]
+  ],
+  "shift": [
+    [ "EFFECTUE,CLIENT,0", 0 ],
+    [ "EFFECTUE,EMPRUNT,0", 0 ],
+    [ "CONCERNE,EMPRUNT,0", 0 ],
+    [ "CONCERNE,OUTIL,0", 0 ],
+    [ "SUBIT,OUTIL,0", 0 ],
+    [ "SUBIT,ENTRETIEN,0", 0 ],
+    [ "SUBIT,DATE,0", 0 ],
+    [ "DE_MARQUE,OUTIL,0", 0 ],
+    [ "DE_MARQUE,MARQUE,0", 0 ]
+  ],
+  "ratio": []
+}

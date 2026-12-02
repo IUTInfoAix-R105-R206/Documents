@@ -1,0 +1,5 @@
+CLIENT: CodeC, NomC, Adresse, Tel
+Demande, 0n CLIENT, 11 MANIFESTATION
+MANIFESTATION: IdM, NomM, DateDemande, DateDebut, DateFin, HeureDeb, HeureFin, NbPartPrevus, NbPartEffectifs, DateArrhes, MontantArrhes
+Occupe, 1n MANIFESTATION, 0n SALLE
+SALLE: NomS, Capacite, TauxLocation, TauxVAS, TauxNettoyage

@@ -1,0 +1,25 @@
+{
+  "width": 600,
+  "height": 276,
+  "cx": [
+    [ "CLIENT", 42 ],
+    [ "DEMANDE", 147 ],
+    [ "MANIFESTATION", 286 ],
+    [ "OCCUPE", 419 ],
+    [ "SALLE", 538 ]
+  ],
+  "cy": [
+    [ "CLIENT", 138 ],
+    [ "DEMANDE", 138 ],
+    [ "MANIFESTATION", 138 ],
+    [ "OCCUPE", 138 ],
+    [ "SALLE", 138 ]
+  ],
+  "shift": [
+    [ "DEMANDE,CLIENT,0", 0 ],
+    [ "DEMANDE,MANIFESTATION,0", 0 ],
+    [ "OCCUPE,MANIFESTATION,0", 0 ],
+    [ "OCCUPE,SALLE,0", 0 ]
+  ],
+  "ratio": []
+}
