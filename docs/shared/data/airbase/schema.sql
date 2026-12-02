@@ -7,28 +7,28 @@ DROP TABLE IF EXISTS Pilote;
 
 CREATE TABLE Pilote (
     numPil      INTEGER,
-    nomPil      VARCHAR(25),
-    adresse     VARCHAR(20),
-    salaire     NUMERIC(8,2),
+    nomPil      VARCHAR(25) NOT NULL,
+    adresse     VARCHAR(20) NOT NULL,
+    salaire     NUMERIC(8,2) NOT NULL,
     CONSTRAINT pk_Pilote PRIMARY KEY (numPil)
 );
 
 CREATE TABLE Avion (
     numAv       INTEGER,
-    nomAv       VARCHAR(20),
-    capacite    INTEGER,
-    localisation VARCHAR(20),
+    nomAv       VARCHAR(20) NOT NULL,
+    capacite    INTEGER NOT NULL,
+    localisation VARCHAR(20) NOT NULL,
     CONSTRAINT pk_Avion PRIMARY KEY (numAv)
 );
 
 CREATE TABLE Vol (
     numVol      INTEGER,
-    numPil      INTEGER,
-    numAv       INTEGER,
-    villeDep    VARCHAR(20),
-    villeArr    VARCHAR(20),
-    heureDep    TIME,
-    heureArr    TIME,
+    numPil      INTEGER NOT NULL,
+    numAv       INTEGER NOT NULL,
+    villeDep    VARCHAR(20) NOT NULL,
+    villeArr    VARCHAR(20) NOT NULL,
+    heureDep    TIME NOT NULL,
+    heureArr    TIME NOT NULL,
     CONSTRAINT pk_Vol PRIMARY KEY (numVol),
     CONSTRAINT fk_Vol_Pilote FOREIGN KEY (numPil) REFERENCES Pilote(numPil),
     CONSTRAINT fk_Vol_Avion  FOREIGN KEY (numAv)  REFERENCES Avion(numAv)

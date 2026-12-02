@@ -12,28 +12,28 @@ DROP TABLE IF EXISTS Pilote CASCADE CONSTRAINTS PURGE;
 
 CREATE TABLE Pilote (
 	numPil NUMBER(6, 0),
-	nomPil VARCHAR2(25),
-	adresse VARCHAR2(20),
-	salaire NUMBER(8, 2),
+	nomPil VARCHAR2(25) NOT NULL,
+	adresse VARCHAR2(20) NOT NULL,
+	salaire NUMBER(8, 2) NOT NULL,
 	CONSTRAINT pk_Pilote PRIMARY KEY (numPil)
 );
 
 CREATE TABLE Avion (
 	numAv NUMBER(6, 0),
-	nomAv VARCHAR2(20),
-	capacite NUMBER(4, 0),
-	localisation VARCHAR2(20),
+	nomAv VARCHAR2(20) NOT NULL,
+	capacite NUMBER(4, 0) NOT NULL,
+	localisation VARCHAR2(20) NOT NULL,
 	CONSTRAINT pk_Avion PRIMARY KEY (numAv)
 );
 
 CREATE TABLE Vol (
 	numVol NUMBER(6, 0),
-	numPil NUMBER(6, 0),
-	numAv NUMBER(6, 0),
-	villeDep VARCHAR2(20),
-	villeArr VARCHAR2(20),
-	heureDep VARCHAR2(5),
-	heureArr VARCHAR2(5),
+	numPil NUMBER(6, 0) NOT NULL,
+	numAv NUMBER(6, 0) NOT NULL,
+	villeDep VARCHAR2(20) NOT NULL,
+	villeArr VARCHAR2(20) NOT NULL,
+	heureDep VARCHAR2(5) NOT NULL,
+	heureArr VARCHAR2(5) NOT NULL,
 	CONSTRAINT pk_Vol PRIMARY KEY (numVol),
 	CONSTRAINT fk_Vol_Pilote FOREIGN KEY (numPil) REFERENCES Pilote(numPil),
 	CONSTRAINT fk_Vol_Avion FOREIGN KEY (numAv) REFERENCES Avion(numAv)
