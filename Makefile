@@ -43,6 +43,7 @@ TD_PDFS = $(patsubst docs/%,$(OUTPUT_DIR)/%,$(TD_SOURCES:.md=.pdf))
 R105_CORRECTION_PDFS = \
 	$(OUTPUT_DIR)/r1.05/td1/td1-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td2/td2-correction.pdf \
+	$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td6/td6-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td7/td7-correction.pdf
 
@@ -596,6 +597,20 @@ $(OUTPUT_DIR)/r1.05/td3/td3.pdf: docs/r1.05/td3/td3.md $(TEMPLATE_DIR)/template.
 		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
 		--variable=version:$(GIT_VERSION) \
 		td3.md \
+		-o ../../../$@
+
+$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf: docs/r1.05/td3/td3-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
+	@mkdir -p $(OUTPUT_DIR)/r1.05/td3
+	cd docs/r1.05/td3 && $(PANDOC) \
+		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
+		--pdf-engine=pdflatex \
+		--pdf-engine-opt=-shell-escape \
+		--template=../../../$(TEMPLATE_DIR)/template.tex \
+		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
+		--resource-path=.:../../../$(TEMPLATE_DIR) \
+		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
+		--variable=version:$(GIT_VERSION) \
+		td3-correction.md \
 		-o ../../../$@
 
 # --- TD4 : Modèle Entité/Association et traduction relationnelle ---
