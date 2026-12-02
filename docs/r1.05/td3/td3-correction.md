@@ -58,8 +58,8 @@ attribut « non clef » est un attribut qui n'appartient pas à la clef primaire
 - **2NF** : R est en 1NF et aucun attribut non clef ne dépend d'une **partie stricte** de la
   clef (pas de DF X $\to$ A avec X $\subset$ clef, X $\neq$ clef, A non clef). Tout attribut non
   clef est en dépendance *totale* avec la clef.
-- **3NF** : R est en 2NF et aucun attribut non clef ne dépend d'un ensemble d'attributs qui ne
-  contient pas la clef (pas de DF X $\to$ A avec X non surclef, A non clef, A $\notin$ X).
+- **3NF** : R est en 2NF et aucun attribut non clef ne dépend d'un ensemble d'attributs qui
+  n'est pas une surclef (pas de DF X $\to$ A avec X non surclef, A non clef, A $\notin$ X).
   Il n'existe donc pas de dépendance *transitive* clef $\to$ X $\to$ A.
 
 **Théorème de décomposition.** Si X $\to$ Y est valide sur R(X, Y, Z), alors R est égale à la
@@ -283,9 +283,10 @@ Le schéma 3NF obtenu (clefs primaires soulignées, clefs étrangères en italiq
 
 ::: remarques
 Garder D avec I, S et Q, par exemple R1 (I, S, D, Q), laisse la redondance S $\to$ D : le couple
-(S, D) est répété pour chaque valeur de I. Séparer I de S et D sans garder (I, S) ensemble,
-par exemple (I, S) et (I, D, Q), donne une décomposition avec perte : I n'est la clef d'aucune
-des deux relations, et S $\to$ D n'est plus vérifiable.
+(S, D) est répété pour chaque valeur de I. Séparer S de D sans que l'attribut commun soit une
+clef, par exemple (I, S) et (I, D, Q) : l'attribut commun I n'est la clef d'aucune des deux
+relations ($\{I\}^+ = \{I, B, O\}$), la décomposition est avec perte, et S $\to$ D n'est plus
+vérifiable.
 :::
 
 Q8
@@ -572,20 +573,20 @@ A, B $\to$ D sont préservées.
 **R2 ([G]{.pk}, [H]{.pk}, [I]{.pk}, [J]{.pk}, K, L, M, N).**
 
 - 2NF : on isole la dépendance partielle I, J $\to$ K. R2 devient U1 (G, H, I, J, L, M, N) et
-  V2 (I, J, K).
-- 3NF : V2 est en 3NF (un seul attribut non clef). U1 contient la dépendance transitive
-  M $\to$ N, qu'on isole : U1 devient V1 (G, H, I, J, L, M) et U2 (M, N).
+  U2 (I, J, K).
+- 3NF : U2 est en 3NF (un seul attribut non clef). U1 contient la dépendance transitive
+  M $\to$ N, qu'on isole : U1 devient V1 (G, H, I, J, L, M) et V2 (M, N).
 
 :::: schema-relationnel
 `V1` ([G]{.pk}, [H]{.pk}, [*I#*]{.pkfk}, [*J#*]{.pkfk}, L, [*M#*]{.fk})
 
-`V2` ([I]{.pk}, [J]{.pk}, K)
+`V2` ([M]{.pk}, N)
 
-`U2` ([M]{.pk}, N)
+`U2` ([I]{.pk}, [J]{.pk}, K)
 ::::
 
-Le couple (I, J) de V1 est une clef étrangère qui fait référence à V2 ; V1.M fait référence à
-U2.M. Les DF I, J $\to$ K, M $\to$ N et G, H, I, J $\to$ L, M sont préservées.
+Le couple (I, J) de V1 est une clef étrangère qui fait référence à U2 ; V1.M fait référence à
+V2.M. Les DF I, J $\to$ K, M $\to$ N et G, H, I, J $\to$ L, M sont préservées.
 
 # Exercice n° 6 : agence immobilière
 

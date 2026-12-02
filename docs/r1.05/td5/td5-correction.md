@@ -129,6 +129,8 @@ R5.4 := PROJECTION (PRODUIT / Reference, Designation, Couleur, Taille)
 R5.5 := JOINTURE_NATURELLE (R5.3, R5.4)
 ```
 
+Adresse de livraison (suite : R5.1 est défini ci-dessus) :
+
 ```
 R5.6 := JOINTURE_NATURELLE (R5.1, CLIENT)
 R5.7 := PROJECTION (R5.6 / NumCde, Nom, Prenom, Adresse, CP, Ville)
@@ -202,17 +204,29 @@ D'où la DF NumCl, Categorie, Annee $\to$ Montant.
 ::::
 
 **Vérification.** Avant la purge, on calcule les montants des commandes purgées par client,
-catégorie et année (en SQL) :
+catégorie et année (en SQL). Une commande d'une année déjà historisée peut n'être purgée que
+plus tard (passée fin décembre, traitée après la purge de janvier) : le tuple (client,
+catégorie, année) existe alors déjà dans HISTORIQUE, et un simple INSERT violerait sa clef
+primaire. MERGE ajoute le montant au tuple existant, ou crée le tuple :
 
 ```sql
-INSERT INTO Historique (NumCl, Categorie, Annee, Montant)
-SELECT co.NumCl, p.Categorie, EXTRACT(YEAR FROM co.DateCde),
-       SUM(c.Quantite * p.Prix)
-FROM Commande co
-JOIN Comporte c ON c.NumCde = co.NumCde
-JOIN Produit p ON p.Reference = c.Reference
-WHERE co.Traitee = 'O' AND co.DateCde < DATE '2026-01-01'
-GROUP BY co.NumCl, p.Categorie, EXTRACT(YEAR FROM co.DateCde);
+MERGE INTO Historique h
+USING (SELECT co.NumCl, p.Categorie,
+              EXTRACT(YEAR FROM co.DateCde) AS Annee,
+              SUM(c.Quantite * p.Prix) AS Montant
+       FROM Commande co
+       JOIN Comporte c ON c.NumCde = co.NumCde
+       JOIN Produit p ON p.Reference = c.Reference
+       WHERE co.Traitee = 'O' AND co.DateCde < DATE '2026-01-01'
+       GROUP BY co.NumCl, p.Categorie,
+                EXTRACT(YEAR FROM co.DateCde)) s
+ON (h.NumCl = s.NumCl AND h.Categorie = s.Categorie
+    AND h.Annee = s.Annee)
+WHEN MATCHED THEN
+  UPDATE SET Montant = h.Montant + s.Montant
+WHEN NOT MATCHED THEN
+  INSERT (NumCl, Categorie, Annee, Montant)
+  VALUES (s.NumCl, s.Categorie, s.Annee, s.Montant);
 ```
 
 Clients ayant déjà acheté de l'électroménager (algèbre) :
@@ -270,8 +284,8 @@ Q8
 | Loyer | Loyer mensuel d'un logement (€) | D\_MONTANT : NUMBER(8,2) | > 0 |
 | Coef | Coefficient de charges d'une ville et d'une surface | D\_COEF : NUMBER(4,3) | > 0 |
 | DateEch | Date d'une échéance de loyer | D\_DATE : DATE | |
-| DateReglement | Date du règlement d'une échéance | D\_DATE : DATE | $\geq$ DateEch possible |
-| Montant | Montant réglé pour une échéance (€) | D\_MONTANT : NUMBER(8,2) | > 0 |
+| DateReglement | Date du règlement d'une échéance | D\_DATE : DATE | facultatif (nulle tant que l'échéance n'est pas réglée) |
+| Montant | Montant réglé pour une échéance (€) | D\_MONTANT : NUMBER(8,2) | facultatif (nul tant que l'échéance n'est pas réglée), > 0 |
 
 Les charges (Loyer $\times$ Coef) se calculent : elles ne sont pas stockées. La vacance d'un
 logement se déduit de l'absence de locataire : elle n'est pas stockée non plus.
@@ -293,7 +307,11 @@ Q9
   Surface passe par ce TA **Relève de**. Côté BAREME, (0,n) : un barème peut être défini avant
   qu'un logement l'utilise.
 - NumL, DateEch $\to$ DateReglement, Montant : TA **Est réglé** entre LOGEMENT et un TE
-  **ECHEANCE** réduit à sa date.
+  **ECHEANCE** réduit à sa date. Une occurrence est créée pour chaque logement loué à
+  l'édition de la demande de règlement, DateReglement et Montant restant nuls jusqu'à
+  l'encaissement. Cardinalités : (0,n) côté LOGEMENT (un logement vacant n'a pas
+  d'échéance), (1,n) côté ECHEANCE (comme pour les autres TE réduits à leur identifiant, une
+  échéance n'existe que si au moins un logement la concerne).
 
 ::: remarques
 On peut aussi représenter la DF Ville, Surface $\to$ Coef par un TA *Calcul charge* entre deux TE
@@ -349,13 +367,16 @@ R11.8 := JOINTURE_NATURELLE (R11.7, LOGEMENT)
 R11.9 := PROJECTION (R11.8 / NumL, IdLocataire, Nom, Adresse, Ville, Loyer)
 ```
 
-**Encaissement** : chaque règlement ajoute un tuple à REGLEMENT.
+**Demandes et encaissement** : à chaque échéance, un tuple est ajouté à REGLEMENT pour chaque
+logement loué, avec DateReglement et Montant nuls ; l'encaissement les renseigne.
 
 **Relances** pour l'échéance du 1^er^ décembre 2026 : logements loués sans règlement pour cette
-échéance, avec leurs locataires.
+échéance, avec leurs locataires (suite : R11.2 et R11.9 sont définies ci-dessus). Une
+comparaison avec une valeur nulle n'étant jamais vraie, R11.10 ne garde que les échéances
+réglées (Montant renseigné) :
 
 ```
-R11.10 := SELECTION (REGLEMENT / DateEch = '2026-12-01')
+R11.10 := SELECTION (REGLEMENT / DateEch = '2026-12-01' ET Montant > 0)
 R11.11 := PROJECTION (R11.10 / NumL)
 R11.12 := DIFFERENCE (R11.2, R11.11)
 R11.13 := JOINTURE_NATURELLE (R11.12, R11.9)
@@ -402,13 +423,15 @@ Q13
 | Distance | Distance d'une course (km) | D\_DISTANCE : NUMBER(5,1) | > 0 |
 | Depart | Lieu de départ d'une course | D\_LIEU : VARCHAR2(40) | |
 | Arrivee | Lieu d'arrivée d'une course | D\_LIEU : VARCHAR2(40) | |
-| NbInscrits | Nombre total d'inscrits à une édition | D\_NOMBRE : NUMBER(6) | > 0 |
-| Temps | Temps d'un adhérent à une édition | D\_TEMPS : INTERVAL DAY TO SECOND | > 0 |
-| Classement | Place d'un adhérent à une édition | D\_NOMBRE : NUMBER(6) | $\leq$ NbInscrits |
+| NbInscrits | Nombre total d'inscrits à une édition | D\_NOMBRE : NUMBER(6) | facultatif (connu après communication des organisateurs), > 0 |
+| Temps | Temps d'un adhérent à une édition | D\_TEMPS : INTERVAL DAY TO SECOND | obligatoire, > 0 |
+| Classement | Place d'un adhérent à une édition | D\_NOMBRE : NUMBER(6) | obligatoire, $\leq$ NbInscrits |
 
 Le montant acquitté est conservé à côté du tarif : le tarif peut changer d'une année à l'autre,
 et l'historique doit garder ce qui a été payé. Les palmarès se calculent (meilleur adhérent de
-chaque édition) : ils ne sont pas stockés.
+chaque édition) : ils ne sont pas stockés. Temps et Classement sont obligatoires : une
+participation n'est saisie qu'avec son résultat (sans classement, elle ne serait battue par
+aucune autre et sortirait première du palmarès de Q16).
 
 Q14
 : Proposez le schéma conceptuel de l'application.
@@ -472,7 +495,8 @@ R16.2 := JOINTURE_NATURELLE (R16.1, ADHERENT)
 R16.3 := PROJECTION (R16.2 / NumA, NomA, PrenomA, Batiment, Rue, CP, Ville)
 ```
 
-**Retardataires** : inscrits en 2026, pas encore en 2027.
+**Retardataires** : inscrits en 2026, pas encore en 2027 (suite : R16.1 et R16.3 sont définies
+ci-dessus).
 
 ```
 R16.4 := PROJECTION (R16.1 / NumA)
@@ -578,6 +602,8 @@ Contraintes de gestion que le schéma n'exprime pas, à vérifier par l'applicat
 - HeureDeb est une heure ronde ; la location dure de 2 à 15 heures, entre 9 h et minuit ;
 - deux manifestations d'une même salle et d'un même jour sont séparées d'au moins une heure
   (remise en ordre) ;
+- la remise en ordre (1 h) a lieu entre 8 h et 20 h : une manifestation finissant après 19 h
+  rend la salle indisponible jusqu'au lendemain ;
 - la capacité de la salle attribuée vérifie N < Capacite $\leq$ 1,5 N (N = NbPartPrevus) ;
 - une réservation sans arrhes après DateDemande + 8 jours peut être réattribuée.
 
@@ -646,6 +672,9 @@ par Occupe.
 `DEROULEMENT` ([*IdM#*]{.pkfk}, [DateM]{.pk}, HeureDeb, HeureFin)
 ::::
 
+On suppose que chaque salle est occupée tous les jours de la manifestation ; sinon, on est
+ramené au cas c.
+
 **c) Horaire variable selon les jours et les salles.** IdM, NomS, DateM $\to$ HeureDeb, HeureFin :
 l'horaire est une propriété du TA ternaire **Occupe** entre MANIFESTATION, SALLE et JOUR.
 
@@ -655,7 +684,7 @@ l'horaire est une propriété du TA ternaire **Occupe** entre MANIFESTATION, SAL
 `MANIFESTATION` ([IdM]{.pk}, NomM, DateDemande, NbPartPrevus, NbPartEffectifs,\
 \hspace*{2em}DateArrhes, MontantArrhes, [*CodeC#*]{.fk})
 
-`OCCUPATION` ([*IdM#*]{.pkfk}, [*NomS#*]{.pkfk}, [DateM]{.pk}, HeureDeb, HeureFin)
+`OCCUPE` ([*IdM#*]{.pkfk}, [*NomS#*]{.pkfk}, [DateM]{.pk}, HeureDeb, HeureFin)
 ::::
 
 **d) Plusieurs créneaux pour une même salle le même jour.** Le triplet (manifestation, salle,
@@ -669,12 +698,12 @@ Occupe.
 `MANIFESTATION` ([IdM]{.pk}, NomM, DateDemande, NbPartPrevus, NbPartEffectifs,\
 \hspace*{2em}DateArrhes, MontantArrhes, [*CodeC#*]{.fk})
 
-`OCCUPATION` ([*IdM#*]{.pkfk}, [*NomS#*]{.pkfk}, [DateM]{.pk}, [HeureDeb]{.pk}, HeureFin)
+`OCCUPE` ([*IdM#*]{.pkfk}, [*NomS#*]{.pkfk}, [DateM]{.pk}, [HeureDeb]{.pk}, HeureFin)
 ::::
 
 ::: remarques
 - Le nombre de jours d'une manifestation se calcule (DateFin $-$ DateDebut + 1 en a, nombre de
-  tuples de DEROULEMENT ou de dates distinctes d'OCCUPATION ensuite) : il ne doit pas être
+  tuples de DEROULEMENT ou de dates distinctes d'OCCUPE ensuite) : il ne doit pas être
   stocké.
 - Avec plusieurs salles, la règle d'attribution N < capacité $\leq$ 1,5 N s'applique salle par
   salle : il faudrait alors répartir les participants attendus, en plaçant un nombre de
@@ -700,21 +729,25 @@ Q22
   ((1,1) côté OUTIL).
 - Les entretiens possibles sont connus et ont des libellés tous différents : TE **ENTRETIEN**,
   identifié par son libellé.
+- Les entretiens prévus pour chaque outil : TA binaire **Doit subir**, (0,n) côté OUTIL,
+  (1,n) côté ENTRETIEN : un entretien n'est défini que si un outil doit le subir.
 - Un entretien subi par un outil a une date et une durée ; le même entretien se répète sur le
   même outil à des dates différentes : TA ternaire **Subit** entre OUTIL, ENTRETIEN et DATE
-  (date de début), de propriété Duree. Côté ENTRETIEN, (1,n) : un entretien n'est défini que si un
-  outil doit le subir.
+  (date de début), de propriété Duree. Côté ENTRETIEN, (0,n) : un entretien prévu peut n'avoir
+  encore jamais été effectué.
 
 Les **intervalles** entre deux entretiens identiques d'un même outil se calculent à partir des
 dates successives de Subit pour un même couple (outil, entretien) : ils ne sont pas stockés.
 
-**Archivage.** Un outil retiré, avec ses entretiens, est déplacé vers des relations d'archive de
-même schéma ; un emprunt n'est archivé que lorsque tous ses outils le sont. La cardinalité (1,n)
-côté EMPRUNT dans Concerne reste donc vérifiée dans la base courante.
+**Archivage.** Un outil retiré est déplacé vers des relations d'archive de même schéma, avec
+ses tuples de CONCERNE et de SUBIT ; un emprunt n'est archivé que lorsque tous ses outils le
+sont. La cardinalité (1,n) côté EMPRUNT dans Concerne reste donc vérifiée dans la base
+courante.
 
 Contraintes que le schéma n'exprime pas : un outil ne peut pas figurer dans deux emprunts dont
 les périodes se chevauchent ; DateRetour $\geq$ DateEmprunt ; un outil n'est pas emprunté pendant
-un entretien.
+un entretien ; un outil ne subit que des entretiens qu'il doit subir (inclusion de Subit dans
+Doit subir).
 
 Traduction relationnelle :
 
@@ -731,8 +764,14 @@ Traduction relationnelle :
 
 `ENTRETIEN` ([Libelle]{.pk})
 
+`DOIT_SUBIR` ([*NumOutil#*]{.pkfk}, [*Libelle#*]{.pkfk})
+
 `SUBIT` ([*NumOutil#*]{.pkfk}, [*Libelle#*]{.pkfk}, [DateDebut]{.pk}, Duree)
 ::::
+
+Doit subir (n-m) donne la relation DOIT\_SUBIR. Dans SUBIT, le couple (NumOutil, Libelle) peut
+faire référence à DOIT\_SUBIR plutôt qu'à OUTIL et à ENTRETIEN séparément : l'inclusion de
+Subit dans Doit subir est alors garantie (comme au TD4, Q6).
 
 ::: remarques
 Si la durée de service dépend du modèle d'outil plutôt que de chaque outil, on introduit un TE
