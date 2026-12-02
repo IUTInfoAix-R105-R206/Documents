@@ -96,6 +96,8 @@ La version affichée dans le PDF est dérivée de git par le Makefile :
 - `[attr]{.pk}` → clef primaire (souligné)
 - `[*attr#*]{.fk}` → clef étrangère (italique)
 - `[*attr#*]{.pkfk}` → clef primaire + étrangère (souligné + italique)
+- Clef primaire composée : écrire les attributs à la suite, séparés par `, ` (ex. `[*idV#*]{.pkfk}, [dateDep]{.pk}`) ; le filtre (et `generate-web-td-algebra.py` pour le HTML) les souligne d'un seul trait continu
+- Clef étrangère : toujours suffixée par `#`
 
 ### Blocs personnalisés (divs Pandoc)
 
