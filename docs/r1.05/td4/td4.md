@@ -129,9 +129,9 @@ répondez aux questions suivantes en justifiant vos réponses.
     - Combien y a-t-il d'interprétations (au plus et au moins) pour un N° d'enregistrement donné ?
     - Combien y a-t-il de rôles (au plus et au moins) pour un N° d'enregistrement donné ?
     - Qu'est-ce qui correspond à un enregistrement donné par le TA interprétation ?
-    - Combien y a-t-il d'interprétations (au plus et au moins) pour enregistrement donné et
+    - Combien y a-t-il d'interprétations (au plus et au moins) pour un enregistrement donné et
       un morceau de musique donné ?
-    - Combien y a-t-il d'interprétations (au plus et au moins) pour enregistrement donné, une
+    - Combien y a-t-il d'interprétations (au plus et au moins) pour un enregistrement donné, une
       personne donnée et un morceau de musique donné ?
     - Combien y a-t-il d'enregistrements (au plus et au moins) pour une interprétation
       donnée ?

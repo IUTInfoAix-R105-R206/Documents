@@ -43,11 +43,14 @@ identification.
    primaire est formée des identifiants des TE reliés, chacun étant aussi clef étrangère ; elle
    porte les attributs du TA.
 
-Les cardinalités minimales autres que 0 ou 1 (par exemple (1,n) ou (2,n)) ne se traduisent pas
-par des clefs étrangères : elles demandent des contraintes supplémentaires.
+Les cardinalités minimales non nulles des pattes de maximum n (par exemple (1,n) ou (2,n)),
+ainsi que les maximums finis autres que 1 (par exemple (1,2)), ne se traduisent pas par des
+clefs étrangères : elles demandent des contraintes supplémentaires.
 
 Dans les schémas relationnels, les clefs primaires sont soulignées et les clefs étrangères sont
-en italique, suffixées par #.
+en italique, suffixées par #. Les attributs notés N°… dans les sujets (N°Client, N°Joueur…)
+y sont notés Num… (NumClient, NumJoueur…) : le caractère ° n'est pas admis dans un nom
+d'attribut, ni en algèbre ni en SQL.
 
 # Exercice n° 1 : automobiles
 
@@ -133,19 +136,20 @@ Q4
 
 | DF | Hypothèse |
 |:----------------------------------------------------------|:------------------------------------|
-| f1 : Date, N°Client, N°Produit $\to$ Quantite | au plus une quantité d'un produit par client et par jour |
-| f2 : Date, N°Client $\to$ N°Camion | un même camion livre tous les produits d'un client un jour donné |
-| f3 : N°Produit $\to$ Poids\_Unit, Volume\_Unit | un produit a toujours le même poids et le même volume |
-| f4 : N°Client $\to$ Ville\_Client | un client n'a qu'une ville de livraison |
-| f5 : N°Produit $\to$ Depot | pas de choix du dépôt pour un produit donné |
-| f6 : Ville\_Client $\to$ Departement | pas deux villes de même nom dans des départements différents |
+| f1 : Date, NumClient, NumProduit $\to$ Quantite | au plus une quantité d'un produit par client et par jour |
+| f2 : Date, NumClient $\to$ NumCamion | un même camion livre tous les produits d'un client un jour donné |
+| f3 : NumProduit $\to$ Poids\_Unit | un produit a toujours le même poids |
+| f4 : NumProduit $\to$ Volume\_Unit | un produit a toujours le même volume |
+| f5 : NumClient $\to$ Ville\_Client | un client n'a qu'une ville de livraison |
+| f6 : NumProduit $\to$ Depot | pas de choix du dépôt pour un produit donné |
+| f7 : Ville\_Client $\to$ Departement | pas deux villes de même nom dans des départements différents |
 
-Le camion ne dépend **pas** du produit : la DF Date, N°Client, N°Produit $\to$ N°Camion est
-valide (augmentation de f2 par N°Produit), mais elle n'est pas élémentaire. C'est f2 qu'il faut
+Le camion ne dépend **pas** du produit : la DF Date, NumClient, NumProduit $\to$ NumCamion est
+valide (augmentation de f2 par NumProduit), mais elle n'est pas élémentaire. C'est f2 qu'il faut
 retenir pour la modélisation.
 
-Ne sont pas des DF : Date $\to$ N°Camion et N°Client $\to$ N°Camion (le camion change selon le
-client et selon le jour), Date, N°Client $\to$ Quantite (plusieurs produits le même jour),
+Ne sont pas des DF : Date $\to$ NumCamion et NumClient $\to$ NumCamion (le camion change selon le
+client et selon le jour), Date, NumClient $\to$ Quantite (plusieurs produits le même jour),
 Departement $\to$ Ville\_Client (plusieurs villes par département).
 
 Q5
@@ -155,25 +159,25 @@ Q5
 
 Justification :
 
-- f3 et f5 : TE **PRODUIT**, d'identifiant N°Produit, de propriétés Poids\_Unit, Volume\_Unit et
+- f3, f4 et f6 : TE **PRODUIT**, d'identifiant NumProduit, de propriétés Poids\_Unit, Volume\_Unit et
   Depot (aucune autre information n'est connue sur les dépôts, qui restent un attribut).
-- N°Client n'a pas d'autre propriété que sa ville ; f4 relie deux identifiants : TE **CLIENT**
-  relié par **Se situe** au TE **VILLE** (identifiant Ville\_Client, propriété Departement, f6),
+- NumClient n'a pas d'autre propriété que sa ville ; f5 relie deux identifiants : TE **CLIENT**
+  relié par **Se situe** au TE **VILLE** (identifiant Ville\_Client, propriété Departement, f7),
   de cardinalité (1,1) côté CLIENT et (1,n) côté VILLE.
 - La date participe à l'identification de deux TA : elle devient un TE **DATE**, réduit à son
   identifiant.
-- f1 : Quantite dépend du triplet (Date, N°Client, N°Produit) : propriété du TA ternaire
+- f1 : Quantite dépend du triplet (Date, NumClient, NumProduit) : propriété du TA ternaire
   **Est livré** entre DATE, CLIENT et PRODUIT.
-- f2 : N°Camion dépend du couple (Date, N°Client) seulement : propriété d'un TA binaire
+- f2 : NumCamion dépend du couple (Date, NumClient) seulement : propriété d'un TA binaire
   **Est desservi** entre DATE et CLIENT.
 - Les cardinalités (0,n) côté PRODUIT et CLIENT indiquent qu'un produit ou un client peut ne
   jamais avoir été livré ; (1,n) côté DATE, car une date n'est enregistrée que si une livraison
   a eu lieu ce jour-là.
 
 ::: remarques
-Placer N°Camion sur le TA Est livré serait une erreur : un attribut de TA doit dépendre de
-**toute** l'identification du TA (Date, N°Client, N°Produit), or N°Camion ne dépend que de
-(Date, N°Client). Le numéro de camion serait répété pour chaque produit livré au même client le
+Placer NumCamion sur le TA Est livré serait une erreur : un attribut de TA doit dépendre de
+**toute** l'identification du TA (Date, NumClient, NumProduit), or NumCamion ne dépend que de
+(Date, NumClient). Le numéro de camion serait répété pour chaque produit livré au même client le
 même jour, et la relation EST\_LIVRE obtenue ne serait pas en 2NF. Si l'on disposait
 d'informations sur les camions (capacité, chauffeur…), on créerait un TE CAMION, relié à Est
 desservi.
@@ -185,29 +189,33 @@ Q6
 :::: schema-relationnel
 `VILLE` ([Ville\_Client]{.pk}, Departement)
 
-`CLIENT` ([N°Client]{.pk}, [*Ville\_Client#*]{.fk})
+`CLIENT` ([NumClient]{.pk}, [*Ville\_Client#*]{.fk})
 
-`PRODUIT` ([N°Produit]{.pk}, Poids\_Unit, Volume\_Unit, Depot)
+`PRODUIT` ([NumProduit]{.pk}, Poids\_Unit, Volume\_Unit, Depot)
 
-`DESSERTE` ([Date]{.pk}, [*N°Client#*]{.pkfk}, N°Camion)
+`DESSERTE` ([Date]{.pk}, [*NumClient#*]{.pkfk}, NumCamion)
 
-`EST_LIVRE` ([*Date#*]{.pkfk}, [*N°Client#*]{.pkfk}, [*N°Produit#*]{.pkfk}, Quantite)
+`EST_LIVRE` ([*Date#*]{.pkfk}, [*NumClient#*]{.pkfk}, [*NumProduit#*]{.pkfk}, Quantite)
 ::::
 
 - Se situe (cardinalité (1,1) côté CLIENT) disparaît : Ville\_Client devient clef étrangère,
   non nulle, de CLIENT.
-- Est desservi devient DESSERTE, de clef (Date, N°Client) ; Est livré devient EST\_LIVRE, de clef
-  (Date, N°Client, N°Produit).
-- Clefs étrangères : CLIENT.Ville\_Client fait référence à VILLE ; DESSERTE.N°Client à CLIENT ;
-  dans EST\_LIVRE, le couple (Date, N°Client) fait référence à DESSERTE et N°Produit à PRODUIT.
+- Est desservi devient DESSERTE, de clef (Date, NumClient) ; Est livré devient EST\_LIVRE, de clef
+  (Date, NumClient, NumProduit).
+- Clefs étrangères : CLIENT.Ville\_Client fait référence à VILLE ; DESSERTE.NumClient à CLIENT ;
+  dans EST\_LIVRE, le couple (Date, NumClient) fait référence à DESSERTE et NumProduit à PRODUIT.
 - Le TE DATE, réduit à son identifiant, ne donne pas de relation : elle ne contiendrait que les
   dates déjà présentes dans DESSERTE.
-- Toutes les relations sont en 3NF et les DF f1 à f6 sont préservées.
+- Toutes les relations sont en 3NF et les DF f1 à f7 sont préservées.
 
 ::: remarques
-La clef étrangère (Date, N°Client) de EST\_LIVRE vers DESSERTE garantit que tout produit livré
+La clef étrangère (Date, NumClient) de EST\_LIVRE vers DESSERTE garantit que tout produit livré
 l'est lors d'une desserte, donc par un camion connu. Le schéma E/A ne montre pas cette
 contrainte d'inclusion entre Est livré et Est desservi : elle s'ajoute à la traduction.
+
+Les cardinalités (1,n) côté VILLE (toute ville a au moins un client) et côté DATE dans
+Est livré (toute date de DESSERTE figure dans EST\_LIVRE) ne sont pas garanties par les clefs
+étrangères : elles demandent des contraintes supplémentaires.
 :::
 
 # Exercice n° 3 : gestion artistique
@@ -268,11 +276,11 @@ Q8
 
 `ORCHESTRE` ([NomO]{.pk}, Type, Pays)
 
-`MORCEAU` ([Identification]{.pk}, Marque, Date, N°Arrangement, [*Titre#*]{.fk}, [*Auteur#*]{.fk}, [*NomO#*]{.fk})
+`MORCEAU` ([Identification]{.pk}, Marque, Date, NumArrangement, [*Titre#*]{.fk}, [*Auteur#*]{.fk}, [*NomO#*]{.fk})
 
-`PERSONNE` ([N°Personne]{.pk}, Nom, Type\_Voix, Instrument\_Princ)
+`PERSONNE` ([NumPersonne]{.pk}, Nom, Type\_Voix, Instrument\_Princ)
 
-`INTERPRETE` ([*Identification#*]{.pkfk}, [*N°Personne#*]{.pkfk}, Role)
+`INTERPRETE` ([*Identification#*]{.pkfk}, [*NumPersonne#*]{.pkfk}, Role)
 ::::
 
 - Donne lieu/Est tiré de et Est enregistré par/Enregistre ont une cardinalité (1,1) côté
@@ -280,7 +288,7 @@ Q8
   (Titre, Auteur), qui fait référence à OEUVRE (clef étrangère **composée**, puisque l'identifiant
   d'ŒUVRE l'est), et NomO, qui fait référence à ORCHESTRE.
 - Est interprété/Interprète est un TA n-m : relation INTERPRETE, de clef (Identification,
-  N°Personne), qui porte Role ; Identification fait référence à MORCEAU, N°Personne à PERSONNE.
+  NumPersonne), qui porte Role ; Identification fait référence à MORCEAU, NumPersonne à PERSONNE.
 
 ::: remarques
 La cardinalité (1,n) côté MORCEAU DE DISQUE (tout morceau a au moins un interprète) n'est pas
@@ -293,13 +301,13 @@ Q9
 : Faites la traduction relationnelle du schéma « GESTION ARTISTIQUE 2 ».
 
 :::: schema-relationnel
-`MORCEAU` ([Identification]{.pk}, Date\_Publication, N°Arrangement)
+`MORCEAU` ([Identification]{.pk}, Date\_Publication, NumArrangement)
 
-`PERSONNE` ([N°Personne]{.pk}, Nom, Type\_Voix, Instrument\_Princ)
+`PERSONNE` ([NumPersonne]{.pk}, Nom, Type\_Voix, Instrument\_Princ)
 
-`ENREGISTREMENT` ([N°Enregistrement]{.pk})
+`ENREGISTREMENT` ([NumEnregistrement]{.pk})
 
-`INTERPRETE` ([*Identification#*]{.pkfk}, [*N°Personne#*]{.pkfk}, [*N°Enregistrement#*]{.pkfk}, Role)
+`INTERPRETE` ([*Identification#*]{.pkfk}, [*NumPersonne#*]{.pkfk}, [*NumEnregistrement#*]{.pkfk}, Role)
 ::::
 
 Le TA ternaire Est interprété/Interprète devient la relation INTERPRETE : sa clef est formée des
@@ -393,63 +401,68 @@ permettant de retrouver les joueurs battus des différents matchs.
 **GESTION SPORTIVE 1.**
 
 :::: schema-relationnel
-`JOUEUR` ([N°Joueur]{.pk}, Nom, An\_Naiss, Pays, Classement)
+`JOUEUR` ([NumJoueur]{.pk}, Nom, An\_Naiss, Pays, Classement)
 
 `TOURNOI` ([Lieu]{.pk}, [An\_Tournoi]{.pk}, Mois\_Deb, Jour\_Deb)
 
-`MATCH` ([N°Match]{.pk}, Nom\_Arbitre, N°Jour, Heure\_Deb, N°Court, Score, [*N°Gagnant#*]{.fk}, [*Lieu#*]{.fk}, [*An\_Tournoi#*]{.fk})
+`MATCH` ([NumMatch]{.pk}, Nom\_Arbitre, NumJour, Heure\_Deb, NumCourt, Score, [*NumGagnant#*]{.fk}, [*Lieu#*]{.fk}, [*An\_Tournoi#*]{.fk})
 
-`INSCRIPTION` ([*N°Match#*]{.pkfk}, [*N°Joueur#*]{.pkfk}, Date)
+`INSCRIPTION` ([*NumMatch#*]{.pkfk}, [*NumJoueur#*]{.pkfk}, Date)
 ::::
 
 - dans ((1,1) côté MATCH) donne la clef étrangère (Lieu, An\_Tournoi), non nulle, vers TOURNOI.
-- gagnant ((0,1) côté MATCH) donne la clef étrangère N°Gagnant vers JOUEUR.N°Joueur, **nulle**
-  tant que le match n'a pas de gagnant. Elle est renommée, N°Joueur ne disant pas quel rôle joue
-  le joueur.
+- gagnant ((0,1) côté MATCH) donne la clef étrangère NumGagnant, qui fait référence à
+  JOUEUR.NumJoueur et reste **nulle** tant que le match n'a pas de gagnant. Elle est renommée,
+  NumJoueur ne disant pas quel rôle joue le joueur.
 - inscription ((1,2) côté MATCH : maximum supérieur à 1) devient la relation INSCRIPTION.
+- Les clefs étrangères ne garantissent ni le (1,2) d'inscription (tout match a un ou deux
+  inscrits, pas plus), ni le (1,n) côté TOURNOI de dans (tout tournoi a au moins un match) :
+  ce sont des contraintes supplémentaires.
 
 Les joueurs battus de chaque match sont les inscrits qui ne sont pas le gagnant :
 
 ```
 R1 := JOINTURE_NATURELLE (INSCRIPTION, MATCH)
-R2 := SELECTION (R1 / N°Joueur <> N°Gagnant)
-R3 := PROJECTION (R2 / N°Match, N°Joueur)
+R2 := SELECTION (R1 / NumJoueur <> NumGagnant)
+R3 := PROJECTION (R2 / NumMatch, NumJoueur)
 ```
 
-R1 associe à chaque inscription son match (seul attribut commun : N°Match). Un match sans
-gagnant (N°Gagnant nul) n'a pas de battu : la comparaison avec une valeur nulle n'étant jamais
+R1 associe à chaque inscription son match (seul attribut commun : NumMatch). Un match sans
+gagnant (NumGagnant nul) n'a pas de battu : la comparaison avec une valeur nulle n'étant jamais
 vraie, ses inscrits sont écartés par R2.
 
 ::: remarques
-La différence PROJECTION (INSCRIPTION / N°Joueur) $-$ PROJECTION (MATCH / N°Gagnant) ne répond
+La différence PROJECTION (INSCRIPTION / NumJoueur) $-$ PROJECTION (MATCH / NumGagnant) ne répond
 pas à la question : elle donne les joueurs qui n'ont **jamais** gagné. Un joueur battu dans un
 match et vainqueur dans un autre en serait exclu. Il faut raisonner match par match, donc garder
-N°Match dans le résultat.
+NumMatch dans le résultat.
 :::
 
 **GESTION SPORTIVE 2.**
 
 :::: schema-relationnel
-`JOUEUR` ([N°Joueur]{.pk}, Nom, An\_Naiss, Pays, Classement)
+`JOUEUR` ([NumJoueur]{.pk}, Nom, An\_Naiss, Pays, Classement)
 
 `TOURNOI` ([Lieu]{.pk}, [An\_Tournoi]{.pk}, Mois\_Deb, Jour\_Deb)
 
-`MATCH` ([*N°Gagnant#*]{.pkfk}, [*N°Battu#*]{.pkfk}, [*Lieu#*]{.pkfk}, [*An\_Tournoi#*]{.pkfk},\
-\hspace*{2em}Nom\_Arbitre, N°Jour, Heure\_Deb, N°Court, Score)
+`MATCH` ([*NumGagnant#*]{.pkfk}, [*NumBattu#*]{.pkfk}, [*Lieu#*]{.pkfk}, [*An\_Tournoi#*]{.pkfk},\
+\hspace*{2em}Nom\_Arbitre, NumJour, Heure\_Deb, NumCourt, Score)
 ::::
 
 MATCH, TA ternaire, devient une relation dont la clef réunit les identifiants des TE reliés.
-JOUEUR y apparaît deux fois : les deux clefs étrangères, renommées N°Gagnant et N°Battu,
-font référence à JOUEUR.N°Joueur ; (Lieu, An\_Tournoi) fait référence à TOURNOI.
+JOUEUR y apparaît deux fois : les deux clefs étrangères, renommées NumGagnant et NumBattu,
+font référence à JOUEUR.NumJoueur ; (Lieu, An\_Tournoi) fait référence à TOURNOI. Le (1,n)
+côté TOURNOI (tout tournoi a au moins un match) n'est pas garanti par les clefs étrangères :
+c'est une contrainte supplémentaire.
 
 Le joueur battu est explicite. Un match étant identifié par sa clef, les joueurs battus des
 différents matchs s'obtiennent par :
 
 ```
-R1 := PROJECTION (MATCH / Lieu, An_Tournoi, N°Gagnant, N°Battu)
+R1 := PROJECTION (MATCH / Lieu, An_Tournoi, NumGagnant, NumBattu)
 ```
 
-et la liste des joueurs ayant perdu au moins un match par PROJECTION (MATCH / N°Battu).
+et la liste des joueurs ayant perdu au moins un match par PROJECTION (MATCH / NumBattu).
 
 # Exercice n° 5 : botanique
 
@@ -494,8 +507,9 @@ Démarche inverse de la traduction :
 
 - Plante, Famille et TypeMultip ont une clef qui ne contient aucune clef étrangère : ce sont des
   TE (**PLANTE**, **FAMILLE**, **TYPE\_MULTIP**).
-- La clef étrangère IdFamille de Plante disparaît du TE PLANTE et devient le TA **Appartient** : (1,1) côté PLANTE (une
-  plante appartient à une et une seule famille, IdFamille étant non nul), (0,n) côté FAMILLE
+- La clef étrangère IdFamille de Plante disparaît du TE PLANTE et devient le TA
+  **Appartient** : (1,1) côté PLANTE si IdFamille est obligatoire (une plante appartient alors
+  à une et une seule famille ; c'est le choix de la figure), (0,1) sinon ; (0,n) côté FAMILLE
   (rien n'impose qu'une famille ait des plantes).
 - SeMultiplie a pour clef deux clefs étrangères : elle devient le TA n-m **Se multiplie**, qui
   porte Remarque, de cardinalités (0,n) des deux côtés (Q13 ; rien n'impose qu'une méthode soit
