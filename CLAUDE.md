@@ -295,12 +295,12 @@ Toutes les corrections du TD3 R2.06 (Q1-Q26) ont été validées avec les résul
 
 | Ressource | TD1 | TD2 | TD3 | TD4 | TD5 | TD6 | TD7 |
 |-----------|-----|-----|-----|-----|-----|-----|-----|
-| R1.05     | ✅ algèbre | ✅ algèbre | ✅ DF/normalisation | - (modèle E/A) | - (modèle E/A) | ✅ SQL (c:t complets) | ✅ SQL |
+| R1.05     | ✅ algèbre | ✅ algèbre | ✅ DF/normalisation | ✅ modèle E/A | - (modèle E/A) | ✅ SQL (c:t complets) | ✅ SQL |
 | R2.06     | ✅ SQL | ✅ SQL | ✅ SQL (validé Q1-Q26) | ✅ SQL | ✅ SQL | ✅ SQL | - |
 
 Notes :
 - R1.05 TD1-TD2 : corrections en algèbre relationnelle (fichiers Markdown, pas de SQL)
-- R1.05 TD3-TD5 : pas de correction SQL (dépendances fonctionnelles, modèle E/A) ; TD3 : corrigé Markdown `td3-correction.md`
+- R1.05 TD3-TD5 : pas de correction SQL (dépendances fonctionnelles, modèle E/A) ; TD3 et TD4 : corrigés Markdown `tdN-correction.md` (MCD du TD4 en Mocodo, `figures/correction-*.mcd`)
 - R1.05 TD6 : 28 questions SQL, toutes annotées c:t
 - R2.06 TD1 : Q1-Q10 ont des annotations c:t ; Q11-Q20 sont des DDL/DML (ALTER, CREATE, INSERT, UPDATE, transactions) pour lesquels les annotations c:t ne sont pas pertinentes
 
@@ -319,7 +319,7 @@ Notes :
 - ✅ CI GitHub Actions (build PDF + test SQL PostgreSQL/SQLite/Oracle)
 
 ### À faire
-- **Corrections Markdown R1.05** : convertir les corrections TD4 et TD5 (modèle E/A) depuis les PDF originaux
+- **Corrections Markdown R1.05** : convertir la correction du TD5 (modèle E/A) depuis les PDF originaux
 - **Adaptations PostgreSQL/SQLite** : créer schema.sql + insert.sql pour les BD Questionnaire et Airbase
 - **SAE** : intégrer S1.04 et S2.04 quand prêts
 - **Linter SQL** : intégrer un linter SQL (ex : SQLFluff) pour garantir les bonnes pratiques dans les corrections SQL, avec vérification en CI

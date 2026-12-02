@@ -1,0 +1,14 @@
+:
+DATE: Date
+:
+:
+
+PRODUIT: N°Produit, Poids_Unit, Volume_Unit, Depot
+Est livré, 0n PRODUIT, 0n CLIENT, 1n DATE: Quantite
+Est desservi, 0n CLIENT, 1n DATE: N°Camion
+:
+
+:
+CLIENT: N°Client
+Se situe, 11 CLIENT, 1n VILLE
+VILLE: Ville_Client, Departement

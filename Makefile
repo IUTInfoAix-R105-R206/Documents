@@ -44,6 +44,7 @@ R105_CORRECTION_PDFS = \
 	$(OUTPUT_DIR)/r1.05/td1/td1-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td2/td2-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf \
+	$(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td6/td6-correction.pdf \
 	$(OUTPUT_DIR)/r1.05/td7/td7-correction.pdf
 
@@ -620,6 +621,11 @@ R105_TD4_FIGURES = docs/r1.05/td4/figures/gestion-artistique-1.pdf \
 	docs/r1.05/td4/figures/gestion-sportive-1.pdf \
 	docs/r1.05/td4/figures/gestion-sportive-2.pdf
 
+R105_TD4_CORRECTION_FIGURES = docs/r1.05/td4/figures/correction-automobiles.pdf \
+	docs/r1.05/td4/figures/correction-livraisons.pdf \
+	docs/r1.05/td4/figures/correction-botanique.pdf \
+	docs/r1.05/td4/figures/correction-botanique-sol.pdf
+
 # Figures MCD générées par Mocodo : .mcd -> .svg (mocodo) -> .pdf (inkscape).
 # La disposition est figée par le fichier <figure>_geo.json (versionné, lu via
 # --reuse_geo). Après modification d'un .mcd : relancer mocodo SANS --reuse_geo
@@ -649,6 +655,20 @@ $(OUTPUT_DIR)/r1.05/td4/td4.pdf: docs/r1.05/td4/td4.md $(TEMPLATE_DIR)/template.
 		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
 		--variable=version:$(GIT_VERSION) \
 		td4.md \
+		-o ../../../$@
+
+$(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf: docs/r1.05/td4/td4-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD4_FIGURES) $(R105_TD4_CORRECTION_FIGURES)
+	@mkdir -p $(OUTPUT_DIR)/r1.05/td4
+	cd docs/r1.05/td4 && $(PANDOC) \
+		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
+		--pdf-engine=pdflatex \
+		--pdf-engine-opt=-shell-escape \
+		--template=../../../$(TEMPLATE_DIR)/template.tex \
+		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
+		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
+		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
+		--variable=version:$(GIT_VERSION) \
+		td4-correction.md \
 		-o ../../../$@
 
 # --- TD5 : Conception avec le modèle Entité/Association ---

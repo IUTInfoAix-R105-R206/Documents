@@ -1,0 +1,8 @@
+FAMILLE: IdF, NomCommun, NomScient
+Appartient, 11 PLANTE, 0n FAMILLE
+PLANTE: IdP, NomCommun, NomScient, Hauteur
+
+:
+:
+Se multiplie, 0n PLANTE, 0n TYPE_MULTIP: Remarque
+TYPE_MULTIP: IdM, NomM
