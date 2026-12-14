@@ -61,7 +61,7 @@ function runQuery(sql) {
     for (const stmt of db.iterateStatements(sql)) {
       cols = stmt.getColumnNames();
       rows = [];
-      while (stmt.step()) rows.push(stmt.get());
+      while (stmt.step()) rows.push(stmt.get().map(oracleCompat.hourOnly));
     }
     return { cols, rows };
   } finally {

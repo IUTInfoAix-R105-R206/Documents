@@ -26,6 +26,7 @@ on:
       - 'scripts/session_questions.py'
       - 'scripts/test-session-grading.mjs'
       - 'scripts/test-autocomplete.mjs'
+      - 'scripts/test-store.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -65,6 +66,7 @@ on:
       - 'scripts/session_questions.py'
       - 'scripts/test-session-grading.mjs'
       - 'scripts/test-autocomplete.mjs'
+      - 'scripts/test-store.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -122,6 +124,10 @@ jobs:
       - name: Logique d'autocomplétion contextuelle
         if: matrix.td == 'r206-td2'
         run: node scripts/test-autocomplete.mjs
+
+      - name: Enregistrement et reprise d'une feuille
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-store.mjs
 
       - name: Syntaxe et coloration de l'algèbre
         if: matrix.td == 'r206-td2'

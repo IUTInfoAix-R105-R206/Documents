@@ -39,8 +39,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import td_correction
 import webtd_canon as canon
-from sqlite_compat import filter_schema, filter_insert
-from oracle_compat import translate_oracle, check_oracle, register_oracle_functions, ORACLE_SETUP_SQL
+from sqlite_compat import filter_schema, filter_insert, oracle_times
+from oracle_compat import translate_oracle, check_oracle, register_oracle_functions, hour_only, ORACLE_SETUP_SQL
 from oracle_session import split_script
 import session_questions
 
@@ -129,6 +129,7 @@ def build_db(data_dir):
     insert_raw = open(insert, encoding="utf-8").read() if os.path.exists(insert) else ""
     schema_sql = filter_schema(open(schema, encoding="utf-8").read(), insert_raw)
     insert_sql = filter_insert(insert_raw)
+    schema_sql, insert_sql = oracle_times(schema_sql, insert_sql)
 
     conn = sqlite3.connect(":memory:")
     register_oracle_functions(conn)
@@ -143,7 +144,7 @@ def exec_query(conn, sql):
     """Exécute une requête et renvoie (ncols, rows). Lève sqlite3.Error si échec."""
     cur = conn.cursor()
     cur.execute(sql)
-    rows = cur.fetchall()
+    rows = [tuple(hour_only(c) for c in row) for row in cur.fetchall()]
     ncols = len(cur.description) if cur.description is not None else 0
     cur.close()
     return ncols, rows

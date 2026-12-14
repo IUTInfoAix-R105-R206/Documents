@@ -50,3 +50,13 @@ def filter_insert(text: str) -> str:
             continue
         filtered.append(line)
     return "".join(filtered)
+
+
+def oracle_times(schema: str, insert: str) -> tuple[str, str]:
+    """Version web (Oracle simulé) : les colonnes TIME deviennent des DATE, comme dans
+    oracle.sql, et leurs valeurs 'HH:MM' des TO_DATE('HH:MM', 'HH24:MI') évalués au
+    chargement de la page (1er du mois courant, comme TO_DATE('18', 'HH24'))."""
+    schema, n = re.subn(r"\bTIME\b", "DATE", schema)
+    if n:
+        insert = re.sub(r"'(\d\d:\d\d)'", r"ORA_TO_DATE('\1', 'HH24:MI')", insert)
+    return schema, insert
