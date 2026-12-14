@@ -73,6 +73,36 @@ check("LDD/LMD : interrompue", [/^Requête interrompue/.test(stuck.error), stuck
 check("un exécutant neuf par interruption", workers, 6);
 engine.closeEngine();
 
+// ── interruptible.js : fermeture et redémarrages ratés ──
+const { interruptible } = await import(join(WEB, "js/interruptible.js"));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Exécutant factice : « open » répond (ou échoue si broken), « ok » répond, « stuck » jamais.
+let made = 0, killed = 0, broken = false;
+const fake = () => {
+  made++;
+  const port = { terminate: () => { killed++; }, postMessage: ({ id, type }) => {
+    if (type === "crash") queueMicrotask(() => port.onerror({ message: "panne" }));
+    else if (type !== "stuck") queueMicrotask(() => port.onmessage({ data: type === "open" && broken ? { id, failure: "coupure" } : { id, type } }));
+  } };
+  return port;
+};
+const opened = [];
+const runner = interruptible({ spawn: fake, opening: () => ({ type: "open" }), onOpen: (r) => opened.push(r.type), limit: 50 });
+await runner.open();
+broken = true;
+check("redémarrage raté : erreur", await runner.call({ type: "stuck" }).catch((e) => e.message), "coupure");
+broken = false;
+check("demande suivante : nouvel exécutant ouvert", [await runner.call({ type: "ok" }).then((r) => r.type), made], ["ok", 3]);
+check("onOpen appelé à chaque ouverture réussie", opened.length, 2);
+check("panne : erreur", await runner.call({ type: "crash" }).catch((e) => e.message), "panne");
+check("après une panne : nouvel exécutant", [await runner.call({ type: "ok" }).then((r) => r.type), made], ["ok", 4]);
+const pending = runner.call({ type: "stuck" }).catch((e) => e.message);
+await pause(5);
+runner.close();
+await Promise.race([pending, pause(150)]);
+await pause(100);
+check("fermé pendant une demande : pas de nouvel exécutant", [made, killed], [4, 4]);
+
 check("données absentes : erreur transmise", await engine.initEngine({ ...database, insertFile: "file:///absent" }, { spawn })
   .then(() => "", (e) => e.message !== ""));
 engine.closeEngine();
