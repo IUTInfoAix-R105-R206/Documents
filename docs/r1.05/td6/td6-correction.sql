@@ -34,7 +34,7 @@ PROMPT "Q3";
 SELECT DISTINCT numPil, villeDep
 FROM Vol;
 
--- Q4 - c:1, t:2
+-- Q4 - c:1, t:3
 -- Quels sont les noms des pilotes domiciliés à Paris ayant un salaire d'au moins 5000 ?
 -- @difficulty 1
 -- @tags projection, sélection
@@ -70,7 +70,7 @@ SELECT numAv, nomAv
 FROM Avion
 WHERE capacite < 350;
 
--- Q6 - c:7, t:2
+-- Q6 - c:7, t:3
 -- Donnez la liste des vols au départ de Nice allant à Paris à partir de 18 heures.
 -- @difficulty 1
 -- @tags sélection
@@ -275,7 +275,7 @@ WHERE EXISTS (
         AND localisation <> 'NICE' -- noqa: RF03
 );
 
--- Q13 - c:1, t:2
+-- Q13 - c:1, t:3
 -- Quels sont les numéros des pilotes qui ne sont pas en service ?
 -- @difficulty 2
 -- @tags imbrication, anti-jointure, différence, not-exists
@@ -556,7 +556,7 @@ WHERE
         WHERE V.numPil = P.numPil -- noqa: RF03
     );
 
--- Q18 - c:1, t:7
+-- Q18 - c:1, t:8
 -- Quels sont les horaires de départ des vols partant des villes d'arrivée des vols au départ de Paris ?
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, exists
@@ -601,7 +601,7 @@ WHERE EXISTS (
         AND V2.villeDep = 'PARIS'
 );
 
--- Q19 - c:2, t:3
+-- Q19 - c:2, t:4
 -- Quels sont les numéros et noms des pilotes habitant dans les mêmes villes que les pilotes nommés Martin (ces derniers exclus) ?
 -- @difficulty 3
 -- @tags jointure, imbrication, semi-jointure, exists
@@ -748,7 +748,7 @@ EXCEPT
 SELECT adresse
 FROM Pilote;
 
--- Q22 - c:1, t:6
+-- Q22 - c:1, t:7
 -- Quels sont les noms des pilotes n'effectuant pas de vol au départ de Lyon ?
 -- @difficulty 2
 -- @tags imbrication, anti-jointure, différence, not-exists
