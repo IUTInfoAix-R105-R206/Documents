@@ -2,36 +2,36 @@
   "r1.05/td6": {
     "title": "TD6 : Interrogation en SQL",
     "report_file": "r1.05-td6.html",
-    "total": 249,
-    "pass": 244,
-    "error": 5,
+    "total": 252,
+    "pass": 242,
+    "error": 10,
     "fail": 0,
     "skip": 0,
-    "tested": 249,
+    "tested": 252,
     "dbms": {
       "postgres": {
-        "total": 83,
-        "pass": 83,
-        "error": 0,
+        "total": 84,
+        "pass": 82,
+        "error": 2,
         "fail": 0,
         "skip": 0,
-        "tested": 83
+        "tested": 84
       },
       "sqlite": {
-        "total": 83,
-        "pass": 78,
-        "error": 5,
+        "total": 84,
+        "pass": 76,
+        "error": 8,
         "fail": 0,
         "skip": 0,
-        "tested": 83
+        "tested": 84
       },
       "oracle": {
-        "total": 83,
-        "pass": 83,
+        "total": 84,
+        "pass": 84,
         "error": 0,
         "fail": 0,
         "skip": 0,
-        "tested": 83
+        "tested": 84
       }
     }
   },
@@ -218,36 +218,36 @@
   "r2.06/td5": {
     "title": "TD5 : Interrogations avancées en SQL",
     "report_file": "r2.06-td5.html",
-    "total": 132,
-    "pass": 112,
+    "total": 135,
+    "pass": 115,
     "error": 20,
     "fail": 0,
     "skip": 0,
-    "tested": 132,
+    "tested": 135,
     "dbms": {
       "postgres": {
-        "total": 44,
-        "pass": 37,
+        "total": 45,
+        "pass": 38,
         "error": 7,
         "fail": 0,
         "skip": 0,
-        "tested": 44
+        "tested": 45
       },
       "sqlite": {
-        "total": 44,
-        "pass": 31,
+        "total": 45,
+        "pass": 32,
         "error": 13,
         "fail": 0,
         "skip": 0,
-        "tested": 44
+        "tested": 45
       },
       "oracle": {
-        "total": 44,
-        "pass": 44,
+        "total": 45,
+        "pass": 45,
         "error": 0,
         "fail": 0,
         "skip": 0,
-        "tested": 44
+        "tested": 45
       }
     }
   },
