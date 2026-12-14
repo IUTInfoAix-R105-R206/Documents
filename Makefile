@@ -83,6 +83,8 @@ R206_TEACHER_PDFS = \
 	web-td1-algebre verify-web-td1-algebre serve-web-td1-algebre publish-web-td1-algebre \
 	web-td2-immobilier verify-web-td2-immobilier serve-web-td2-immobilier publish-web-td2-immobilier \
 	web-td2-airbase verify-web-td2-airbase serve-web-td2-airbase publish-web-td2-airbase \
+	bac-a-sable-r105 verify-bac-a-sable-r105 serve-bac-a-sable-r105 publish-bac-a-sable-r105 \
+	bac-a-sable-r206 verify-bac-a-sable-r206 serve-bac-a-sable-r206 publish-bac-a-sable-r206 \
 	clean-corrections bump help
 
 help: ## Affiche cette aide
@@ -1393,6 +1395,40 @@ serve-web-r206-td6: web-r206-td6 ## Sert le TD6 R2.06 en local (http://localhost
 publish-web-r206-td6: verify-web-r206-td6 ## Publie le TD6 R2.06 (WEB_R206_TD6_REPO=chemin)
 	@if [ -z "$(WEB_R206_TD6_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD6_REPO=chemin"; exit 1; fi
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td6 $(WEB_R206_TD6_REPO)
+
+# ==============================================================================
+# Bacs à sable (essais libres, sans question) : base du CM2 en algèbre, du CM5 en SQL
+# ==============================================================================
+
+bac-a-sable-r105: ## Génère le bac à sable R1.05 (output/web/bac-a-sable-r105)
+	$(PYTHON) scripts/generate-bac-a-sable.py --mode algebra \
+		--id r1.05-bac-a-sable --label "R1.05 - Bac à sable" --title "Algèbre relationnelle" \
+		--data docs/shared/data/cm2-etudiants/oracle.sql --output $(OUTPUT_DIR)/web/bac-a-sable-r105
+
+verify-bac-a-sable-r105: bac-a-sable-r105 ## Teste le bac à sable R1.05
+	$(NODE) scripts/test-bac-a-sable.mjs $(OUTPUT_DIR)/web/bac-a-sable-r105
+
+serve-bac-a-sable-r105: bac-a-sable-r105 ## Sert le bac à sable R1.05 en local (http://localhost:8000)
+	@cd $(OUTPUT_DIR)/web/bac-a-sable-r105 && $(PYTHON) -m http.server 8000
+
+publish-bac-a-sable-r105: verify-bac-a-sable-r105 ## Publie le bac à sable R1.05 (BAC_R105_REPO=chemin)
+	@if [ -z "$(BAC_R105_REPO)" ]; then echo "Erreur : définissez BAC_R105_REPO=chemin"; exit 1; fi
+	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/bac-a-sable-r105 $(BAC_R105_REPO)
+
+bac-a-sable-r206: ## Génère le bac à sable R2.06 (output/web/bac-a-sable-r206)
+	$(PYTHON) scripts/generate-bac-a-sable.py --mode sql \
+		--id r2.06-bac-a-sable --label "R2.06 - Bac à sable" --title "SQL" \
+		--data docs/shared/data/cm5-conventions/oracle.sql --output $(OUTPUT_DIR)/web/bac-a-sable-r206
+
+verify-bac-a-sable-r206: bac-a-sable-r206 ## Teste le bac à sable R2.06
+	$(NODE) scripts/test-bac-a-sable.mjs $(OUTPUT_DIR)/web/bac-a-sable-r206
+
+serve-bac-a-sable-r206: bac-a-sable-r206 ## Sert le bac à sable R2.06 en local (http://localhost:8000)
+	@cd $(OUTPUT_DIR)/web/bac-a-sable-r206 && $(PYTHON) -m http.server 8000
+
+publish-bac-a-sable-r206: verify-bac-a-sable-r206 ## Publie le bac à sable R2.06 (BAC_R206_REPO=chemin)
+	@if [ -z "$(BAC_R206_REPO)" ]; then echo "Erreur : définissez BAC_R206_REPO=chemin"; exit 1; fi
+	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/bac-a-sable-r206 $(BAC_R206_REPO)
 
 # ==============================================================================
 # Versionnage

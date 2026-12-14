@@ -1,0 +1,18 @@
+/* Bac à sable : tables à gauche, éditeur et résultat à droite. Toutes les tailles sont en
+   rem : A− / A+ ne change que la taille de base, posée sur <html>. Quand la place manque
+   (petit écran ou grand texte), les tables passent sous l'éditeur. */
+#app { max-width: 110rem; padding: 1rem 1rem 2rem; }
+.app-header { padding-bottom: .6rem; margin-bottom: 1rem; }
+.app-header h1 { font-size: 1.3rem; }
+.sandbox-tools { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.sandbox { display: flex; flex-flow: row-reverse wrap; align-items: flex-start; gap: 1rem; }
+.sandbox-work { flex: 3 1 24rem; min-width: 0; }
+.sandbox-tables { flex: 1 1 15rem; min-width: 0; }
+.sandbox-tables h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.sandbox .q-input { min-height: 11rem; }
+.sandbox .q-editor .q-highlight { background: var(--card); border-color: var(--border); }
+.table-item { border: 1px solid var(--border); border-radius: 8px; background: var(--card); margin-bottom: .5rem; }
+.table-item summary { cursor: pointer; padding: .45rem .7rem; font-family: var(--mono); font-size: .9rem; font-weight: 600; }
+.table-item .table-count { color: var(--muted); font-weight: 400; }
+.table-item .table-wrap, .table-item .sql-error { margin: 0 .5rem .5rem; }
+.sandbox-footer { color: var(--muted); font-size: .8rem; margin-top: 1.5rem; }

@@ -1,7 +1,8 @@
 // test-bac-a-sable.mjs - bacs à sable en algèbre (CM2, R1.05) et en SQL (CM5, R2.06) :
 // chargement des bases, puis exécution libre avec état conservé (workspace.js).
-//   node scripts/test-bac-a-sable.mjs
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+// Avec un site généré en argument, vérifie aussi qu'il est complet.
+//   node scripts/test-bac-a-sable.mjs [output/web/bac-a-sable-r105]
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -103,6 +104,27 @@ check("ROWNUM : explication", /FETCH FIRST/.test(ws.run("SELECT * FROM Personnel
 check("contrainte du CM5", /ORA-02290/.test(ws.run("INSERT INTO Etudiant (idE, nom, tel) VALUES (99, 'X', 'abc');").pop().error));
 check("schema() : forme de getSchema()", Object.keys(ws.schema()), ["tables", "columns", "allColumns"]);
 check("DESC", ws.run("DESC Societe").pop().rows.length, 5);
+
+// ── Site généré ──
+if (process.argv[2]) {
+  const site = process.argv[2];
+  const file = (f) => join(site, f);
+  const config = JSON.parse(readFileSync(file("sandbox.json"), "utf8"));
+  check("sandbox.json : clés", Object.keys(config), ["id", "label", "title", "mode", "dataFile"]);
+  check("sandbox.json : mode", ["sql", "algebra"].includes(config.mode));
+  check("sandbox.json : aucune valeur vide", Object.values(config).every((v) => typeof v === "string" && v));
+  for (const f of ["index.html", ".nojekyll", ".github/workflows/deploy-pages.yml", config.dataFile]) check(`présent : ${f}`, existsSync(file(f)));
+  const scripts = readdirSync(file("js"));
+  for (const f of scripts) {
+    for (const [, dep] of readFileSync(file(join("js", f)), "utf8").matchAll(/from "\.\/([^"]+)"/g)) {
+      check(`${f} importe ${dep}`, existsSync(file(join("js", dep))));
+    }
+  }
+  for (const [, ref] of readFileSync(file("index.html"), "utf8").matchAll(/(?:src|href)="([^":]+)"/g)) check(`index.html : ${ref}`, existsSync(file(ref)));
+  check("pas de module de TD", scripts.filter((f) => ["app.js", "engine.js", "session-grade.js"].includes(f)), []);
+  const steps = createWorkspace(SQL, { mode: config.mode, dataScript: readFileSync(file(config.dataFile), "utf8") }).tables();
+  check("cinq tables chargées", steps.length, 5);
+}
 
 console.log(`${pass}/${pass + fail} OK - bacs à sable`);
 process.exit(fail === 0 ? 0 : 1);
