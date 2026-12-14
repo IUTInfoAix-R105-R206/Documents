@@ -55,7 +55,7 @@ export function renderTable(result) {
       if (cell === null || cell === undefined) {
         return el("td", { class: "cell-null" }, [el("span", { text: "NULL" })]);
       }
-      return el("td", { text: String(cell) });
+      return el("td", { class: typeof cell === "number" ? "cell-num" : "", text: String(cell) });
     }));
     tbody.appendChild(tr);
   }

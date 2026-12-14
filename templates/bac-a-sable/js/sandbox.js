@@ -21,6 +21,13 @@ function button(text, onClick, cls = "", attrs = {}) {
   return b;
 }
 
+function panel(cls, title, aside, body) {
+  return el("section", { class: `panel ${cls}` }, [
+    el("div", { class: "panel-head" }, [el("h2", { text: title }), ...aside]), ...body]);
+}
+
+const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+
 function errorBox(text) { return el("div", { class: "sql-error", text }); }
 
 // ── Taille du texte ─────────────────────────────────────────────────────────
@@ -37,22 +44,35 @@ function zoomButtons(key) {
     if (step) storage.set(key, ZOOMS[level]);
   }
   change(0);
-  return [smaller, larger];
+  return el("div", { class: "btn-group" }, [smaller, larger]);
 }
 
 // ── Tables de la base ───────────────────────────────────────────────────────
 
-function tablesPanel(workspace) {
+// Colonnes en notation du cours : clé primaire soulignée, clé étrangère suivie de « # ».
+function columnsNode(table) {
+  const node = el("span", { class: "table-cols" });
+  table.cols.forEach((name, i) => {
+    if (i) node.append(", ");
+    const text = name + (table.foreign.includes(name) ? "#" : "");
+    node.append(table.primary.includes(name) ? el("u", { text }) : text);
+  });
+  return node;
+}
+
+function tablesPanel(workspace, actions) {
   const list = el("div");
   const open = new Set(); // tables dépliées, conservées d'une exécution à l'autre
   function refresh() {
     list.replaceChildren(...workspace.tables().map((t) => {
       const details = el("details", { class: "table-item", attrs: open.has(t.name) ? { open: "" } : {} });
-      const n = t.rows.length;
       details.append(
         el("summary", {}, [
-          el("span", { text: t.name }),
-          el("span", { class: "table-count", text: `${t.kind === "view" ? " (vue)" : ""} · ${n} ligne${n > 1 ? "s" : ""}` }),
+          el("span", { class: "table-head" }, [
+            el("span", { text: t.name }),
+            el("span", { class: "table-count", text: (t.kind === "view" ? "vue, " : "") + plural(t.rows.length, "ligne") }),
+          ]),
+          columnsNode(t),
         ]),
         t.error ? errorBox(t.error) : renderTable(t));
       details.addEventListener("toggle", () => { if (details.open) open.add(t.name); else open.delete(t.name); });
@@ -60,7 +80,7 @@ function tablesPanel(workspace) {
     }));
   }
   refresh();
-  return { node: el("aside", { class: "sandbox-tables" }, [el("h2", { text: "Tables" }), list]), refresh };
+  return { node: panel("sandbox-tables", "Tables", actions, [list]), refresh };
 }
 
 // ── Éditeur ─────────────────────────────────────────────────────────────────
@@ -72,11 +92,18 @@ function createEditor({ algebra, key, getSchema, onRun }) {
   } });
   const code = el("code");
   const pre = el("pre", { class: "q-highlight", attrs: { "aria-hidden": "true" } }, [code]);
+  // Numéros de ligne : le texte, invisible, répète les mêmes retours à la ligne.
+  const gutter = el("div", { class: "q-highlight q-gutter", attrs: { "aria-hidden": "true" } });
   const highlight = algebra ? highlightAlgebra : highlightSQL;
-  const scroll = () => { pre.scrollTop = textarea.scrollTop; pre.scrollLeft = textarea.scrollLeft; };
+  const scroll = () => { pre.scrollTop = gutter.scrollTop = textarea.scrollTop; };
   const save = () => storage.set(key, textarea.value);
   const saveSoon = debounce(save, 400);
-  const changed = () => { code.innerHTML = highlight(textarea.value + "\n"); scroll(); saveSoon(); };
+  const changed = () => {
+    code.innerHTML = highlight(textarea.value + "\n");
+    gutter.replaceChildren(...textarea.value.split("\n").map((line) => el("div", { text: line })));
+    scroll();
+    saveSoon();
+  };
 
   const completion = attachAutocomplete(textarea, {
     getMode: () => (algebra ? "algebra" : "sql"), getSchema, onInsert: changed,
@@ -97,7 +124,7 @@ function createEditor({ algebra, key, getSchema, onRun }) {
   textarea.value = storage.get(key) || "";
   changed();
   return {
-    node: el("div", { class: "q-editor" }, [pre, textarea]),
+    node: el("div", { class: "q-editor" }, [gutter, pre, textarea]),
     textarea,
     setText(text) { textarea.value = text; changed(); textarea.focus(); },
   };
@@ -107,29 +134,36 @@ function createEditor({ algebra, key, getSchema, onRun }) {
 
 function build(root, config, workspace) {
   const algebra = config.mode === "algebra";
-  const key = (name) => `bac:${config.id}:${name}`;
-  const result = el("div", { class: "q-result", attrs: { "aria-live": "polite" } });
-  const tables = tablesPanel(workspace);
+  const [module, name] = config.label.split(" - "); // « R1.05 - Bac à sable »
+  const key = (item) => `bac:${config.id}:${item}`;
+  const result = el("div", { class: "q-result result-body", attrs: { "aria-live": "polite" } });
+  const count = el("span", { class: "panel-note" });
+  const note = (text) => { count.textContent = ""; result.replaceChildren(el("p", { class: "result-empty", text })); };
+  const EMPTY = `Le résultat de ${algebra ? "votre expression" : "vos instructions"} s'affiche ici.`;
+
+  const tables = tablesPanel(workspace, algebra ? [] : [button("Réinitialiser la base", () => {
+    workspace.reset();
+    tables.refresh();
+    note("La base est revenue à ses données de départ.");
+  })]);
 
   function run() {
     const steps = workspace.run(selectedPart(editor.textarea) ?? editor.textarea.value);
-    if (!steps.length) result.replaceChildren();
-    else if (!algebra) result.replaceChildren(renderSteps(steps));
-    else result.replaceChildren(steps[0].error !== undefined ? errorBox(steps[0].error) : renderTable(steps[0]));
+    if (!steps.length) return note(EMPTY);
+    const [step] = steps;
+    count.textContent = steps.length > 1 ? plural(steps.length, "instruction") : step.rows ? plural(step.rows.length, "ligne") : "";
+    // Une seule instruction : son résultat suffit, sans la répéter.
+    if (steps.length > 1) result.replaceChildren(renderSteps(steps));
+    else if (step.error !== undefined) result.replaceChildren(errorBox(step.error));
+    else if (step.rows) result.replaceChildren(renderTable(step));
+    else result.replaceChildren(renderSteps(steps)); // « ✓ INSERT … »
     if (!algebra) tables.refresh(); // en algèbre, les données ne changent jamais
   }
   const editor = createEditor({ algebra, key: key("text"), getSchema: workspace.schema, onRun: run });
+  note(EMPTY);
 
   const runButton = button("Exécuter ▶", run, "btn-run");
   bindRunLabel(editor.textarea, runButton);
-  const actions = [runButton, el("span", { class: "run-hint", text: "Ctrl/Cmd + Entrée" })];
-  if (!algebra) {
-    actions.push(button("Réinitialiser la base", () => {
-      workspace.reset();
-      tables.refresh();
-      result.replaceChildren(el("p", { class: "table-more", text: "La base est revenue à ses données de départ." }));
-    }));
-  }
 
   const extension = algebra ? ".algebre" : ".sql";
   const picker = el("input", { attrs: { type: "file", accept: `${extension},.txt`, hidden: "" } });
@@ -143,17 +177,24 @@ function build(root, config, workspace) {
   });
 
   root.replaceChildren(
-    el("header", { class: "app-header" }, [el("div", { class: "title-row" }, [
-      el("h1", { text: document.title }),
-      el("div", { class: "sandbox-tools" }, [
-        ...zoomButtons(key("zoom")),
+    el("header", { class: "bar" }, [
+      el("h1", {}, [
+        el("span", { class: "bar-module", text: module }), el("span", { text: name }),
+        el("span", { class: "bar-label", text: config.title }),
+      ]),
+      el("div", { class: "bar-tools" }, [
+        zoomButtons(key("zoom")),
         button("Enregistrer", () => downloadText(config.id + extension, editor.textarea.value)),
         button("Reprendre un fichier", () => picker.click()),
         picker,
       ]),
-    ])]),
+    ]),
     el("div", { class: "sandbox" }, [
-      el("main", { class: "sandbox-work" }, [editor.node, el("div", { class: "q-actions" }, actions), result]),
+      el("main", { class: "sandbox-work" }, [
+        panel("editor-panel", algebra ? "Expression" : "Instructions",
+          [el("div", { class: "run-tools" }, [el("span", { class: "run-hint", text: "Ctrl/Cmd + Entrée" }), runButton])], [editor.node]),
+        panel("result-panel", "Résultat", [count], [result]),
+      ]),
       tables.node,
     ]),
     el("footer", { class: "sandbox-footer", text: (algebra

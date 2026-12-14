@@ -80,6 +80,9 @@ const COUNT = "SELECT COUNT(*) FROM Etudiant;";
 const INSERT = "INSERT INTO Etudiant (idE, nom) VALUES (99, 'Nouveau');";
 const START = ["Etudiant", "Societe", "Personnel", "Convention", "Organigramme"];
 check("tables au départ", names(), START);
+check("clés (notation du cours)", ws.tables().map((t) => [t.name, t.primary, t.foreign]), [
+  ["Etudiant", ["idE"], []], ["Societe", ["idS"], []], ["Personnel", ["idP"], ["idS"]],
+  ["Convention", ["idE", "idS", "idP"], ["idE", "idS", "idP"]], ["Organigramme", ["employe"], ["employe", "responsable"]]]);
 check("colonnes d'une table", ws.tables()[1].cols, ["idS", "nom", "raisonS", "activite", "adresse"]);
 ws.run(INSERT);
 check("INSERT puis SELECT", value(COUNT), 7);

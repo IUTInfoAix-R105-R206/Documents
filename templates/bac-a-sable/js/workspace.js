@@ -26,10 +26,15 @@ export function createWorkspace(SQL, { mode, dataScript }) {
   function tables() {
     const view = (obj, kind) => {
       const cols = obj.cols.map((c) => c.name ?? c.key);
+      const keyed = (type) => { // colonnes d'une clé primaire (P) ou étrangère (R)
+        const keys = new Set((obj.cons ?? []).filter((c) => c.type === type).flatMap((c) => c.cols));
+        return cols.filter((_, i) => keys.has(obj.cols[i].key));
+      };
+      const info = { name: obj.name, kind, cols, primary: keyed("P"), foreign: keyed("R") };
       try {
-        return { name: obj.name, kind, cols, rows: session.rows(`SELECT * FROM ${quote(obj.name)}`).map((r) => r.map(hourOnly)) };
+        return { ...info, rows: session.rows(`SELECT * FROM ${quote(obj.name)}`).map((r) => r.map(hourOnly)) };
       } catch (e) {
-        return { name: obj.name, kind, cols, rows: [], error: message(e) }; // vue devenue invalide
+        return { ...info, rows: [], error: message(e) }; // vue devenue invalide
       }
     };
     return [...session.tables.map((t) => view(t, "table")), ...session.views.map((v) => view(v, "view"))];
