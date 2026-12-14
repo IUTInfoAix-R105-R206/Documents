@@ -75,7 +75,10 @@ export function createWorkspace(SQL, { mode, dataScript }) {
   // algèbre). Ne lève jamais d'exception.
   function run(text) {
     if (!text.trim()) return [];
-    return mode === "algebra" ? runAlgebra(text) : runSql(text);
+    const steps = mode === "algebra" ? runAlgebra(text) : runSql(text);
+    if (steps.length) return steps;
+    const open = text.lastIndexOf("/*") > text.lastIndexOf("*/");
+    return [{ sql: text, error: "Aucune instruction à exécuter" + (open ? " : un commentaire /* n'est pas fermé." : ".") }];
   }
 
   reset();

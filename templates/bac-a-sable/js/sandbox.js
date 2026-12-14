@@ -1,7 +1,7 @@
 // sandbox.js - page d'un bac à sable : essais libres, en SQL ou en algèbre relationnelle,
-// réglée par sandbox.json. L'exécution et l'état de la base sont dans workspace.js.
+// réglée par sandbox.json. L'exécution se fait à part (remote.js) sur une base dont workspace.js garde l'état.
 
-import { createWorkspace } from "./workspace.js";
+import { connect } from "./remote.js";
 import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps } from "./ui.js";
 import { highlightSQL, highlightAlgebra } from "./highlight.js";
 import { attachAutocomplete } from "./autocomplete.js";
@@ -155,14 +155,31 @@ function build(root, config, workspace) {
   const note = (text) => { count.textContent = ""; result.replaceChildren(el("p", { class: "result-empty", text })); };
   const EMPTY = `Le résultat de ${algebra ? "votre expression" : "vos instructions"} s'affiche ici.`;
 
-  const tables = tablesPanel(workspace, algebra ? [] : [button("Réinitialiser la base", () => {
-    workspace.reset();
+  const tables = tablesPanel(workspace, algebra ? [] : [button("Réinitialiser la base", () => busy(async () => {
+    await workspace.reset();
     tables.refresh();
     note("La base est revenue à ses données de départ.");
-  })]);
+  }))]);
 
-  function run() {
-    const steps = workspace.run(selectedPart(editor.textarea) ?? editor.textarea.value);
+  // Une seule exécution à la fois ; l'attente n'est signalée que si elle se remarque.
+  let running = false;
+  async function busy(action) {
+    if (running) return;
+    running = true;
+    const slow = setTimeout(() => note("Exécution en cours…"), 300);
+    try {
+      await action();
+    } catch (e) {
+      count.textContent = "";
+      result.replaceChildren(errorBox(`${e.message || e} - Rechargez la page.`));
+    } finally {
+      clearTimeout(slow);
+      running = false;
+    }
+  }
+
+  const run = () => busy(async () => {
+    const steps = await workspace.run(selectedPart(editor.textarea) ?? editor.textarea.value);
     if (!steps.length) return note(EMPTY);
     const [step] = steps;
     count.textContent = steps.length > 1 ? plural(steps.length, "instruction") : step.rows ? plural(step.rows.length, "ligne") : "";
@@ -172,7 +189,7 @@ function build(root, config, workspace) {
     else if (step.rows) result.replaceChildren(renderTable(step));
     else result.replaceChildren(renderSteps(steps)); // « ✓ INSERT … »
     if (!algebra) tables.refresh(); // en algèbre, les données ne changent jamais
-  }
+  });
   const editor = createEditor({ algebra, key: key("text"), getSchema: workspace.schema, onRun: run });
   note(EMPTY);
 
@@ -231,11 +248,9 @@ async function main() {
   try {
     const config = await (await load("sandbox.json")).json();
     document.title = `${config.label} - ${config.title}`;
-    const [dataScript, SQL] = await Promise.all([
-      load(config.dataFile).then((r) => r.text()),
-      initSqlJs({ locateFile: (f) => "vendor/sqljs/" + f }),
-    ]);
-    build(root, config, createWorkspace(SQL, { mode: config.mode, dataScript }));
+    const dataScript = await (await load(config.dataFile)).text();
+    const spawn = () => new Worker("js/worker.js");
+    build(root, config, await connect(spawn, { mode: config.mode, dataScript }));
   } catch (e) {
     root.replaceChildren(el("p", { class: "engine-status fatal", text: `Échec du chargement : ${e.message || e} (la page doit être servie en http(s)).` }));
   }

@@ -5,6 +5,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
+import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -107,6 +108,51 @@ check("ROWNUM : explication", /FETCH FIRST/.test(ws.run("SELECT * FROM Personnel
 check("contrainte du CM5", /ORA-02290/.test(ws.run("INSERT INTO Etudiant (idE, nom, tel) VALUES (99, 'X', 'abc');").pop().error));
 check("schema() : forme de getSchema()", Object.keys(ws.schema()), ["tables", "columns", "allColumns"]);
 check("DESC", ws.run("DESC Societe").pop().rows.length, 5);
+
+check("commentaire non fermé : expliqué", /commentaire/.test(ws.run("/* ouvert\nSELECT * FROM Societe;").pop()?.error));
+check("commentaire seul : rien à exécuter", /Aucune instruction/.test(ws.run("-- rien").pop()?.error));
+
+// ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
+const { connect } = await import(join(JS, "remote.js"));
+let workers = 0;
+function spawn() { // équivalent Node de worker.js
+  workers++;
+  const worker = new Worker(`
+    const { parentPort, workerData: w } = require("node:worker_threads");
+    const ready = Promise.all([import(w.serve), require(w.sql)({ locateFile: () => w.wasm })])
+      .then(([m, SQL]) => m.serve(SQL, (reply) => parentPort.postMessage(reply)));
+    parentPort.on("message", async (m) => (await ready)(m));`,
+  { eval: true, workerData: { serve: join(JS, "serve.js"), sql: join(VENDOR, "sql-wasm.js"), wasm: join(VENDOR, "sql-wasm.wasm") } });
+  const port = { postMessage: (m) => worker.postMessage(m), terminate: () => worker.terminate() };
+  worker.on("message", (data) => port.onmessage({ data }));
+  worker.on("error", (e) => port.onerror(e));
+  return port;
+}
+const far = await connect(spawn, { mode: "sql", dataScript: data("cm5-conventions") }, 700);
+const ask = async (text) => { const s = (await far.run(text)).pop(); return s.error ?? s.rows?.[0][0]; };
+check("à part : tables et schéma", [far.tables().map((t) => t.name), far.schema().tables], [START, START]);
+await far.run(INSERT);
+check("à part : état conservé", [await ask(COUNT), far.tables()[0].rows.length], [7, 7]);
+await far.run("COMMIT;");
+await far.run("INSERT INTO Etudiant (idE, nom) VALUES (100, 'Non validé');");
+const LOOP = "WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r) ";
+for (const text of [
+  LOOP + "SELECT COUNT(*) FROM r;",
+  LOOP + "SELECT n FROM r ORDER BY n DESC;",
+  LOOP + "SELECT n FROM r WHERE n < 0;",
+  "SELECT COUNT(*) FROM " + [..."abcdefghijkl"].map((a) => `Convention ${a}`).join(", ") + ";",
+  "DELETE FROM Organigramme;\n" + LOOP + "SELECT COUNT(*) FROM r;",
+]) check(`interrompue : ${text.slice(0, 110)}`, /^Requête interrompue/.test(await ask(text)));
+check("base retrouvée après interruption", [await ask(COUNT), far.tables().at(-1).rows.length], [8, 8]);
+await far.run("ROLLBACK;");
+check("transaction retrouvée aussi", await ask(COUNT), 7);
+await far.reset();
+check("à part : réinitialisation", await ask(COUNT), 6);
+check("un exécutant neuf par interruption", workers, 6);
+await ask(LOOP + "SELECT COUNT(*) FROM r;");
+check("rien de rejoué après réinitialisation", await ask(COUNT), 6);
+far.close();
+check("base illisible : erreur transmise", await connect(spawn, { mode: "sql", dataScript: "CREATE TABLE;" }, 700).then(() => "", (e) => e.message !== ""));
 
 // ── Site généré ──
 if (process.argv[2]) {
