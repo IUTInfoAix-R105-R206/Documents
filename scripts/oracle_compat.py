@@ -16,7 +16,7 @@ interdit les fonctions non déterministes, que sql.js ne sait pas déclarer) :
     - opérateurs binaires + - / || → ORA_ADD, ORA_SUB, ORA_DIV, ORA_CONCAT, en respectant
       les priorités (|| > * / % > + -), l'associativité à gauche et le moins unaire ;
     - fonctions Oracle → ORA_<NOM>(…) avec arguments optionnels complétés (NVL, NVL2,
-      MOD, LPAD, RPAD, INITCAP, SUBSTR, INSTR, TO_NUMBER, TO_CHAR, TO_DATE, ADD_MONTHS,
+      MOD, LPAD, RPAD, INITCAP, SUBSTR, INSTR, REGEXP_LIKE, TO_NUMBER, TO_CHAR, TO_DATE, ADD_MONTHS,
       MONTHS_BETWEEN, LAST_DAY, TRUNC) ; DECODE → CASE ; GREATEST / LEAST → MAX / MIN
       scalaires ; EXTRACT(YEAR FROM d) → ORA_EXTRACT('YEAR', d) ;
     - SYSDATE → ORA_SYSDATE() ; littéral DATE '…' → '…' ; '' → NULL (Oracle) ;
@@ -73,6 +73,7 @@ FUNCTIONS = {
     "INITCAP": ("ORA_INITCAP", 1, 1, ()),
     "SUBSTR": ("ORA_SUBSTR", 2, 3, ("NULL",)),
     "INSTR": ("ORA_INSTR", 2, 4, ("1", "1")),
+    "REGEXP_LIKE": ("ORA_REGEXP_LIKE", 2, 3, ("NULL",)),
     "TO_NUMBER": ("ORA_TO_NUMBER", 1, 1, ()),
     "TO_CHAR": ("ORA_TO_CHAR", 1, 2, ("NULL",)),
     "TO_DATE": ("ORA_TO_DATE", 1, 2, ("NULL",)),
@@ -1211,6 +1212,136 @@ def ora_substr(s, p, length):
     return r or None
 
 
+# REGEXP_LIKE : le motif d'Oracle (POSIX étendu, plus \d \w \s) est réécrit dans le
+# sous-ensemble commun aux moteurs de Python et de JavaScript.
+_RX_LETTER = "A-Za-zÀ-ÖØ-öø-ɏ"
+_RX_PUNCT = r"!-\/:-@\[-`{-~"
+_RX_CLASSES = {
+    "alpha": _RX_LETTER, "digit": "0-9", "alnum": "0-9" + _RX_LETTER,
+    "upper": "A-ZÀ-ÖØ-Þ", "lower": "a-zß-öø-ÿ", "space": r" \t\n\r\f\v", "blank": r" \t",
+    "punct": _RX_PUNCT, "xdigit": "0-9A-Fa-f",
+}
+_RX_PERL = {"d": "0-9", "w": "0-9_" + _RX_LETTER, "s": r" \t\n\r\f\v"}
+_RX_ALNUM = re.compile(r"[A-Za-z0-9]")
+_RX_CLASS = re.compile(r"\[:([^:\]]*):\]")
+_RX_QUANT = re.compile(r"\{([0-9]+)(,([0-9]*))?\}")
+_RX_SPECIAL = "!\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"
+
+
+def _rx_literal(ch):
+    return "\\" + ch if ch in _RX_SPECIAL else ch
+
+
+def _rx_bracket(p, i):
+    """Expression entre crochets ouverte en p[i] : (texte réécrit, indice suivant)."""
+    out, i = "[", i + 1
+    if p[i:i + 1] == "^":
+        out, i = "[^", i + 1
+    first = True
+    while True:
+        ch = p[i:i + 1]
+        if not ch:
+            raise OracleError("ORA-12726: unmatched bracket in regular expression")
+        if ch == "]" and not first:
+            return out + "]", i + 1
+        first = False
+        m = _RX_CLASS.match(p, i)
+        if m:
+            if m.group(1) not in _RX_CLASSES:
+                raise OracleError("ORA-12729: invalid character class in regular expression")
+            out += _RX_CLASSES[m.group(1)]
+            i = m.end()
+            continue
+        hi = p[i + 2:i + 3]
+        if p[i + 1:i + 2] == "-" and hi and hi != "]":
+            if ord(hi) < ord(ch):
+                raise OracleError("ORA-12728: invalid range in regular expression")
+            out += _rx_literal(ch) + "-" + _rx_literal(hi)
+            i += 3
+            continue
+        out += _rx_literal(ch)
+        i += 1
+
+
+def _rx_translate(p, dot_all, multiline, extended):
+    out, i, opened, groups, atom = "", 0, 0, 0, False
+    while i < len(p):
+        ch = p[i]
+        quant = None
+        if ch in "*+?":
+            quant, i = ch, i + 1
+        elif ch == "{" and _RX_QUANT.match(p, i):
+            m = _RX_QUANT.match(p, i)
+            if m.group(3) and int(m.group(3)) < int(m.group(1)):
+                raise OracleError("ORA-12728: invalid range in regular expression")
+            quant, i = m.group(0), m.end()
+        if quant:
+            if not atom:
+                raise OracleError("REGEXP_LIKE : "
+                                  "quantificateur sans élément à répéter (non simulé)")
+            if p[i:i + 1] == "?":
+                quant, i = quant + "?", i + 1
+            out, atom = out + quant, False
+            continue
+        i += 1
+        atom = True
+        if extended and ch in " \t\n\r":
+            continue
+        if ch == "[":
+            text, i = _rx_bracket(p, i - 1)
+            out += text
+        elif ch == "\\":
+            nxt = p[i:i + 1]
+            i += 1
+            if nxt and nxt in "123456789":
+                if int(nxt) > groups:
+                    raise OracleError("ORA-12727: invalid back reference in regular expression")
+                out += f"(?:\\{nxt})"
+            elif nxt and nxt.lower() in _RX_PERL:
+                out += ("[" if nxt.islower() else "[^") + _RX_PERL[nxt.lower()] + "]"
+            else:
+                out += _rx_literal(nxt or ch)
+        elif ch == ".":
+            out += r"[\s\S]" if dot_all else r"[^\n]"
+        elif ch == "^":
+            out, atom = out + (r"(?<![^\n])" if multiline else r"(?<![\s\S])"), False
+        elif ch == "$":
+            out, atom = out + (r"(?![^\n])" if multiline else r"(?![\s\S])"), False
+        elif ch == "(":
+            out, opened, groups, atom = out + "(", opened + 1, groups + 1, False
+        elif ch == ")":
+            if not opened:
+                raise OracleError("ORA-12725: unmatched parentheses in regular expression")
+            out, opened = out + ")", opened - 1
+        elif ch == "|":
+            out, atom = out + "|", False
+        else:
+            out += _rx_literal(ch)
+    if opened:
+        raise OracleError("ORA-12725: unmatched parentheses in regular expression")
+    return out
+
+
+def ora_regexp_like(s, pattern, options):
+    """1 si une partie de s correspond au motif, 0 sinon (NULL si s ou le motif est NULL)."""
+    if s is None or pattern is None:
+        return None
+    ignore_case = dot_all = multiline = extended = False
+    for opt in "" if options is None else _text(options):
+        if opt in "ic":
+            ignore_case = opt == "i"
+        elif opt == "n":
+            dot_all = True
+        elif opt == "m":
+            multiline = True
+        elif opt == "x":
+            extended = True
+        else:
+            raise OracleError("ORA-01760: illegal argument for function")
+    source = _rx_translate(_text(pattern), dot_all, multiline, extended)
+    return int(re.search(source, _text(s), re.IGNORECASE if ignore_case else 0) is not None)
+
+
 def ora_instr(s, sub, pos, occ):
     if s is None or sub is None or pos is None or occ is None:
         return None
@@ -1794,6 +1925,7 @@ ORACLE_FUNCTIONS = {
     "ORA_CAST_DATE": ora_cast_date, "ORA_AS_DATE": ora_as_date,
     "ORA_AS_NUM": ora_as_num, "ORA_HOUR_TEXT": ora_hour_text,
     "ORA_DATE_TEXT": ora_date_text, "ORA_NOT_DATE": ora_not_date,
+    "ORA_REGEXP_LIKE": ora_regexp_like,
 }
 
 
