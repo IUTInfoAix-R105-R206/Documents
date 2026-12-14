@@ -174,6 +174,7 @@ R2 := PROJECTION (R1 / numAv, nomAv)</pre>
       <tr><td>PROJECTION</td><td>PROJECTION (R / attr1, attr2, …)</td></tr>
       <tr><td>RENOMMAGE</td><td>RENOMMAGE (R / ancien -&gt; nouveau, …) (ou →)</td></tr>
       <tr><td>UNION · INTERSECTION · DIFFÉRENCE</td><td>UNION (R1, R2)</td></tr>
+      <tr><td>PRODUIT</td><td>PRODUIT (R1, R2)</td></tr>
       <tr><td>JOINTURE</td><td>JOINTURE (R1, R2 / attrG <em>op</em> attrD)</td></tr>
       <tr><td>JOINTURE_NATURELLE</td><td>JOINTURE_NATURELLE (R1, R2)</td></tr>
       <tr><td>DIVISION</td><td>DIVISION (R1, R2)</td></tr>
@@ -183,6 +184,7 @@ R2 := PROJECTION (R1 / numAv, nomAv)</pre>
       <code>&lt;=</code> (ou <code>≤</code>) <code>&gt;=</code> (ou <code>≥</code>) ; connecteurs <code>ET</code> / <code>OU</code> / <code>NON</code> ;
       chaînes entre apostrophes <code>'TEXTE'</code> ; heures <code>HH:MM</code> ;
       comparaison entre deux attributs (<code>adresse = villeDep</code>) ;
+      une condition peut continuer à la ligne après <code>ET</code> ou <code>OU</code> ;
       commentaire <code>--</code> en fin de ligne ; noms de relations du type
       <code>R1</code>, <code>R2.1</code>, <code>R'4.1</code>, chacun affecté une seule fois. Opérateurs en <strong>MAJUSCULES</strong>, avec ou sans accent
       (<code>SÉLECTION</code> ou <code>SELECTION</code>).

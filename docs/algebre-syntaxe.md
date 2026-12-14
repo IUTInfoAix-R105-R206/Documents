@@ -15,6 +15,13 @@ R1 := SELECTION (Avion / capacite > 350)
 R2 := PROJECTION (R1 / numAv, nomAv)
 ```
 
+Une condition peut continuer à la ligne après `ET` ou `OU` :
+
+```
+R1 := SELECTION (Avion / capacite > 350 ET
+                         localisation = 'NICE')
+```
+
 ## Règles lexicales
 
 | Élément            | Forme                              | Exemple                     |
@@ -52,6 +59,7 @@ Sont **rejetés** (avec message d'aide) : les opérateurs en minuscules (`sélec
 | `UNION` | `UNION (R1, R2)` | union ensembliste (relations compatibles) |
 | `INTERSECTION` | `INTERSECTION (R1, R2)` | intersection ensembliste |
 | `DIFFERENCE` | `DIFFERENCE (R1, R2)` | différence ensembliste |
+| `PRODUIT` | `PRODUIT (R1, R2)` | produit cartésien : chaque tuple de `R1` avec chaque tuple de `R2` (un attribut de même nom apparaît **deux fois**) |
 | `JOINTURE` | `JOINTURE (R1, R2 / aG op aD [ET ...])` | thêta-jointure : **concatène** les schémas (un attribut de même nom apparaît **deux fois**) |
 | `JOINTURE_NATURELLE` | `JOINTURE_NATURELLE (R1, R2)` | jointure naturelle : sur **tous** les attributs de même nom, gardés **une seule** fois |
 | `DIVISION` | `DIVISION (dividende, diviseur)` | division relationnelle (attributs du diviseur inférés par nom) |
@@ -83,6 +91,6 @@ R3 := PROJECTION (R2 / numPil)
 
 - `opérateur « sélection » : écrivez-le en majuscules : SÉLECTION (ou SELECTION)`
 - `relation « R15.3 » déjà définie ligne 3 : donnez un nouveau nom à chaque relation`
-- `attribut « numPil » ambigu (présent 2 fois, typiquement après une JOINTURE)…`
+- `attribut « numPil » ambigu (présent 2 fois, typiquement après une JOINTURE ou un PRODUIT)…`
 - `UNION impossible : N attribut(s) à gauche mais M à droite`
 - `relation « Rx » non définie`

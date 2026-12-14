@@ -296,5 +296,20 @@ check("après une sous-requête sœur -> colonnes de Voyage seulement (pas Clien
 r = suggest("sql", "SELECT * FROM Voyage WHERE idV IN (SELECT numCl FROM Client WHERE n", SCHEMA, true);
 check("dans la sous-requête -> colonnes de Client visibles", labels(r).includes("NOM"));
 
+// ── Produit cartésien et condition sur plusieurs lignes ──
+check("R1 := PROD -> PRODUIT", labels(suggest("algebra", "R1 := PROD", SCHEMA))[0] === "PRODUIT");
+check("1re relation PRODUIT -> ', '", algebraAcceptSuffix("PRODUIT(", "table") === ", ");
+check("2e relation PRODUIT -> rien", algebraAcceptSuffix("PRODUIT(A, ", "table") === "");
+check("schéma d'un PRODUIT : attributs des deux relations",
+  eq(contextAttributes("R1 := PRODUIT (Client, Voyage)\nR2 := PROJECTION (R1 / ", SCHEMA),
+    [...SCHEMA.columns.Client, ...SCHEMA.columns.Voyage]));
+check("condition continuée à la ligne -> attribut",
+  eq(labels(suggest("algebra", "R1 = SÉLECTION (Voyage / villeArr = 'X' ET\n  v", SCHEMA)), ["VILLEARR"]));
+check("ligne vide dans une condition -> attributs, pas de nom de relation",
+  labels(suggest("algebra", "R1 = SÉLECTION (Voyage / villeArr = 'X' ET\n  ", SCHEMA, true)).includes("VILLEARR"));
+check("relation définie sur plusieurs lignes -> ses attributs",
+  eq(contextAttributes("R0 = PROJECTION (Voyage / idV, villeArr)\nR1 = SÉLECTION (R0 / idV = 1 ET\n villeArr = 'X')\nR2 = PROJECTION (R1 / ", SCHEMA),
+    ["idV", "villeArr"]));
+
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);
 process.exit(fail === 0 ? 0 : 1);

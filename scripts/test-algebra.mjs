@@ -119,6 +119,26 @@ error("affectation en double, casse et accents ignorés",
   "déjà définie ligne 1");
 error("primes distincts mais même nom refusé", "R'1 = Pilote\nR'1 = Vol", "« R'1 » déjà définie");
 
+// ── Produit cartésien ──
+check("PRODUIT : attributs des deux relations",
+  (() => { try { return compileAlgebra("R1 = PRODUIT (Pilote, Avion)", CATALOG).finalSchema.length === 8; } catch { return false; } })());
+check("PRODUIT coloré", highlightAlgebra("R1 = PRODUIT (A, B)").includes("PRODUIT</span>"));
+error("PRODUIT : attribut en double ambigu",
+  "R1 = PRODUIT (Pilote, Vol)\nR2 = PROJECTION (R1 / numPil)", "ambigu");
+error("PRODUIT en minuscules", "R1 = produit (Pilote, Vol)", "écrivez-le en majuscules : PRODUIT");
+
+// ── Condition sur plusieurs lignes (coupée après ET ou OU) ──
+for (const op of ["ET", "OU"]) same(`condition coupée après ${op}`,
+  `R1 = SELECTION (Avion / capacite > 350 ${op}\n   localisation = 'NICE')`,
+  `R1 = SELECTION (Avion / capacite > 350 ${op} localisation = 'NICE')`);
+same("condition coupée après ET, avec commentaire",
+  "R1 = SELECTION (Avion / capacite > 350 ET -- grands avions\n\n   localisation = 'NICE')",
+  "R1 = SELECTION (Avion / capacite > 350 ET localisation = 'NICE')");
+same("jointure coupée après ET",
+  "R1 = JOINTURE (Pilote, Vol / numPil = numPil ET\n adresse = villeDep)",
+  "R1 = JOINTURE (Pilote, Vol / numPil = numPil ET adresse = villeDep)");
+error("deux affectations sur une ligne toujours refusées", "R1 = Avion R2 = Vol", "fin de ligne attendue");
+
 // ── Coloration ──
 const hl = highlightAlgebra("R1 = SÉLECTION (Avion / capacite != 350) -- c");
 check("coloration : SÉLECTION mot-clé", hl.includes('<span class="tok-keyword">SÉLECTION</span>'), hl);
