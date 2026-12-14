@@ -83,6 +83,20 @@ function tablesPanel(workspace, actions) {
   return { node: panel("sandbox-tables", "Tables", actions, [list]), refresh };
 }
 
+// Masque ou affiche le panneau des tables ; le choix est gardé d'une visite à l'autre.
+function tablesToggle(node, key) {
+  node.id = "tables";
+  const toggle = button("", () => { show(node.hidden); storage.set(key, node.hidden ? "1" : "0"); },
+    "", { "aria-controls": node.id });
+  function show(visible) {
+    node.hidden = !visible;
+    toggle.textContent = visible ? "Masquer les tables" : "Afficher les tables";
+    toggle.setAttribute("aria-expanded", String(visible));
+  }
+  show(storage.get(key) !== "1");
+  return toggle;
+}
+
 // ── Éditeur ─────────────────────────────────────────────────────────────────
 
 function createEditor({ algebra, key, getSchema, onRun }) {
@@ -183,6 +197,7 @@ function build(root, config, workspace) {
         el("span", { class: "bar-label", text: config.title }),
       ]),
       el("div", { class: "bar-tools" }, [
+        tablesToggle(tables.node, key("tables-hidden")),
         zoomButtons(key("zoom")),
         button("Enregistrer", () => downloadText(config.id + extension, editor.textarea.value)),
         button("Reprendre un fichier", () => picker.click()),

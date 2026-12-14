@@ -47,6 +47,8 @@ body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
   .sandbox { grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr); }
   .sandbox-tables { grid-area: 1 / 1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
   .sandbox-work { grid-area: 1 / 2; }
+  .sandbox:has(> .sandbox-tables[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .sandbox:has(> .sandbox-tables[hidden]) .sandbox-work { grid-area: 1 / 1; }
 }
 .sandbox-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 
