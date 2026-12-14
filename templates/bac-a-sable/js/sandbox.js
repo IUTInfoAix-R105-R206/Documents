@@ -194,6 +194,7 @@ function build(root, config, workspace) {
     else if (step.error !== undefined) result.replaceChildren(errorBox(step.error));
     else if (step.rows) result.replaceChildren(renderTable(step));
     else result.replaceChildren(renderSteps(steps)); // « ✓ INSERT … »
+    result.scrollTop = 0;
     if (!algebra) tables.refresh(); // en algèbre, les données ne changent jamais
   });
   const editor = createEditor({ algebra, key: key("text"), getSchema: workspace.schema, onRun: run });
@@ -213,7 +214,7 @@ function build(root, config, workspace) {
     editor.setText(text);
   });
 
-  root.replaceChildren(
+  root.replaceChildren(el("div", { class: "page" }, [
     el("header", { class: "bar" }, [
       el("h1", {}, [
         el("span", { class: "bar-module", text: module }), el("span", { text: name }),
@@ -238,7 +239,7 @@ function build(root, config, workspace) {
       ? "Essais libres : rien n'est noté ni envoyé."
       : "Essais libres : rien n'est noté ni envoyé. La base garde vos modifications jusqu'à la réinitialisation ou au rechargement de la page.")
       + " Base des cours de Mickaël Martin-Nevot. Contenu sous licence CC BY-NC-SA." }),
-  );
+  ]));
   editor.textarea.focus();
 }
 

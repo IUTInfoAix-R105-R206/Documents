@@ -43,10 +43,17 @@ body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
 
 /* Colonnes */
 .sandbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: start; }
+/* Deux colonnes : elles remplissent la fenêtre et finissent au même niveau ; tables et résultat
+   défilent dans leur panneau. Fenêtre très basse : la page entière défile. */
 @container (min-width: 56rem) {
-  .sandbox { grid-template-columns: 25rem minmax(0, 1fr); }
-  .sandbox-tables { grid-area: 1 / 1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
-  .sandbox-work { grid-area: 1 / 2; }
+  .page { display: flex; flex-direction: column; height: 100vh; min-height: 34rem; }
+  .sandbox { flex: 1; min-height: 0; grid-template-columns: 25rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; padding-bottom: .8rem; }
+  .sandbox-tables { grid-area: 1 / 1; display: flex; flex-direction: column; min-height: 0; }
+  .sandbox-work { grid-area: 1 / 2; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  .result-panel { display: flex; flex-direction: column; min-height: 0; }
+  .tables-list, .result-body { flex: 1; min-height: 0; overflow-y: auto; }
+  .editor-panel .q-input { max-height: 50vh; }
+  .sandbox-footer { padding-bottom: .8rem; }
   /* Replié : une bande verticale à la place du panneau. */
   .sandbox:has(> .collapsed) { grid-template-columns: auto minmax(0, 1fr); }
   .collapsed .panel-head { padding: .4rem; border-bottom: 0; }
