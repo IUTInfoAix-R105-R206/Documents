@@ -1,14 +1,21 @@
 // test-bac-a-sable.mjs - bacs à sable en algèbre (CM2, R1.05) et en SQL (CM5, R2.06) :
 // chargement des bases, puis exécution libre avec état conservé (workspace.js).
 //   node scripts/test-bac-a-sable.mjs
-import { Session } from "../templates/web-td/js/oracle-session.js";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
+// Modules réunis dans un même dossier, comme dans le site généré.
+const JS = mkdtempSync(join(tmpdir(), "bac-a-sable-"));
+for (const dir of ["web-td", "bac-a-sable"]) cpSync(join(ROOT, "templates", dir, "js"), JS, { recursive: true });
+process.on("exit", () => rmSync(JS, { recursive: true, force: true }));
+const { Session } = await import(join(JS, "oracle-session.js"));
+const { createWorkspace } = await import(join(JS, "workspace.js"));
+
 const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
 const data = (db) => readFileSync(join(ROOT, "docs/shared/data", db, "oracle.sql"), "utf8");
 
@@ -31,6 +38,71 @@ for (const [db, want] of Object.entries(ROWS)) {
   check(`${db} : lignes par table`, Object.fromEntries(Object.entries(session.state()).map(([t, r]) => [t, r.length])), want);
   session.close();
 }
+
+// ── Algèbre : expressions du CM2 ──
+const alg = createWorkspace(SQL, { mode: "algebra", dataScript: data("cm2-etudiants") });
+const last = (text) => { const steps = alg.run(text); check(`une seule étape : ${text}`, steps.length, 1); return steps[0]; };
+for (const [text, rows] of [
+  ["R1 = SÉLECTION (Etudiant / annee < 3)", 3],
+  ["R1 = PROJECTION (Etudiant / nom)", 5], // sans doublons, comme en TD
+  ["R1 = UNION (Etudiant, Stagiaire)", 7],
+  ["R1 = DIFFÉRENCE (Etudiant, Stagiaire)", 3],
+  ["R1 = INTERSECTION (Etudiant, Stagiaire)", 3],
+  ["R1 = PRODUIT (Stagiaire, Societe)", 16],
+  ["R1 = JOINTURE (Societe, Personnel / idS = idS)", 7],
+  ["R1 = SÉLECTION (Etudiant / annee < 3 ET\n prenom = 'Lulu')", 0],
+  ["R1 = SÉLECTION (Etudiant / annee < 3 OU\n prenom = 'Lulu')", 5],
+  ["R1 = SÉLECTION (Etudiant / NON sexe = 'M')", 1],
+  ["R1 = SÉLECTION (Etudiant / dateN > '1982-01-01')", 3],
+  ["R1 = Etudiant", 6],
+]) {
+  const step = last(text);
+  check(text, step.error ?? step.rows.length, rows);
+}
+const ren = last("R1 = RENOMMAGE (Etudiant / nom → patronyme)");
+check("RENOMMAGE : 6 lignes, colonne patronyme", [ren.rows.length, ren.cols[1]], [6, "patronyme"]);
+const div = last("R0 = SÉLECTION (Etudiant / prenom = 'Lulu')\nR1 = PROJECTION (R0 / idE)\n" +
+  "R2 = PROJECTION (Convention / idS, idE)\nR3 = DIVISION (R2, R1 / idE, idE)");
+check("DIVISION du CM2", div.rows.map((r) => r[0]).sort((a, b) => a - b), [8, 34]);
+check("ligne isolée : R1 non définie", /« R1 » non définie/.test(last("R2 = PROJECTION (R1 / nom)").error));
+check("erreur avec numéro de ligne", /^Ligne 2 : /.test(last("R1 = Etudiant\nR2 = PROJECTION (R1 / ville)").error));
+check("apostrophe non fermée (algèbre)", /non terminée/.test(last("R1 = SÉLECTION (Etudiant / nom = 'Du").error));
+check("texte vide : rien à montrer", alg.run("  \n "), []);
+check("algèbre : tables et types", alg.tables().map((t) => [t.name, t.kind, t.rows.length]),
+  [["Etudiant", "table", 6], ["Societe", "table", 4], ["Personnel", "table", 7], ["Convention", "table", 8], ["Stagiaire", "table", 4]]);
+
+// ── SQL : l'état est conservé entre deux exécutions ──
+const ws = createWorkspace(SQL, { mode: "sql", dataScript: data("cm5-conventions") });
+const value = (text) => { const s = ws.run(text).pop(); return s.error ?? s.rows[0][0]; };
+const names = () => ws.tables().map((t) => t.name);
+const COUNT = "SELECT COUNT(*) FROM Etudiant;";
+const INSERT = "INSERT INTO Etudiant (idE, nom) VALUES (99, 'Nouveau');";
+const START = ["Etudiant", "Societe", "Personnel", "Convention", "Organigramme"];
+check("tables au départ", names(), START);
+check("colonnes d'une table", ws.tables()[1].cols, ["idS", "nom", "raisonS", "activite", "adresse"]);
+ws.run(INSERT);
+check("INSERT puis SELECT", value(COUNT), 7);
+check("la liste des tables suit", ws.tables()[0].rows.length, 7);
+check("lire les tables ne valide pas la transaction", (ws.run("ROLLBACK;"), value(COUNT)), 6);
+ws.run(INSERT + "\nCOMMIT;"); ws.run("ROLLBACK;");
+check("COMMIT conservé", value(COUNT), 7);
+ws.reset();
+check("réinitialisation", value(COUNT), 6);
+ws.run("DROP TABLE Organigramme;\nCREATE VIEW Riches AS SELECT nom FROM Personnel WHERE salaire > 3000;");
+check("table supprimée, vue ajoutée", ws.tables().map((t) => [t.name, t.kind]).slice(-2), [["Convention", "table"], ["Riches", "view"]]);
+check("schéma pour la complétion", ws.schema().columns.Riches.map((c) => c.toUpperCase()), ["NOM"]);
+ws.reset();
+check("tables d'origine après réinitialisation", names(), START);
+check("une erreur n'arrête pas la suite", ws.run(`SELECT x FROM Societe;\n${COUNT}`).map((s) => !!s.error), [true, false]);
+check("apostrophe non fermée (SQL)", !!ws.run("SELECT 'a").pop().error);
+check("texte quelconque", !!ws.run("bonjour tout le monde").pop().error);
+check("requête sans fin interrompue",
+  /interrompue/i.test(ws.run("WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r) SELECT n FROM r;").pop().error));
+check("base utilisable après une interruption", value(COUNT), 6);
+check("ROWNUM : explication", /FETCH FIRST/.test(ws.run("SELECT * FROM Personnel WHERE ROWNUM < 3;").pop().error));
+check("contrainte du CM5", /ORA-02290/.test(ws.run("INSERT INTO Etudiant (idE, nom, tel) VALUES (99, 'X', 'abc');").pop().error));
+check("schema() : forme de getSchema()", Object.keys(ws.schema()), ["tables", "columns", "allColumns"]);
+check("DESC", ws.run("DESC Societe").pop().rows.length, 5);
 
 console.log(`${pass}/${pass + fail} OK - bacs à sable`);
 process.exit(fail === 0 ? 0 : 1);
