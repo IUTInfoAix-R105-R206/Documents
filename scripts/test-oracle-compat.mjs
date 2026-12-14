@@ -51,6 +51,8 @@ const FIXTURES = [
   "SELECT n FROM t GROUP BY n HAVING COUNT(*) >= 2; UPDATE t SET a = 1, b = 2 WHERE a = 3",
   "SELECT h FROM Vol WHERE h >= '18:00' AND '18h' < V.h AND h NOT BETWEEN '18' AND '20' AND ville = 'PARIS' AND a || '18' = 'x'",
   "UPDATE t SET h = '18:00' WHERE h = '19:00' AND (SELECT MAX(h) FROM t) = '20:00' AND h IN ('18', '19') AND '18' = '18'",
+  "SELECT h FROM Vol WHERE h LIKE '%18:%' OR V.h NOT LIKE '18%' AND UPPER(nom) LIKE 'A%' OR h IN ('18:30', '19h') AND h NOT IN ('18:00')",
+  "SELECT h FROM Vol WHERE n IN ('18', '19') AND n IN (18, 19) AND h IN (SELECT h FROM t WHERE h LIKE 'x') AND v IN ('PARIS', '18:00')",
   // Littéraux, SYSDATE, chaîne vide, concaténation
   "SELECT SYSDATE, SYSDATE - 1, DATE '2004-06-01', '' , nom || '' || prenom, 'O''NEIL' || NULL FROM DUAL",
   "SELECT a || b || c, (a || b) || c, a || (b + 1) FROM t WHERE x = '' OR y <> ''",
@@ -191,6 +193,9 @@ const CALLS = [
   ["ORA_AS_DATE", 18], ["ORA_AS_DATE", null],
   ["ORA_HOUR_TEXT", "18:00", "2026-12-01 18:30:00"], ["ORA_HOUR_TEXT", "18", 5], ["ORA_HOUR_TEXT", "18h", 5],
   ["ORA_HOUR_TEXT", "18", "19"], ["ORA_HOUR_TEXT", "18", null],
+  ["ORA_DATE_TEXT", "2026-12-01 18:30:00"], ["ORA_DATE_TEXT", "2026-12-01"], ["ORA_DATE_TEXT", 5], ["ORA_DATE_TEXT", null],
+  ["ORA_NOT_DATE", "2026-12-01 18:30:00", "18:30"], ["ORA_NOT_DATE", "PARIS", "18:30"], ["ORA_NOT_DATE", null, "18:30"],
+  ["ORA_SUBSTR", "2026-12-01 18:30:00", 1, 2], ["ORA_CONCAT", "le ", "2026-12-01 18:30:00"], ["ORA_SUBSTR", "2026-12-01", 1, 4],
   ["ORA_AS_NUM", 18], ["ORA_AS_NUM", 1.5], ["ORA_AS_NUM", " 18 "], ["ORA_AS_NUM", "18:30"], ["ORA_AS_NUM", "2004-04-05"], ["ORA_AS_NUM", null],
   ["ORA_EXTRACT", "YEAR", "2004-04-05"], ["ORA_EXTRACT", "MONTH", "2004-04-05"], ["ORA_EXTRACT", "DAY", "2004-04-05"],
   ["ORA_EXTRACT", "HOUR", "2004-04-05 10:00:00"], ["ORA_EXTRACT", "YEAR", 2004], ["ORA_EXTRACT", "YEAR", null],

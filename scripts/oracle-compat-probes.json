@@ -424,6 +424,54 @@
       "sql": "SELECT numVol FROM Vol WHERE TO_CHAR(numVol) = 5"
     },
     {
+      "id": "time-like",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep LIKE '%18:%'"
+    },
+    {
+      "id": "time-not-like",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep NOT LIKE '18%'"
+    },
+    {
+      "id": "time-in-texts",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep IN ('18:30', '19:00')"
+    },
+    {
+      "id": "time-substr",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE SUBSTR(heureDep, 1, 2) >= '18'"
+    },
+    {
+      "id": "time-instr",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE INSTR(heureDep, ':') > 0"
+    },
+    {
+      "id": "time-concat",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT DISTINCT 'x' || SUBSTR(heureDep, 1, 2) FROM Vol"
+    },
+    {
+      "id": "time-to-date-again",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE TO_DATE(heureDep, 'HH24:MI') >= TO_DATE('18', 'HH24')"
+    },
+    {
+      "id": "time-text-default",
+      "db": "airbase",
+      "nls": "default",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep >= '18:00'"
+    },
+    {
       "id": "time-compared-to-text",
       "db": "airbase",
       "sql": "SELECT numVol FROM Vol WHERE heureDep >= '18:00'"
