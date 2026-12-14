@@ -9,6 +9,7 @@ INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (103, 'DUVAL', 'MAR
 INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (104, 'MARTIN', 'PARIS', 6000);
 INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (105, 'LAMBERT', 'NICE', 4500);
 INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (106, 'LEROY', 'LYON', 5500);
+INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (107, 'MOREAU', 'PARIS', 5000);
 INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (204, 'DURAND', 'BORDEAUX', 7000);
 INSERT INTO Pilote (numPil, nomPil, adresse, salaire) VALUES (300, 'RICHARD', 'TOULOUSE', 5000);
 
@@ -36,3 +37,5 @@ INSERT INTO Vol (numVol, numPil, numAv, villeDep, villeArr, heureDep, heureArr) 
 INSERT INTO Vol (numVol, numPil, numAv, villeDep, villeArr, heureDep, heureArr) VALUES (13, 104, 100, 'NICE', 'LYON', '11:00', '12:15');
 INSERT INTO Vol (numVol, numPil, numAv, villeDep, villeArr, heureDep, heureArr) VALUES (14, 105, 101, 'NICE', 'BORDEAUX', '17:00', '18:30');
 INSERT INTO Vol (numVol, numPil, numAv, villeDep, villeArr, heureDep, heureArr) VALUES (15, 204, 105, 'BREST', 'LYON', '14:00', '16:00');
+INSERT INTO Vol (numVol, numPil, numAv, villeDep, villeArr, heureDep, heureArr) VALUES (16, 102, 102, 'NICE', 'PARIS', '11:00', '12:15');
+INSERT INTO Vol (numVol, numPil, numAv, villeDep, villeArr, heureDep, heureArr) VALUES (17, 102, 102, 'NICE', 'PARIS', '18:00', '19:15');
