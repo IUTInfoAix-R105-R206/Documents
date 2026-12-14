@@ -10,7 +10,7 @@
 # PRÉ-REQUIS (une fois) : créer un secret « PUBLISH_TOKEN » dans ce dépôt
 # (Settings > Secrets and variables > Actions), contenant un jeton d'accès (PAT)
 # autorisé en écriture (Contents: write) sur les dépôts
-# IUTInfoAix-R105/TD1, /TD2, /TD6, /TD7 :
+# IUTInfoAix-R105/TD1 à /TD7 et /BacASable (PUBLISH_TOKEN_R206 : IUTInfoAix-R206) :
 #   - PAT classique avec le scope « repo », OU
 #   - PAT fine-grained limité à ces dépôts avec « Contents: Read and write ».
 # Sans ce secret, le job échoue avec un message explicite.
@@ -150,3 +150,26 @@ jobs:
           clone TD4 /tmp/R206-TD4; publish "TD4 (SQL)"  publish-web-r206-td4 WEB_R206_TD4_REPO=/tmp/R206-TD4
           clone TD5 /tmp/R206-TD5; publish "TD5 (SQL)"  publish-web-r206-td5 WEB_R206_TD5_REPO=/tmp/R206-TD5
           clone TD6 /tmp/R206-TD6; publish "TD6 (SQL)"  publish-web-r206-td6 WEB_R206_TD6_REPO=/tmp/R206-TD6
+
+      # Étape à part, après les TD : un dépôt absent ou un jeton non autorisé donne un
+      # avertissement et n'empêche ni les TD ni l'autre bac à sable d'être publiés.
+      - name: Publier les bacs à sable
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          PUBLISH_TOKEN_R206: ${{ secrets.PUBLISH_TOKEN_R206 }}
+          DRY_RUN: ${{ (inputs.dry_run && '1') || '0' }}
+        run: |
+          set -uo pipefail
+          printf '\n### Bacs à sable\n' >> "$GITHUB_STEP_SUMMARY"
+          sandbox() {  # <organisation> <jeton> <r105|r206> <variable du Makefile>
+            local dest="/tmp/bac-$3"
+            if git clone "https://x-access-token:$2@github.com/$1/BacASable.git" "$dest" \
+               && make "publish-bac-a-sable-$3" "$4=$dest" 2>&1 | tail -4; then
+              echo "- $1/BacASable : OK" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::$1/BacASable non publié (dépôt absent, jeton sans accès en écriture ou génération en échec)."
+              echo "- $1/BacASable : **non publié**" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          sandbox IUTInfoAix-R105 "$PUBLISH_TOKEN"      r105 BAC_R105_REPO
+          sandbox IUTInfoAix-R206 "$PUBLISH_TOKEN_R206" r206 BAC_R206_REPO
