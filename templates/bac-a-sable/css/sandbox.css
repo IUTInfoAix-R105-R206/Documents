@@ -43,8 +43,8 @@ body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
 
 /* Colonnes */
 .sandbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: start; }
-@container (min-width: 44rem) {
-  .sandbox { grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr); }
+@container (min-width: 56rem) {
+  .sandbox { grid-template-columns: 25rem minmax(0, 1fr); }
   .sandbox-tables { grid-area: 1 / 1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
   .sandbox-work { grid-area: 1 / 2; }
   .sandbox:has(> .sandbox-tables[hidden]) { grid-template-columns: minmax(0, 1fr); }
@@ -105,7 +105,9 @@ body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
 .table-head::before { content: "▸"; color: var(--accent); font-weight: 400; transition: transform .12s; }
 .table-item[open] .table-head::before { transform: rotate(90deg); }
 .table-count { font-family: var(--sans); margin-left: auto; color: var(--muted); font-weight: 400; font-size: .82rem; white-space: nowrap; }
-.table-cols { display: block; padding-left: 1.15rem; color: var(--muted); font-size: .88rem; line-height: 1.5; }
+/* Une seule ligne par table fermée, pour des blocs de même hauteur ; table ouverte : liste entière. */
+.table-cols { display: block; padding-left: 1.15rem; color: var(--muted); font-size: .84rem; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table-item[open] .table-cols { white-space: normal; }
 .table-cols u { text-underline-offset: .18em; color: var(--ink); }
 .sandbox .table-item .table-wrap, .sandbox .table-item .sql-error { margin: .1rem .9rem .8rem; max-width: calc(100% - 1.8rem); }
 .sandbox .table-item .result-table { font-size: .8rem; }
