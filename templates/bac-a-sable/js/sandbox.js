@@ -60,8 +60,8 @@ function columnsNode(table) {
   return node;
 }
 
-function tablesPanel(workspace, actions) {
-  const list = el("div");
+function tablesPanel(workspace, key, actions) {
+  const list = el("div", { class: "tables-list" });
   const open = new Set(); // tables dépliées, conservées d'une exécution à l'autre
   function refresh() {
     list.replaceChildren(...workspace.tables().map((t) => {
@@ -80,20 +80,26 @@ function tablesPanel(workspace, actions) {
     }));
   }
   refresh();
-  return { node: panel("sandbox-tables", "Tables", actions, [list]), refresh };
+  const tools = el("div", { class: "panel-tools" }, actions);
+  const node = panel("sandbox-tables", "Tables", [tools], [list]);
+  tools.append(collapseToggle(node, key));
+  return { node, refresh };
 }
 
-// Masque ou affiche le panneau des tables ; le choix est gardé d'une visite à l'autre.
-function tablesToggle(node, key) {
-  node.id = "tables";
-  const toggle = button("", () => { show(node.hidden); storage.set(key, node.hidden ? "1" : "0"); },
-    "", { "aria-controls": node.id });
-  function show(visible) {
-    node.hidden = !visible;
-    toggle.textContent = visible ? "Masquer les tables" : "Afficher les tables";
-    toggle.setAttribute("aria-expanded", String(visible));
+// Replie le panneau des tables en une bande, ou le déplie ; le choix est gardé d'une visite à l'autre.
+function collapseToggle(node, key) {
+  const toggle = button("", () => {
+    const collapsed = !node.classList.contains("collapsed");
+    show(collapsed);
+    storage.set(key, collapsed ? "1" : "0");
+  }, "btn-collapse");
+  function show(collapsed) {
+    node.classList.toggle("collapsed", collapsed);
+    toggle.textContent = collapsed ? "Afficher les tables" : "Masquer";
+    toggle.setAttribute("aria-label", collapsed ? "Afficher les tables" : "Masquer les tables");
+    toggle.setAttribute("aria-expanded", String(!collapsed));
   }
-  show(storage.get(key) !== "1");
+  show(storage.get(key) === "1");
   return toggle;
 }
 
@@ -155,7 +161,7 @@ function build(root, config, workspace) {
   const note = (text) => { count.textContent = ""; result.replaceChildren(el("p", { class: "result-empty", text })); };
   const EMPTY = `Le résultat de ${algebra ? "votre expression" : "vos instructions"} s'affiche ici.`;
 
-  const tables = tablesPanel(workspace, algebra ? [] : [button("Réinitialiser la base", () => busy(async () => {
+  const tables = tablesPanel(workspace, key("tables-hidden"), algebra ? [] : [button("Réinitialiser la base", () => busy(async () => {
     await workspace.reset();
     tables.refresh();
     note("La base est revenue à ses données de départ.");
@@ -188,6 +194,7 @@ function build(root, config, workspace) {
     else if (step.error !== undefined) result.replaceChildren(errorBox(step.error));
     else if (step.rows) result.replaceChildren(renderTable(step));
     else result.replaceChildren(renderSteps(steps)); // « ✓ INSERT … »
+    result.scrollTop = 0;
     if (!algebra) tables.refresh(); // en algèbre, les données ne changent jamais
   });
   const editor = createEditor({ algebra, key: key("text"), getSchema: workspace.schema, onRun: run });
@@ -207,14 +214,13 @@ function build(root, config, workspace) {
     editor.setText(text);
   });
 
-  root.replaceChildren(
+  root.replaceChildren(el("div", { class: "page" }, [
     el("header", { class: "bar" }, [
       el("h1", {}, [
         el("span", { class: "bar-module", text: module }), el("span", { text: name }),
         el("span", { class: "bar-label", text: config.title }),
       ]),
       el("div", { class: "bar-tools" }, [
-        tablesToggle(tables.node, key("tables-hidden")),
         zoomButtons(key("zoom")),
         button("Enregistrer", () => downloadText(config.id + extension, editor.textarea.value)),
         button("Reprendre un fichier", () => picker.click()),
@@ -233,7 +239,7 @@ function build(root, config, workspace) {
       ? "Essais libres : rien n'est noté ni envoyé."
       : "Essais libres : rien n'est noté ni envoyé. La base garde vos modifications jusqu'à la réinitialisation ou au rechargement de la page.")
       + " Base des cours de Mickaël Martin-Nevot. Contenu sous licence CC BY-NC-SA." }),
-  );
+  ]));
   editor.textarea.focus();
 }
 
