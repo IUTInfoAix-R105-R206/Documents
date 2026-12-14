@@ -58,6 +58,8 @@ KEYWORDS = frozenset("""
     RETURNING ISNULL NOTNULL
 """.split())
 
+_HOUR_LITERAL = re.compile(r"^'\s*[0-9]{1,2}\s*(?:[:hH]\s*[0-9]{0,2}(?::[0-9]{0,2})?)?\s*'$")
+_COMPARISONS = ("=", "<>", "!=", "<", "<=", ">", ">=")
 _LEVELS = (("||",), ("*", "/", "%"), ("+", "-"))
 _WRAP = {"+": "ORA_ADD", "-": "ORA_SUB", "/": "ORA_DIV", "||": "ORA_CONCAT"}
 
@@ -398,9 +400,52 @@ class _Rewriter:
             return None
         return p + 1, count
 
+    def conversion(self, k, nxt):
+        """Conversion qu'Oracle impose à l'autre opérande d'une comparaison avec [k, nxt) : date
+        (TO_DATE(…), SYSDATE, DATE '…') ou nombre littéral ; None pour toute autre expression."""
+        if self.is_word(k, "SYSDATE"):
+            return "ORA_AS_DATE" if nxt == k + 1 else None
+        if self.is_word(k, "DATE"):
+            return "ORA_AS_DATE" if nxt == k + 2 and self.t[k + 1][0] == "str" else None
+        if self.is_word(k, "TO_DATE"):
+            call = self.is_op(k + 1, "(") and self.match_paren(k + 1, nxt) == nxt - 1
+            return "ORA_AS_DATE" if call else None
+        n = k + 1 if self.is_op(k, "+", "-") else k
+        return "ORA_AS_NUM" if nxt == n + 1 and self.t[n][0] == "num" else None
+
+    def conversion_from_right(self, k, nxt, j):
+        """Conversion imposée à [k, nxt) par l'opérande situé à sa droite (comparaison ou BETWEEN)."""
+        m = nxt
+        if not self.is_op(m, *_COMPARISONS):
+            if self.is_word(m, "NOT"):
+                m += 1
+            if not self.is_word(m, "BETWEEN"):
+                return None
+        m += 1
+        if m >= j or not (self.t[m][0] == "num" or self.is_op(m, "+", "-")
+                          or self.is_word(m, "TO_DATE", "SYSDATE", "DATE")):
+            return None
+        right = self.expression(m, j)
+        return None if right is None else self.conversion(m, right[0])
+
+    def hour_operand(self, k, j, prev_text):
+        """Texte littéral en k qui ressemble à une heure ('18', '18:00', '18h30') et comparé à
+        une expression : texte traduit de celle-ci, sinon None."""
+        if self.t[k][0] != "str" or not _HOUR_LITERAL.match(self.t[k][1]):
+            return None
+        if prev_text is not None and (self.is_op(k - 1, *_COMPARISONS) or self.is_word(k - 1, "BETWEEN")):
+            return prev_text
+        if not self.is_op(k + 1, *_COMPARISONS) or k + 2 >= j:
+            return None
+        right = self.expression(k + 2, j)
+        return None if right is None else right[1]
+
     def transform(self, i, j, top=False):
         out = []
         k = i
+        prev = None        # début de l'expression précédente
+        prev_text = None   # et sa traduction
+        assigning = False  # dans UPDATE … SET : « = » affecte, il ne compare pas
         while k < j:
             if k > i:
                 out.append(self.gap(k - 1, k))
@@ -438,11 +483,28 @@ class _Rewriter:
                 continue
             res = self.expression(k, j)
             if res is None:
+                if self.is_word(k, "SET"):
+                    assigning = True
+                elif self.is_word(k, "WHERE") or self.is_op(k, ";"):
+                    assigning = False
                 out.append("EXCEPT" if self.is_word(k, "MINUS") else self.t[k][1])
                 k += 1
             else:
-                k, text = res
-                out.append(text)
+                nxt, text = res
+                convert = None
+                if (not assigning and self.conversion(k, nxt) is None
+                        and not self.is_word(k, "ORA_AS_NUM", "ORA_AS_DATE")):
+                    convert = self.conversion_from_right(k, nxt, j)
+                    if convert is None and prev is not None and self.is_op(k - 1, *_COMPARISONS):
+                        convert = self.conversion(prev, k - 1)
+                other = self.hour_operand(k, j, prev_text) if not assigning and nxt == k + 1 else None
+                if other is not None:
+                    out.append(f"ORA_HOUR_TEXT({text}, {other})")
+                else:
+                    out.append(f"{convert}({text})" if convert else text)
+                prev_text = text
+                prev = k
+                k = nxt
         return "".join(out)
 
     def run(self):
@@ -1624,6 +1686,56 @@ def ora_cast_date(v):
     return ora_to_date(v, None)
 
 
+def ora_as_date(v):
+    """Opérande comparé à une date : Oracle convertit un texte en date avec le format par
+    défaut, ce qui échoue pour une heure « HH:MM » (SQLite comparerait deux textes)."""
+    if v is None or _as_date(v) is not None:
+        return v
+    if isinstance(v, (int, float)):
+        raise OracleError("ORA-00932: inconsistent datatypes: expected NUMBER got DATE")
+    try:
+        return ora_to_date(v, None)
+    except OracleError as e:
+        raise OracleError(f"{e} - « {v} » est un texte, pas une date : comparez-le à un texte de même forme, "
+                          "ou convertissez-le avec TO_DATE(colonne, format)") from e
+
+
+def ora_as_num(v):
+    """Opérande comparé à un nombre : Oracle convertit un texte en nombre, ce qui échoue pour
+    une heure « HH:MM » (SQLite classerait tout texte après les nombres)."""
+    if v is None or isinstance(v, (int, float)):
+        return v
+    if _as_date(v) is not None:
+        raise OracleError("ORA-00932: inconsistent datatypes: expected DATE got NUMBER - une date ou une heure "
+                          "ne se compare pas à un nombre : utilisez TO_DATE('18', 'HH24') par exemple")
+    try:
+        return _num(v)
+    except OracleError as e:
+        raise OracleError(f"{e} - « {v} » est un texte, pas un nombre : comparez-le à un texte, "
+                          "entre apostrophes") from e
+
+
+def ora_hour_text(literal, v):
+    """Littéral texte qui ressemble à une heure, comparé à v : Oracle refuse si v est une date
+    (type DATE), car le texte ne suit pas le format de date par défaut ; si v est un nombre,
+    le texte est converti."""
+    if _as_date(v) is not None:
+        raise OracleError(f"ORA-01843: not a valid month - « {literal} » est un texte, alors que la colonne est de "
+                          "type DATE : comparez-la à TO_DATE('18', 'HH24') ou TO_DATE('18:00', 'HH24:MI') par exemple")
+    return _num(literal) if isinstance(v, (int, float)) and _NUM_RE.match(literal.strip()) else literal
+
+
+def hour_only(v):
+    """Affichage d'une heure seule : TO_DATE sans jour donne le 1er du mois courant ; la page et
+    les empreintes n'en gardent que « HH:MM », sinon le résultat attendu changerait chaque mois."""
+    dt = _as_date(v)
+    if dt is None or dt[1] == 0:
+        return v
+    y, m, d, _, _, _ = _parts(dt)
+    now_y, now_m, _, _, _, _ = _parts(_now())
+    return v[11:16 if v.endswith(":00") else 19] if (y, m, d) == (now_y, now_m, 1) else v
+
+
 def ora_extract(field, v):
     if v is None:
         return None
@@ -1648,7 +1760,8 @@ ORACLE_FUNCTIONS = {
     "ORA_TO_DATE": ora_to_date, "ORA_ADD_MONTHS": ora_add_months,
     "ORA_MONTHS_BETWEEN": ora_months_between, "ORA_LAST_DAY": ora_last_day,
     "ORA_TRUNC": ora_trunc, "ORA_EXTRACT": ora_extract, "ORA_ROUND": ora_round,
-    "ORA_CAST_DATE": ora_cast_date,
+    "ORA_CAST_DATE": ora_cast_date, "ORA_AS_DATE": ora_as_date,
+    "ORA_AS_NUM": ora_as_num, "ORA_HOUR_TEXT": ora_hour_text,
 }
 
 

@@ -81,7 +81,20 @@ FROM Vol
 WHERE
     villeDep = 'NICE'
     AND villeArr = 'PARIS'
-    AND heureDep >= '18:00';
+    AND heureDep >= TO_DATE('18', 'HH24');
+
+-- @remark Oracle n'a pas de type « heure » : `heureDep` est de type `DATE` et se compare à une date, pas à une chaîne de caractères comme `'18:00'`. Sans jour précisé, `TO_DATE` prend le premier jour du mois courant, comme lors de l'insertion des vols.
+
+-- Version avec conversion en texte.
+PROMPT "Q6 - Version avec conversion en texte";
+-- @remark `TO_CHAR` ne garde que l'heure : cette version ne dépend pas du jour enregistré avec elle.
+
+SELECT *
+FROM Vol
+WHERE
+    villeDep = 'NICE'
+    AND villeArr = 'PARIS'
+    AND TO_CHAR(heureDep, 'HH24:MI') >= '18:00';
 
 -- Version ensembliste.
 PROMPT "Q6 - Version ensembliste";
@@ -97,7 +110,7 @@ WHERE villeArr = 'PARIS'
 INTERSECT
 SELECT *
 FROM Vol
-WHERE heureDep >= '18:00';
+WHERE heureDep >= TO_DATE('18', 'HH24');
 
 -- Q7 - c:2, t:5
 -- Quels sont les numéros et villes de départ des vols effectués par les pilotes de numéro 100 ou 204 ?

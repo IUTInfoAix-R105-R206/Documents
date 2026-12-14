@@ -3,7 +3,6 @@
   "known": {
     "probe rownum": "hors programme : le cours limite les résultats avec FETCH FIRST n ROWS ONLY (message explicite le proposant)",
     "probe outer-join-plus": "hors programme : le cours utilise LEFT OUTER JOIN, plus clair que (+) (message explicite le proposant)",
-    "probe varchar-compared-to-date": "conversion implicite VARCHAR2 → DATE d'Oracle non simulée (comparaison texte sous SQLite)",
     "probe hier-with-join": "requête hiérarchique sur une jointure non simulée (absente des TD) ; message explicite. NB : sans ORDER SIBLINGS BY, Oracle ordonne les frères selon son plan d'accès (ici la clé primaire) et la version web selon l'ordre d'insertion : parcours en profondeur dans les deux cas"
   }
 }

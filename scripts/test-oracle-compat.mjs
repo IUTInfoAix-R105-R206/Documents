@@ -42,6 +42,15 @@ const FIXTURES = [
   "SELECT COUNT(*) FROM t WHERE SUBSTR(nom, 1, 1) = 'A' AND NVL(cat, 'X') <> 'Y'",
   "SELECT ROUND(x), ROUND(x, 2), CAST(AVG(s) AS NUMBER(8,2)), CAST(x AS NUMBER(5)), CAST(x AS INTEGER), CAST(x AS NUMBER)",
   "SELECT CAST(x AS VARCHAR2(10)), CAST(x AS CHAR(3)), CAST(d AS DATE), CAST(x AS TIMESTAMP), CAST(a + 1 AS FLOAT)",
+  // Comparaison à une date (ORA_AS_DATE), mais ni affectation ni différence de dates
+  "SELECT h FROM Vol WHERE h >= TO_DATE('18', 'HH24') AND TO_DATE('20', 'HH24') > V.h AND h < SYSDATE AND d = DATE '2004-01-01'",
+  "SELECT h FROM Vol WHERE h NOT BETWEEN TO_DATE('18', 'HH24') AND TO_DATE('20', 'HH24') OR h + 1 = TO_DATE('18', 'HH24')",
+  "SELECT h FROM Vol WHERE 5 < TO_DATE(a) - TO_DATE(b) AND SYSDATE - d > 3 AND TO_DATE(h, 'HH24:MI') >= TO_DATE('18', 'HH24')",
+  "UPDATE t SET d = TO_DATE('18', 'HH24'), e = SYSDATE WHERE d = TO_DATE('19', 'HH24'); SELECT 1 FROM t WHERE d = SYSDATE",
+  "SELECT h FROM Vol WHERE h >= 18 AND -5 < V.n AND n NOT BETWEEN 1 AND 3 AND 1 = 1 AND n = 2 * 3 AND n + 1 <> 4",
+  "SELECT n FROM t GROUP BY n HAVING COUNT(*) >= 2; UPDATE t SET a = 1, b = 2 WHERE a = 3",
+  "SELECT h FROM Vol WHERE h >= '18:00' AND '18h' < V.h AND h NOT BETWEEN '18' AND '20' AND ville = 'PARIS' AND a || '18' = 'x'",
+  "UPDATE t SET h = '18:00' WHERE h = '19:00' AND (SELECT MAX(h) FROM t) = '20:00' AND h IN ('18', '19') AND '18' = '18'",
   // Littéraux, SYSDATE, chaîne vide, concaténation
   "SELECT SYSDATE, SYSDATE - 1, DATE '2004-06-01', '' , nom || '' || prenom, 'O''NEIL' || NULL FROM DUAL",
   "SELECT a || b || c, (a || b) || c, a || (b + 1) FROM t WHERE x = '' OR y <> ''",
@@ -178,6 +187,11 @@ const CALLS = [
   ["ORA_ROUND", 999.995, 2], ["ORA_ROUND", 7, 1.9], ["ORA_ROUND", "12.345", "1"], ["ORA_ROUND", null, 2],
   ["ORA_ROUND", "2004-04-05 11:59:59", null], ["ORA_ROUND", "2004-04-05 12:00:00", null], ["ORA_ROUND", "2004-04-05", "MM"],
   ["ORA_CAST_DATE", "2004-04-05"], ["ORA_CAST_DATE", "05-APR-04"], ["ORA_CAST_DATE", "2004/04/05"], ["ORA_CAST_DATE", null],
+  ["ORA_AS_DATE", "2004-04-05 18:00:00"], ["ORA_AS_DATE", "18:30"], ["ORA_AS_DATE", "05-APR-04"], ["ORA_AS_DATE", "PARIS"],
+  ["ORA_AS_DATE", 18], ["ORA_AS_DATE", null],
+  ["ORA_HOUR_TEXT", "18:00", "2026-12-01 18:30:00"], ["ORA_HOUR_TEXT", "18", 5], ["ORA_HOUR_TEXT", "18h", 5],
+  ["ORA_HOUR_TEXT", "18", "19"], ["ORA_HOUR_TEXT", "18", null],
+  ["ORA_AS_NUM", 18], ["ORA_AS_NUM", 1.5], ["ORA_AS_NUM", " 18 "], ["ORA_AS_NUM", "18:30"], ["ORA_AS_NUM", "2004-04-05"], ["ORA_AS_NUM", null],
   ["ORA_EXTRACT", "YEAR", "2004-04-05"], ["ORA_EXTRACT", "MONTH", "2004-04-05"], ["ORA_EXTRACT", "DAY", "2004-04-05"],
   ["ORA_EXTRACT", "HOUR", "2004-04-05 10:00:00"], ["ORA_EXTRACT", "YEAR", 2004], ["ORA_EXTRACT", "YEAR", null],
 ];

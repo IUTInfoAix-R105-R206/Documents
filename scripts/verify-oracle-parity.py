@@ -54,6 +54,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 import td_correction  # noqa: E402
 import webtd_canon as canon  # noqa: E402
+from oracle_compat import hour_only  # noqa: E402
 
 
 def _load_module(name, filename):
@@ -167,7 +168,7 @@ def oracle_value(text, quoted):
     vide non quoté → NULL, sinon nombre (int si entier, float sinon)."""
     if quoted:
         m = RE_MIDNIGHT.match(text)
-        return m.group(1) if m else text
+        return m.group(1) if m else hour_only(text)
     if text == "":
         return None
     try:

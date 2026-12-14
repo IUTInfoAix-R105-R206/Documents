@@ -66,7 +66,7 @@ def mask(value, days):
 
 
 def signature(rows, days):
-    return sorted(canon.US.join(canon.canon_cell(mask(v, days)) for v in row) for row in rows)
+    return sorted(canon.US.join(canon.canon_cell(mask(parity.hour_only(v), days)) for v in row) for row in rows)
 
 
 def parse_describe(block):

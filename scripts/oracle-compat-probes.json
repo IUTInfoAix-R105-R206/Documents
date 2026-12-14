@@ -394,9 +394,129 @@
       "sql": "SELECT COUNT(*) FROM Pilote WHERE nomPil = \"MARTIN\""
     },
     {
-      "id": "varchar-compared-to-date",
+      "id": "time-after-date",
       "db": "airbase",
       "sql": "SELECT COUNT(*) FROM Vol WHERE heureDep > TO_DATE('18', 'HH24')"
+    },
+    {
+      "id": "time-compared-to-number",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep >= 18"
+    },
+    {
+      "id": "number-compared-to-time",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE 18 <= heureDep"
+    },
+    {
+      "id": "time-between-numbers",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep BETWEEN 18 AND 20"
+    },
+    {
+      "id": "time-compared-to-short-text",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep >= '18'"
+    },
+    {
+      "id": "numeric-text-compared-to-number",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE TO_CHAR(numVol) = 5"
+    },
+    {
+      "id": "time-compared-to-text",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep >= '18:00'"
+    },
+    {
+      "id": "text-compared-to-time",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE '18:00' <= heureDep"
+    },
+    {
+      "id": "time-between-texts",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep BETWEEN '18:00' AND '20:00'"
+    },
+    {
+      "id": "time-to-date",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep >= TO_DATE('18', 'HH24')"
+    },
+    {
+      "id": "time-to-date-between",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep BETWEEN TO_DATE('18:00', 'HH24:MI') AND TO_DATE('19:00', 'HH24:MI')"
+    },
+    {
+      "id": "time-to-char",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE TO_CHAR(heureDep, 'HH24:MI') >= '18:00'"
+    },
+    {
+      "id": "time-to-char-hour-number",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE TO_CHAR(heureDep, 'HH24') >= 18"
+    },
+    {
+      "id": "time-extract-hour",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE EXTRACT(HOUR FROM heureDep) >= 18"
+    },
+    {
+      "id": "time-displayed",
+      "db": "airbase",
+      "sql": "SELECT heureDep, TO_CHAR(heureArr, 'HH24:MI') FROM Vol"
+    },
+    {
+      "id": "time-difference",
+      "db": "airbase",
+      "sql": "SELECT numVol, ROUND((heureArr - heureDep) * 24 * 60) FROM Vol"
+    },
+    {
+      "id": "time-max",
+      "db": "airbase",
+      "sql": "SELECT MAX(heureDep) FROM Vol"
+    },
+    {
+      "id": "number-compared-to-numeric-text",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE numVol >= '12'"
+    },
+    {
+      "id": "numeric-text-compared-to-count",
+      "db": "airbase",
+      "sql": "SELECT numPil FROM Vol GROUP BY numPil HAVING COUNT(*) = '3'"
+    },
+    {
+      "id": "text-compared-to-date",
+      "db": "airbase",
+      "sql": "SELECT numPil FROM Pilote WHERE nomPil < TO_DATE('18', 'HH24')"
+    },
+    {
+      "id": "text-compared-to-number-literal",
+      "db": "airbase",
+      "sql": "SELECT numPil FROM Pilote WHERE nomPil >= 18"
+    },
+    {
+      "id": "time-between-dates",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE heureDep BETWEEN TO_DATE('18', 'HH24') AND TO_DATE('20', 'HH24')"
+    },
+    {
+      "id": "date-before-time",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE TO_DATE('18', 'HH24') <= heureDep"
+    },
+    {
+      "id": "time-converted-twice",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE TO_DATE(heureDep, 'HH24:MI') >= TO_DATE('18', 'HH24')"
+    },
+    {
+      "id": "number-compared-to-date",
+      "db": "airbase",
+      "sql": "SELECT numVol FROM Vol WHERE numVol = TO_DATE('18', 'HH24')"
     },
     {
       "id": "strict-ok-group-expression",
