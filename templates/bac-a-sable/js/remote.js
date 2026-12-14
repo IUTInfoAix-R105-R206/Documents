@@ -1,57 +1,33 @@
-// remote.js - côté page : l'espace de travail vit dans un exécutant à part, pour que la page
-// réponde toujours. SQLite ne rend pas la main pendant une requête (COUNT, ORDER BY… sur une
-// récursion sans fin) : au-delà du délai, l'exécutant est arrêté, puis un neuf rejoue les
-// exécutions qui avaient modifié la base, transaction en cours comprise.
+// remote.js - côté page : l'espace de travail vit dans un exécutant à part (interruptible.js).
+// Après une interruption, l'exécutant neuf rejoue les exécutions qui avaient modifié la base,
+// transaction en cours comprise.
 
-const INTERRUPTED = "Requête interrompue";
+import { interruptible, interruptedMessage } from "./interruptible.js";
 
-// spawn() crée un exécutant { postMessage, terminate, onmessage, onerror }.
-export async function connect(spawn, config, limit = 6000) {
-  let worker, current, serial = 0;
+export async function connect(spawn, config, limit) {
   let journal = []; // textes à rejouer depuis l'ouverture ou la dernière réinitialisation
-
-  // Envoie un message et attend la réponse ; null si le délai est dépassé.
-  function ask(message, delay) {
-    return new Promise((resolve, reject) => {
-      const id = ++serial;
-      const timer = delay && setTimeout(() => { worker.terminate(); resolve(null); }, delay);
-      worker.onmessage = ({ data }) => {
-        if (data.id !== id) return;
-        clearTimeout(timer);
-        if (data.failure !== undefined) return reject(new Error(data.failure));
-        current = data;
-        resolve(data);
-      };
-      worker.onerror = (e) => { clearTimeout(timer); reject(new Error(e.message || "exécution impossible")); };
-      worker.postMessage({ ...message, id });
-    });
-  }
-  function open() {
-    worker = spawn();
-    return ask({ type: "open", config, journal });
-  }
-
-  await open();
+  const runner = interruptible({ spawn, limit, opening: () => ({ type: "open", config, journal }) });
+  let current = await runner.open();
+  const sql = config.mode === "sql";
   return {
     tables: () => current.tables,
     schema: () => current.schema,
     async run(text) {
-      const reply = await ask({ type: "run", text }, limit);
+      const reply = await runner.call({ type: "run", text });
       if (!reply) {
-        await open();
-        return [{ sql: text, error: `${INTERRUPTED} : plus de ${limit / 1000} s ` +
-          "(requête récursive sans fin ou produit cartésien trop grand ?)" +
-          (config.mode === "sql" ? ". Aucune instruction de cette exécution n'a été prise en compte ; la base est dans l'état précédent." : "") }];
+        return [{ sql: text, error: interruptedMessage(limit) +
+          (sql ? ". Aucune instruction de cette exécution n'a été prise en compte ; la base est dans l'état précédent." : "") }];
       }
+      current = reply;
       // Une simple lecture ne change rien ; une erreur, si : un CREATE refusé valide la transaction.
-      const changes = reply.steps.some((s) => !s.rows && !s.error?.startsWith(INTERRUPTED));
-      if (config.mode === "sql" && changes) journal.push(text);
+      const changes = reply.steps.some((s) => !s.rows && !s.error?.startsWith("Requête interrompue"));
+      if (sql && changes) journal.push(text);
       return reply.steps;
     },
     async reset() {
       journal = [];
-      await ask({ type: "reset" });
+      current = await runner.call({ type: "reset" }) ?? current;
     },
-    close: () => worker.terminate(),
+    close: runner.close,
   };
 }

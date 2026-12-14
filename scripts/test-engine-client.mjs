@@ -1,0 +1,81 @@
+// test-engine-client.mjs - exécution des requêtes des TD dans un exécutant à part
+// (engine-client.js ↔ serve-td.js) : résultats inchangés, requêtes sans fin interrompues.
+//   node scripts/test-engine-client.mjs
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { Worker } from "node:worker_threads";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "../templates/web-td");
+const DATA = mkdtempSync(join(tmpdir(), "engine-client-"));
+process.on("exit", () => rmSync(DATA, { recursive: true, force: true }));
+const file = (name, text) => { writeFileSync(join(DATA, name), text); return pathToFileURL(join(DATA, name)).href; };
+const TABLE = "CREATE TABLE Vol (numVol NUMBER PRIMARY KEY, villeDep VARCHAR(20));\n";
+const ROWS = "INSERT INTO Vol VALUES (1, 'NICE');\nINSERT INTO Vol VALUES (2, 'LYON');\n";
+const database = {
+  schemaFile: file("schema.sql", TABLE.replace("NUMBER", "INTEGER")), insertFile: file("insert.sql", ROWS),
+  oracleFile: file("oracle.sql", TABLE + ROWS),
+};
+
+let pass = 0, fail = 0;
+function check(name, got, want = true) {
+  const a = JSON.stringify(got), b = JSON.stringify(want);
+  if (a === b) pass++;
+  else { fail++; console.log(`  ✗ ${name}\n      obtenu  ${a}\n      attendu ${b}`); }
+}
+
+let workers = 0;
+function spawn() { // équivalent Node de worker.js
+  workers++;
+  const worker = new Worker(`
+    const { parentPort, workerData: w } = require("node:worker_threads");
+    const { readFileSync } = require("node:fs");
+    globalThis.fetch = async (url) => ({ text: async () => readFileSync(new URL(url), "utf8") });
+    const ready = Promise.all([import(w.serve), require(w.sql + ".js")({ locateFile: () => w.sql + ".wasm" })])
+      .then(([m, SQL]) => m.serve(SQL));
+    parentPort.on("message", async ({ id, ...message }) => {
+      try { parentPort.postMessage({ ...await (await ready)(message), id }); }
+      catch (e) { parentPort.postMessage({ id, failure: String(e.message || e) }); }
+    });`,
+  { eval: true, workerData: { serve: join(WEB, "js/serve-td.js"), sql: join(WEB, "vendor/sqljs/sql-wasm") } });
+  const port = { postMessage: (m) => worker.postMessage(m), terminate: () => worker.terminate() };
+  worker.on("message", (data) => port.onmessage({ data }));
+  worker.on("error", (e) => port.onerror(e));
+  return port;
+}
+
+const engine = await import(join(WEB, "js/engine-client.js"));
+const COUNT = "SELECT COUNT(*) FROM Vol";
+const LOOP = "WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r) ";
+check("avant chargement : message", /en cours de chargement/.test((await engine.runQuery(COUNT)).error));
+check("avant chargement : schéma vide", engine.getSchema().tables, []);
+await engine.initEngine(database, { spawn, limit: 700 });
+check("schéma", engine.getSchema().columns.Vol, ["numVol", "villeDep"]);
+check("requête", (await engine.runQuery(COUNT)).rows, [[2]]);
+check("erreur Oracle", !!(await engine.runQuery("SELECT x FROM Vol")).error);
+check("algèbre : SQL exécuté tel quel", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).rows.length, 2);
+
+for (const end of ["SELECT COUNT(*) FROM r", "SELECT n FROM r ORDER BY n DESC", "SELECT n FROM r WHERE n < 0"]) {
+  const r = await engine.runQuery(LOOP + end);
+  check(`interrompue : ${end}`, [/^Requête interrompue/.test(r.error), r.interrupted], [true, true]);
+}
+check("la requête suivante marche", (await engine.runQuery(COUNT)).rows, [[2]]);
+
+// Deux demandes sans attendre : la seconde n'est ni perdue ni comptée dans le délai de la première.
+const [slow, next] = await Promise.all([engine.runQuery(LOOP + "SELECT COUNT(*) FROM r"), engine.runQuery(COUNT)]);
+check("demandes simultanées", [slow.interrupted, next.rows], [true, [[2]]]);
+
+const session = await engine.runSession(["INSERT INTO Vol VALUES (3, 'PARIS');"], `${COUNT};`, [], "state");
+check("LDD/LMD : part des prérequis", session.steps.at(-1).rows, [[3]]);
+const stuck = await engine.runSession([], LOOP + "SELECT COUNT(*) FROM r;", [], "result");
+check("LDD/LMD : interrompue", [/^Requête interrompue/.test(stuck.error), stuck.interrupted], [true, true]);
+check("un exécutant neuf par interruption", workers, 6);
+engine.closeEngine();
+
+check("données absentes : erreur transmise", await engine.initEngine({ ...database, insertFile: "file:///absent" }, { spawn })
+  .then(() => "", (e) => e.message !== ""));
+engine.closeEngine();
+
+console.log(`${pass}/${pass + fail} OK - exécution à part des TD`);
+process.exit(fail === 0 ? 0 : 1);
