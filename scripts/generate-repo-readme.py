@@ -47,7 +47,12 @@ def org_and_repo(repo_dir: Path):
 
 
 def page_meta(page_dir: Path):
-    """Titre et nature d'une page publiée (questions.json, sinon <title>)."""
+    """Titre et nature d'une page publiée (questions.json ou sandbox.json, sinon <title>)."""
+    sandbox = page_dir / "sandbox.json"
+    if sandbox.exists():
+        data = json.loads(sandbox.read_text(encoding="utf8"))
+        return {"heading": f"{data['label']} - {data['title']}", "short": data["title"],
+                "interactive": False, "pdf": False, "sandbox": True}
     questions = page_dir / "questions.json"
     if questions.exists():
         data = json.loads(questions.read_text(encoding="utf8"))
@@ -100,9 +105,13 @@ def main():
             suffix = f" ([sujet PDF]({page['subdir']}/sujet.pdf))" if page["pdf"] else ""
             lines.append(f"- **[{page['short']}]({pages_url}{page['subdir']}/)**{suffix}")
     elif root_meta:
-        verb = "Faire le TD dans le navigateur" if root_meta["interactive"] else "Ouvrir la page du TD"
+        if root_meta.get("sandbox"):
+            what, verb = "Essais libres, sans question ni note, pour les cours", "Ouvrir le bac à sable"
+        else:
+            what = "TD"
+            verb = "Faire le TD dans le navigateur" if root_meta["interactive"] else "Ouvrir la page du TD"
         lines += [f"# {root_meta['heading']}", "",
-                  f"TD de bases de données de l'IUT d'Aix-Marseille ({res_label}).", "",
+                  f"{what} de bases de données de l'IUT d'Aix-Marseille ({res_label}).", "",
                   f"- **[{verb}]({pages_url})**"]
         if root_meta["pdf"]:
             lines.append("- [Sujet PDF](sujet.pdf)")

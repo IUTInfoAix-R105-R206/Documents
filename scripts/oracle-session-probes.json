@@ -336,6 +336,34 @@
     "ALTER TABLE T ADD (CONSTRAINT ck_b CHECK (LENGTH(b) < 20));",
     "COMMIT WORK;"
    ]
+  },
+  {
+    "name": "bac à sable R1.05 (base du CM2)",
+    "data": "cm2-etudiants",
+    "script": [
+      "SELECT * FROM Etudiant;",
+      "SELECT * FROM Societe;",
+      "SELECT * FROM Personnel;",
+      "SELECT * FROM Convention;",
+      "SELECT * FROM Stagiaire;"
+    ]
+  },
+  {
+    "name": "bac à sable R2.06 (base du CM5)",
+    "data": "cm5-conventions",
+    "script": [
+      "SELECT * FROM Convention;",
+      "INSERT INTO Etudiant (idE, nom, tel) VALUES (99, 'X', 'abc');",
+      "INSERT INTO Etudiant (idE, nom, tel) VALUES (99, 'X', '01-23-45-67-89');",
+      "UPDATE Etudiant SET tel = '0123456789' WHERE idE = 99;",
+      "UPDATE Etudiant SET annee = 4 WHERE idE = 99;",
+      "SELECT nom FROM Etudiant WHERE REGEXP_LIKE(nom, '^du', 'i') ORDER BY idE;",
+      "ROLLBACK;",
+      "SELECT COUNT(*) FROM Etudiant;",
+      "SELECT LEVEL, employe FROM Organigramme START WITH responsable IS NULL CONNECT BY PRIOR employe = responsable;",
+      "DELETE FROM Personnel WHERE idP = 2;",
+      "UPDATE Convention SET date_deb = dateC;"
+    ]
   }
  ]
 }

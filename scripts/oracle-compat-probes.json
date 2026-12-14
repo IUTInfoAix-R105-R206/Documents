@@ -720,6 +720,106 @@
       "id": "hier-with-join",
       "db": "questionnaire",
       "sql": "SELECT DISTINCT T.libelle FROM Theme T JOIN Traite TQ ON T.idT = TQ.idT START WITH T.libelle = 'JOINTURE' CONNECT BY T.idTPere = PRIOR T.idT"
+    },
+    {
+      "id": "regexp-like-tel",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('01-23-45-67-89', '[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-tel-ko",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('abc', '[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-partiel",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('xxabcxx', 'abc') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-casse",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('Dupond', '^dup') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-option-i",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('Dupond', '^dup', 'i') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-posix",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a1', '^[[:alpha:]][[:digit:]]$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-alternative",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('Dupond', '^(Dup|Dur)on?d$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-null",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE(NULL, 'a') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-crochet",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a', '[') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-parenthese",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a', '(a') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-plage",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('aaa', '^a{2,3}$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-negation",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a-b', '^[^0-9]+$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-perl",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a 1_', '^\\w\\s\\d\\W?_$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-crochet-antislash",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a\\b', '^a[\\]b$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-renvoi",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('abab', '^(ab)\\1$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-option-inconnue",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a', 'a', 'z') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-derniere-option",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('A', 'a', 'ci') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-option-null",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('A', 'a', NULL) THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-point",
+      "db": "voyages",
+      "sql": "SELECT CASE WHEN REGEXP_LIKE('a.c', '^a\\.c$') THEN 'O' ELSE 'N' END FROM DUAL"
+    },
+    {
+      "id": "regexp-like-where",
+      "db": "voyages",
+      "sql": "SELECT COUNT(*) FROM Planning WHERE NOT REGEXP_LIKE(TO_CHAR(dateDep, 'YYYY-MM-DD'), '^2004-0[1-6]')"
     }
   ]
 }
