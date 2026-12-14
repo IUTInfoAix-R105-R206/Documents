@@ -249,7 +249,7 @@ async function main() {
     const config = await (await load("sandbox.json")).json();
     document.title = `${config.label} - ${config.title}`;
     const dataScript = await (await load(config.dataFile)).text();
-    const spawn = () => new Worker("js/worker.js");
+    const spawn = () => new Worker("js/worker.js", { name: "serve.js" });
     build(root, config, await connect(spawn, { mode: config.mode, dataScript }));
   } catch (e) {
     root.replaceChildren(el("p", { class: "engine-status fatal", text: `Échec du chargement : ${e.message || e} (la page doit être servie en http(s)).` }));

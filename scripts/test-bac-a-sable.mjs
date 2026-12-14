@@ -120,8 +120,11 @@ function spawn() { // équivalent Node de worker.js
   const worker = new Worker(`
     const { parentPort, workerData: w } = require("node:worker_threads");
     const ready = Promise.all([import(w.serve), require(w.sql)({ locateFile: () => w.wasm })])
-      .then(([m, SQL]) => m.serve(SQL, (reply) => parentPort.postMessage(reply)));
-    parentPort.on("message", async (m) => (await ready)(m));`,
+      .then(([m, SQL]) => m.serve(SQL));
+    parentPort.on("message", async ({ id, ...message }) => {
+      try { parentPort.postMessage({ ...await (await ready)(message), id }); }
+      catch (e) { parentPort.postMessage({ id, failure: String(e.message || e) }); }
+    });`,
   { eval: true, workerData: { serve: join(JS, "serve.js"), sql: join(VENDOR, "sql-wasm.js"), wasm: join(VENDOR, "sql-wasm.wasm") } });
   const port = { postMessage: (m) => worker.postMessage(m), terminate: () => worker.terminate() };
   worker.on("message", (data) => port.onmessage({ data }));
@@ -170,7 +173,7 @@ if (process.argv[2]) {
     }
   }
   for (const [, ref] of readFileSync(file("index.html"), "utf8").matchAll(/(?:src|href)="([^":]+)"/g)) check(`index.html : ${ref}`, existsSync(file(ref)));
-  check("pas de module de TD", scripts.filter((f) => ["app.js", "engine.js", "session-grade.js"].includes(f)), []);
+  check("pas de module de TD", scripts.filter((f) => ["app.js", "engine.js", "engine-client.js", "serve-td.js", "session-grade.js"].includes(f)), []);
   const steps = createWorkspace(SQL, { mode: config.mode, dataScript: readFileSync(file(config.dataFile), "utf8") }).tables();
   check("cinq tables chargées", steps.length, 5);
 }

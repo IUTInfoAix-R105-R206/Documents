@@ -27,6 +27,7 @@ on:
       - 'scripts/test-session-grading.mjs'
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/test-store.mjs'
+      - 'scripts/test-engine-client.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -72,6 +73,7 @@ on:
       - 'scripts/test-session-grading.mjs'
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/test-store.mjs'
+      - 'scripts/test-engine-client.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -138,6 +140,10 @@ jobs:
       - name: Enregistrement et reprise d'une feuille
         if: matrix.td == 'r206-td2'
         run: node scripts/test-store.mjs
+
+      - name: Requêtes sans fin interrompues
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-engine-client.mjs
 
       - name: Syntaxe et coloration de l'algèbre
         if: matrix.td == 'r206-td2'
