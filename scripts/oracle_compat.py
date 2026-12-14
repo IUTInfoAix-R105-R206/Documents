@@ -440,6 +440,24 @@ class _Rewriter:
         right = self.expression(k + 2, j)
         return None if right is None else right[1]
 
+    def text_operand(self, k, nxt, text):
+        """« x [NOT] LIKE … » et « x [NOT] IN ('18:00', …) » : x, s'il est une date, est converti
+        en texte (LIKE) ou refusé (IN). Renvoie la traduction de x."""
+        if self.is_word(k, "ORA_DATE_TEXT", "ORA_NOT_DATE"):
+            return text
+        m = nxt + 1 if self.is_word(nxt, "NOT") else nxt
+        if self.is_word(m, "LIKE"):
+            return f"ORA_DATE_TEXT({text})"
+        if not self.is_word(m, "IN") or not self.is_op(m + 1, "("):
+            return text
+        close = self.match_paren(m + 1, len(self.t))
+        if close is None:
+            return text
+        # Que des heures avec séparateur : un texte numérique ('18') doit garder la conversion de SQLite.
+        hours = all(b == a + 1 and self.t[a][0] == "str" and _HOUR_LITERAL.match(self.t[a][1])
+                    and re.search(r"[:hH]", self.t[a][1]) for a, b in self.split_top(m + 2, close))
+        return f"ORA_NOT_DATE({text}, {self.t[m + 2][1]})" if hours else text
+
     def transform(self, i, j, top=False):
         out = []
         k = i
@@ -501,7 +519,7 @@ class _Rewriter:
                 if other is not None:
                     out.append(f"ORA_HOUR_TEXT({text}, {other})")
                 else:
-                    out.append(f"{convert}({text})" if convert else text)
+                    out.append(f"{convert}({text})" if convert else self.text_operand(k, nxt, text))
                 prev_text = text
                 prev = k
                 k = nxt
@@ -1055,7 +1073,7 @@ def _num_text(x):
 
 def _text(v):
     if isinstance(v, str):
-        return v
+        return ora_date_text(v)
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return _num_text(v)
     raise OracleError("ORA-00932: inconsistent datatypes")
@@ -1468,7 +1486,7 @@ def ora_to_char(v, fmt):
 def ora_to_date(v, fmt):
     if v is None:
         return None
-    s = _text(v)
+    s = v if isinstance(v, str) else _text(v)  # un texte se lit tel quel
     fmt = "DD-MON-RR" if fmt is None else _text(fmt)
     now_y, now_m, _, _, _, _ = _parts(_now())
     y = mo = None
@@ -1725,6 +1743,19 @@ def ora_hour_text(literal, v):
     return _num(literal) if isinstance(v, (int, float)) and _NUM_RE.match(literal.strip()) else literal
 
 
+def ora_date_text(v):
+    """Conversion implicite en texte : une date avec heure suit le format par défaut d'Oracle
+    (sans l'heure) ; une date seule reste en ISO, comme elle est affichée."""
+    dt = _as_date(v)
+    return _format_date(dt, "DD-MON-RR") if dt is not None and dt[1] != 0 else v
+
+
+def ora_not_date(v, literal):
+    """x IN ('18:00', …) : refusé si x est une date, comme x = '18:00'."""
+    ora_hour_text(literal, v)
+    return v
+
+
 def hour_only(v):
     """Affichage d'une heure seule : TO_DATE sans jour donne le 1er du mois courant ; la page et
     les empreintes n'en gardent que « HH:MM », sinon le résultat attendu changerait chaque mois."""
@@ -1762,6 +1793,7 @@ ORACLE_FUNCTIONS = {
     "ORA_TRUNC": ora_trunc, "ORA_EXTRACT": ora_extract, "ORA_ROUND": ora_round,
     "ORA_CAST_DATE": ora_cast_date, "ORA_AS_DATE": ora_as_date,
     "ORA_AS_NUM": ora_as_num, "ORA_HOUR_TEXT": ora_hour_text,
+    "ORA_DATE_TEXT": ora_date_text, "ORA_NOT_DATE": ora_not_date,
 }
 
 

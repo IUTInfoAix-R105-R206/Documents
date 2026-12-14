@@ -38,6 +38,8 @@ On considère qu'un vol, référencé par son numéro `numVol`, est effectué pa
 numéro `numPil`, sur un avion identifié par son numéro `numAv`. L'attribut `nomAv` correspond au modèle
 de l'avion (voir la section « Rappel : tuples » ci-dessous). Tous les attributs sont obligatoires :
 aucun ne peut être indéterminé (contrainte `NOT NULL`).
+Oracle n'ayant pas de type propre aux heures, `heureDep` et `heureArr` sont de type `DATE`
+(voir les fonctions `TO_DATE` et `TO_CHAR` du cours).
 
 ## Schéma relationnel sans domaine
 
