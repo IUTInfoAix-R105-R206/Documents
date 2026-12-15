@@ -361,6 +361,34 @@
    ]
   },
   {
+   "name": "requêtes entre parenthèses (EXISTS, INSERT, CREATE VIEW)",
+   "script": [
+    "CREATE TABLE T (a NUMBER PRIMARY KEY, b VARCHAR2(5));",
+    "CREATE TABLE U (a NUMBER, b VARCHAR2(5));",
+    "INSERT INTO U VALUES (1, 'A');",
+    "INSERT INTO U VALUES (2, 'B');",
+    "INSERT INTO U VALUES (3, 'C');",
+    "INSERT INTO T (SELECT a, b FROM U WHERE a = 1);",
+    "INSERT INTO T (a, b) ((SELECT a, b FROM U ORDER BY a DESC FETCH FIRST 1 ROWS ONLY));",
+    "INSERT INTO T (a) ((SELECT a FROM U WHERE a = 2) UNION (SELECT a + 10 FROM U WHERE a = 3));",
+    "INSERT INTO T (SELECT a, b FROM U);",
+    "CREATE VIEW V AS (SELECT a, b FROM T WHERE b IS NOT NULL);",
+    "CREATE OR REPLACE VIEW W (x) AS ((SELECT a FROM T ORDER BY a FETCH FIRST 2 ROWS ONLY));",
+    "CREATE VIEW X AS (SELECT a FROM T) MINUS (SELECT a FROM V);",
+    "SELECT * FROM V;",
+    "SELECT * FROM W;",
+    "SELECT * FROM X;",
+    "INSERT INTO V VALUES (20, 'Z');",
+    "UPDATE V SET b = 'Y' WHERE a = 20;",
+    "INSERT INTO W VALUES (21);",
+    "SELECT TEXT FROM USER_VIEWS WHERE VIEW_NAME = 'V';",
+    "SELECT a FROM U WHERE EXISTS ((SELECT 1 FROM T WHERE T.a = U.a AND T.b IS NULL));",
+    "SELECT a FROM U WHERE NOT EXISTS (((SELECT 1 FROM V WHERE V.a = U.a)));",
+    "DELETE FROM T WHERE EXISTS ((SELECT 1 FROM X WHERE X.a = T.a));",
+    "SELECT * FROM T"
+   ]
+  },
+  {
     "name": "bac à sable R1.05 (base du CM2)",
     "data": "cm2-etudiants",
     "script": [
