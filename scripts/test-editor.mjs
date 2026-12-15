@@ -3,14 +3,16 @@
 //  - keyAction : ce que fait une touche dans l'éditeur (exécuter, indenter, rien) ;
 //  - un seul éditeur : aucun autre module des TD ou des bacs à sable ne crée de zone de saisie ;
 //  - l'éditeur seul écrit dans la zone de saisie : aucun autre module (complétion comprise,
-//    qui renvoie une modification) ne réécrit textarea.value (cela effaçait l'historique de Ctrl+Z).
+//    qui renvoie une modification) ne réécrit textarea.value (cela effaçait l'historique de Ctrl+Z) ;
+//  - l'éditeur seul lit sa zone de saisie : les appelants passent par text() et selection() ;
+//  - selectionOf et runLabel : la partie sélectionnée à exécuter, et le libellé du bouton.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { keyAction } = await import(path.join(root, "templates/web-td/js/editor.js"));
+const { keyAction, selectionOf, runLabel } = await import(path.join(root, "templates/web-td/js/editor.js"));
 
 let failures = 0, count = 0;
 function check(name, actual, expected) {
@@ -32,6 +34,17 @@ check("Ctrl+Tab (changement d'onglet)", keyAction("Tab", { ctrl: true }), null);
 check("Alt+Tab (changement de fenêtre)", keyAction("Tab", { alt: true }), null);
 check("lettre", keyAction("a", {}), null);
 check("sans modificateurs", keyAction("Tab"), "indent");
+
+// Partie sélectionnée à exécuter seule : null s'il n'y a pas de sélection, ou si elle couvre
+// toute la réponse (on exécute alors la réponse entière, notée).
+const T = "SELECT a FROM T;\nSELECT b FROM U;";
+check("sélection : rien", selectionOf(T, 3, 3), null);
+check("sélection : une instruction", selectionOf(T, 0, 16), "SELECT a FROM T;");
+check("sélection : espaces retirés", selectionOf(T, 16, T.length), "SELECT b FROM U;");
+check("sélection : tout le texte", selectionOf(T, 0, T.length), null);
+check("sélection : blancs seuls", selectionOf("a  \n b", 1, 4), null);
+check("libellé sans sélection", runLabel(null), "Exécuter ▶");
+check("libellé avec sélection", runLabel("SELECT 1"), "Exécuter la sélection ▶");
 
 // Un seul éditeur : la zone de saisie (classe q-input) n'est créée que par editor.js.
 for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
@@ -121,6 +134,23 @@ for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
     const text = fs.readFileSync(path.join(root, dir, file), "utf8");
     check(`${dir}/${file} n'affecte aucune valeur de champ (${valueWrites(text).join(" ; ")})`, valueWrites(text).length, 0);
     check(`${dir}/${file} n'appelle ni execCommand ni setRangeText`, editingCalls(text), false);
+  }
+}
+
+// L'éditeur seul lit sa zone de saisie : ni « .textarea » ni les anciens utilitaires de ui.js
+// (selectedPart, bindRunLabel, qui la recevaient) hors de editor.js. « ...textarea » (une
+// décomposition) n'est pas une lecture de propriété.
+const readsEditorInput = (text) =>
+  /(?<!\.)\.\s*textarea\b|\b(?:selectedPart|bindRunLabel)\b/.test(codeOnly(text, { strings: false }));
+check("garde : editor.textarea", readsEditorInput("const t = editor.textarea;"), true);
+check("garde : décomposition permise", readsEditorInput("f(...textarea.value.split(x));"), false);
+check("garde : ancien utilitaire", readsEditorInput("bindRunLabel(t, b);"), true);
+check("garde : chaîne ignorée", readsEditorInput('const s = "editor.textarea";'), false);
+for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
+  for (const file of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith(".js"))) {
+    if (dir === "templates/web-td/js" && file === "editor.js") continue;
+    check(`${dir}/${file} ne lit pas la zone de saisie de l'éditeur`,
+      readsEditorInput(fs.readFileSync(path.join(root, dir, file), "utf8")), false);
   }
 }
 
