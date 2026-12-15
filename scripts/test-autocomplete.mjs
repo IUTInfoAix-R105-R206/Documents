@@ -1,6 +1,6 @@
 // test-autocomplete.mjs - teste la logique de suggestion contextuelle (pure, sans DOM).
 //   node scripts/test-autocomplete.mjs
-import { suggest, buildAliasMap, algebraAcceptSuffix, completionAction, contextAttributes, anchorStillValid, acceptEdit } from "../templates/web-td/js/autocomplete.js";
+import { suggest, buildAliasMap, algebraAcceptSuffix, completionAction, contextAttributes, anchorStillValid, acceptEdit, completionKey } from "../templates/web-td/js/autocomplete.js";
 
 const SCHEMA = {
   tables: ["Client", "Voyage", "Reservation"],
@@ -422,6 +422,32 @@ check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", S
   const relEdit = acceptEdit("algebra", "R1 = SELECTION(Vo", 17, 15, { label: "Vol", kind: "rel" }, SCHEMA);
   check("acceptEdit : séparateur d'algèbre ajouté", relEdit && relEdit.text === "Vol" + algebraAcceptSuffix("R1 = SELECTION(", "rel") && relEdit.start === 15 && relEdit.end === 17);
   check("algèbre : curseur dans un autre mot", !anchorStillValid("algebra", alg, 2, alg.length - 3, SCHEMA));
+}
+
+// ── Touches, liste ouverte ou fermée (completionKey) ──
+{
+  const k = (key, o = {}) => completionKey(key, { open: true, ...o });
+  check("fermée : Ctrl+Espace ouvre", completionKey(" ", { ctrl: true }) === "open");
+  check("fermée : Cmd+Espace (code) ouvre", completionKey("Unidentified", { meta: true, code: "Space" }) === "open");
+  check("fermée : Espace seul ne fait rien", completionKey(" ") === null);
+  check("fermée : Entrée ne fait rien", completionKey("Enter") === null);
+  check("fermée : Tab ne fait rien (l'éditeur indente)", completionKey("Tab") === null);
+  check("ouverte : ↓ parcourt", k("ArrowDown") === "next");
+  check("ouverte : ↑ parcourt", k("ArrowUp") === "prev");
+  check("ouverte : Entrée accepte", k("Enter") === "accept");
+  check("ouverte : Tab accepte", k("Tab") === "accept");
+  check("ouverte : Ctrl+Entrée ferme et exécute", k("Enter", { ctrl: true }) === "close");
+  check("ouverte : Cmd+Entrée ferme et exécute", k("Enter", { meta: true }) === "close");
+  for (const mod of ["shift", "ctrl", "meta", "alt"]) {
+    check(`ouverte : ${mod}+Tab ferme sans accepter`, k("Tab", { [mod]: true }) === "close");
+  }
+  for (const key of ["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]) {
+    check(`ouverte : ${key} ferme`, k(key) === "close");
+    check(`ouverte : Maj+${key} (sélection) ferme`, k(key, { shift: true }) === "close");
+  }
+  check("ouverte : Échap ferme et prend la touche", k("Escape") === "dismiss");
+  check("ouverte : une lettre suit la frappe", k("a") === null);
+  check("ouverte : Retour arrière suit la frappe", k("Backspace") === null);
 }
 
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);

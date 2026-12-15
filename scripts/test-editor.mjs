@@ -2,8 +2,8 @@
 // Usage : node scripts/test-editor.mjs
 //  - keyAction : ce que fait une touche dans l'éditeur (exécuter, indenter, rien) ;
 //  - un seul éditeur : aucun autre module des TD ou des bacs à sable ne crée de zone de saisie ;
-//  - la complétion n'écrit jamais dans la zone de saisie : elle renvoie une modification que
-//    l'éditeur applique (réécrire textarea.value effaçait l'historique de Ctrl+Z).
+//  - l'éditeur seul écrit dans la zone de saisie : aucun autre module (complétion comprise,
+//    qui renvoie une modification) ne réécrit textarea.value (cela effaçait l'historique de Ctrl+Z).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -42,11 +42,16 @@ for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
   }
 }
 
-// La complétion lit la zone de saisie, l'éditeur seul y écrit.
-{
-  const text = fs.readFileSync(path.join(root, "templates/web-td/js/autocomplete.js"), "utf8");
-  check("autocomplete.js n'affecte pas textarea.value", /\.value\s*=[^=]/.test(text), false);
-  check("autocomplete.js n'appelle ni execCommand ni setRangeText", /execCommand|setRangeText/.test(text), false);
+// L'éditeur seul écrit dans la zone de saisie : réécrire textarea.value, setRangeText ou
+// execCommand ailleurs contournerait sa règle d'annulation (Ctrl+Z). La complétion renvoie
+// une modification ; les appelants (app.js, sandbox.js) passent par setText.
+for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
+  for (const file of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith(".js"))) {
+    if (dir === "templates/web-td/js" && file === "editor.js") continue;
+    const text = fs.readFileSync(path.join(root, dir, file), "utf8");
+    check(`${dir}/${file} n'écrit pas textarea.value`, /\btextarea\.value\s*(=(?!=)|\+=)/.test(text), false);
+    check(`${dir}/${file} n'appelle ni execCommand ni setRangeText`, /\bexecCommand\b|\bsetRangeText\b/.test(text), false);
+  }
 }
 
 if (failures) {
