@@ -107,10 +107,44 @@ function tokenize(sql) {
   return toks;
 }
 
+// Mots qui ouvrent une contrainte dans une liste de colonnes (après le nom : contrainte en ligne).
+const COLUMN_CONSTRAINT_STARTS = ["CONSTRAINT", "PRIMARY", "UNIQUE", "CHECK"];
+
+// Refus d'une colonne sans type (Oracle 23ai), commun à la page et à la session.
+export const UNTYPED_COLUMN = "ORA-02263: need to specify the data type for this column";
+
 export class Rewriter {
   constructor(sql) {
     this.src = sql;
     this.t = tokenize(sql);
+  }
+
+  // Éléments [x, y) d'une liste de CREATE TABLE ou d'ALTER TABLE … ADD, classés comme Oracle :
+  // "constraint", "typed", "inherited" (sans type, admise : colonne virtuelle AS (…) /
+  // GENERATED, ou visée par une clé étrangère, REFERENCES en ligne ou FOREIGN KEY (col) de la
+  // liste, qui lui donne le type de la colonne référencée) ou "untyped" (ORA-02263).
+  columnKinds(items) {
+    const key = (m) => (this.t[m][0] === "qid" ? this.t[m][1].slice(1, -1) : this.t[m][1].toUpperCase());
+    const referenced = new Set();
+    for (const [x, y] of items) {
+      const f = this.isWord(x, "CONSTRAINT") ? x + 2 : x;
+      if (!this.isWord(f, "FOREIGN") || !this.isWord(f + 1, "KEY") || !this.isOp(f + 2, "(")) continue;
+      const close = this.matchParen(f + 2, y);
+      for (let m = f + 3; close !== null && m < close; m++) if (this.t[m][0] !== "op") referenced.add(key(m));
+    }
+    return items.map(([x, y]) => {
+      if (this.isWord(x, ...COLUMN_CONSTRAINT_STARTS, "FOREIGN")) return "constraint";
+      if (x + 1 < y && !this.isWord(x + 1, ...COLUMN_CONSTRAINT_STARTS, "NOT", "NULL", "DEFAULT",
+          "REFERENCES", "AS", "GENERATED")) return "typed";
+      if (this.isWord(x + 1, "AS", "GENERATED") || referenced.has(key(x))) return "inherited";
+      let depth = 0;
+      for (let m = x + 1; m < y; m++) {
+        if (this.isOp(m, "(")) depth++;
+        else if (this.isOp(m, ")")) depth--;
+        else if (depth === 0 && this.isWord(m, "REFERENCES")) return "inherited";
+      }
+      return "untyped";
+    });
   }
 
   // Utilitaires sur les jetons
@@ -1185,8 +1219,45 @@ class Checker extends Rewriter {
     return null;
   }
 
+  // CREATE TABLE (sauf … AS requête) et ALTER TABLE … ADD : une colonne sans type est refusée
+  // par Oracle (ORA-02263) ; SQLite, lui, la crée sans affinité.
+  untypedColumn() {
+    for (let s = 0; s < this.t.length; s++) {
+      if (s > 0 && !this.isOp(s - 1, ";")) continue;
+      let end = s;
+      while (end < this.t.length && !this.isOp(end, ";")) end++;
+      let items = null;
+      if (this.isWord(s, "CREATE")) {
+        let k = s + 1;
+        while (k < end && !this.isWord(k, "TABLE") && !this.isOp(k, "(")) k++;
+        while (k < end && !this.isOp(k, "(")) k++;
+        const close = k < end ? this.matchParen(k, end) : null;
+        if (this.isWord(s + 1, "TABLE", "GLOBAL", "PRIVATE") && close !== null &&
+            !this.isWord(close + 1, "AS")) items = this.splitTop(k + 1, close);
+      } else if (this.isWord(s, "ALTER") && this.isWord(s + 1, "TABLE")) {
+        let k = s + 2;
+        while (k < end && !this.isWord(k, "ADD")) k++;
+        if (k + 1 < end && this.isOp(k + 1, "(")) {
+          const close = this.matchParen(k + 1, end);
+          if (close !== null) items = this.splitTop(k + 2, close);
+        } else if (k + 1 < end) {
+          items = [[k + 1, end]];
+        }
+      }
+      if (!items) continue;
+      items = items.filter(([x, y]) => x < y);
+      const at = this.columnKinds(items).indexOf("untyped");
+      if (at >= 0) {
+        const name = this.t[items[at][0]][1];
+        return `${UNTYPED_COLUMN} - la colonne ${name} n'a pas de type : précisez-le ` +
+          `(${name} NUMBER, ${name} VARCHAR2(30), ${name} DATE…)`;
+      }
+    }
+    return null;
+  }
+
   runChecks() {
-    const prefixed = this.schemaPrefix() ?? this.trimForms() ?? this.reservedNames();
+    const prefixed = this.untypedColumn() ?? this.schemaPrefix() ?? this.trimForms() ?? this.reservedNames();
     if (prefixed) return prefixed;
     // Identifiants entre guillemets avec des minuscules, inconnus là où ils sont employés.
     // Comme Oracle, les relations d'abord (ORA-00942), puis les colonnes (ORA-00904).

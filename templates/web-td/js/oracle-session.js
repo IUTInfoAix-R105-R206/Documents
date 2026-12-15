@@ -33,7 +33,7 @@
 
 import {
   Rewriter, sqliteColumns, TOKEN_RE, checkOracle, setupOracle, translateOracle,
-  scalarHeader, scalarMessage, schemaPrefixError,
+  scalarHeader, scalarMessage, schemaPrefixError, UNTYPED_COLUMN,
 } from "./oracle-compat.js";
 import { runOracle } from "./oracle-run.js";
 import { canonCell } from "./canon.js";
@@ -256,7 +256,7 @@ export class Parser extends Rewriter {
 }
 
 function parseType(p) {
-  if (p.done() || p.t[p.k][0] !== "id") fail("ORA-02263: need to specify the datatype for this column");
+  if (p.done() || p.t[p.k][0] !== "id") fail(UNTYPED_COLUMN);
   const name = p.t[p.k][1].toUpperCase();
   p.k++;
   const args = [];
@@ -998,6 +998,17 @@ export class Session {
     return nullable;
   }
 
+  // Colonnes sans type d'une liste de CREATE TABLE ou d'ALTER TABLE … ADD, avant tout autre
+  // contrôle, comme Oracle : ORA-02263, ou refus explicite d'une colonne qu'Oracle admet en lui
+  // donnant le type de la colonne référencée (clé étrangère) ou de son expression (virtuelle).
+  typedColumns(parts) {
+    const kinds = parts.length ? parts[0].columnKinds(parts.map((q) => [q.k, q.end])) : [];
+    if (kinds.includes("untyped")) fail(UNTYPED_COLUMN);
+    if (kinds.includes("inherited")) {
+      fail(`${NOT_SIMULATED}colonne sans type (clé étrangère ou colonne virtuelle) : déclarez son type`);
+    }
+  }
+
   // Élément de CREATE TABLE ou de ALTER TABLE … ADD.
   element(p, cols, constraints) {
     if (p.done()) fail("ORA-00904: invalid identifier");
@@ -1242,6 +1253,7 @@ export class Session {
     p.finish();
     const cols = [];
     const constraints = [];
+    this.typedColumns(p.splitTop(a, b).map(([x, y]) => p.sub(x, y)));
     for (const [x, y] of p.splitTop(a, b)) this.element(p.sub(x, y), cols, constraints);
     if (!cols.length) fail("ORA-00904: invalid identifier - aucune colonne");
     const table = { key: name.toUpperCase(), name, cols: [], cons: [], created: false };
@@ -1275,7 +1287,9 @@ export class Session {
     const added = [];
     if (p.accept("ADD")) {
       const cols = [];
-      for (const part of this.items(p)) this.element(part, cols, added);
+      const parts = this.items(p);
+      this.typedColumns(parts);
+      for (const part of parts) this.element(part, cols, added);
       this.addColumns(table, cols);
       this.addConstraints(table, added);
     } else if (p.accept("MODIFY")) {
