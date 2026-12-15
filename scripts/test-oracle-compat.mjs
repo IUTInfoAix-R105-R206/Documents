@@ -135,6 +135,9 @@ const FIXTURES = [
   "CREATE TABLE x (a NUMBER DEFAULT 1 CHECK (a > 0), b DATE DEFAULT SYSDATE); CREATE TABLE w AS (SELECT NVL(a, 0) AS a FROM t FETCH FIRST 1 ROWS ONLY)",
   // TRIM : syntaxe d'Oracle (mode, caractère, FROM) ; formes invalides : voir CHECKS.
   "SELECT TRIM(LEADING 'D' FROM nom), TRIM(TRAILING FROM nom), trim(both 'x' from nom), TRIM('x' FROM nom), TRIM(nom), TRIM(LEADING 0 FROM SUBSTR(nom, 2)) FROM t",
+  // … sous-requête en argument : scalaire (ORA-01427) ; trim nom de table ou de CTE : pas un appel.
+  "SELECT TRIM(LEADING 'x' FROM (SELECT s FROM t)), TRIM(LEADING (SELECT c FROM u) FROM 'xxA'), TRIM((SELECT s FROM t)) FROM dual",
+  "WITH trim (a, b) AS (SELECT 1, 2 FROM dual) SELECT a, b FROM trim; INSERT INTO trim(a, b) VALUES (1, 2); INSERT INTO trim(a) VALUES (TRIM(LEADING 'x' FROM TRIM(' xA ')))",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
@@ -452,6 +455,7 @@ const CALLS = [
   ["ORA_TRIM", "LEADING", " ", "  A  "], ["ORA_TRIM", "BOTH", " ", "   "], ["ORA_TRIM", "BOTH", "x", "xxx"],
   ["ORA_TRIM", "BOTH", null, "a"], ["ORA_TRIM", "BOTH", "a", null], ["ORA_TRIM", "BOTH", "xy", "xyAxy"],
   ["ORA_TRIM", "LEADING", 0, 120], ["ORA_TRIM", "LEADING", 1, 1120], ["ORA_TRIM", "BOTH", 1, 11.5],
+  ["ORA_TRIM", "LEADING", "😀", "😀😀abc😀"], ["ORA_TRIM", "BOTH", "😀", "😀a😀"],
 ];
 
 // Variantes des corrigés, découpées par td_correction.py (lecture des corrigés, côté Python).

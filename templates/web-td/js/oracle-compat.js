@@ -120,6 +120,16 @@ export class Rewriter {
     return k < this.t.length && this.t[k][0] === "op" && texts.includes(this.t[k][1]);
   }
 
+  // TRIM( … ) est un appel de fonction, pas une table ou un CTE nommés trim
+  // (INSERT INTO trim(a), WITH trim(a) AS (…)).
+  trimCall(k) {
+    if (!this.isWord(k, "TRIM") || !this.isOp(k + 1, "(")) return false;
+    if (k > 0 && (this.isOp(k - 1, ".") ||
+        this.isWord(k - 1, "INTO", "TABLE", "VIEW", "UPDATE", "WITH", "REFERENCES"))) return false;
+    const m = this.matchParen(k + 1, this.t.length);
+    return !(m !== null && this.isWord(m + 1, "AS") && this.isOp(m + 2, "("));
+  }
+
   isWord(k, ...words) {
     return k < this.t.length && this.t[k][0] === "id" && words.includes(this.t[k][1].toUpperCase());
   }
@@ -299,7 +309,8 @@ export class Rewriter {
       } else {
         nxt = k + 1; out = text; callable = true;
         const special = up in FUNCTIONS || ["DECODE", "GREATEST", "LEAST", "EXTRACT", "CAST", "TRIM"].includes(up);
-        if (special && this.isOp(k + 1, "(") && !(k > 0 && this.isOp(k - 1, "."))) {
+        if (special && this.isOp(k + 1, "(") && !(k > 0 && this.isOp(k - 1, ".")) &&
+            (up !== "TRIM" || this.trimCall(k))) {
           const m = this.matchParen(k + 1, j);
           const translated = m !== null ? this.call(up, k + 1, m) : null;
           if (translated !== null) {
@@ -1179,7 +1190,7 @@ class Checker extends Rewriter {
     const hint = " - sous Oracle : TRIM([LEADING | TRAILING | BOTH] 'c' FROM chaîne), un seul caractère " +
       "à retirer (plusieurs : LTRIM, RTRIM)";
     for (let k = 0; k + 1 < this.t.length; k++) {
-      if (!this.isWord(k, "TRIM") || !this.isOp(k + 1, "(") || (k > 0 && this.isOp(k - 1, "."))) continue;
+      if (!this.trimCall(k)) continue;
       const m = this.matchParen(k + 1, this.t.length);
       if (m === null) continue;
       let i = k + 2;
@@ -1677,14 +1688,16 @@ class Scalar extends Rewriter {
       const prev = k > 0 ? t[k - 1] : null;
       const prevWord = this.word(k - 1);
       const call = prev !== null && prev[0] === "id" && !KEYWORDS.has(prevWord) && !NOT_SCALAR.includes(prevWord);
-      stack.push({ clause: top.clause, call });
+      stack.push({ clause: top.clause, call, trim: prevWord === "TRIM" && this.trimCall(k - 1) });
       if (!["SELECT", "WITH"].includes(this.word(k + 1))) continue;
       if (this.word(k + 1) === "WITH" && (t[k + 2]?.[1] ?? "").startsWith(CTE)) continue;   // déjà enveloppée
       const close = this.matchParen(k, t.length);
       if (close === null || prev === null) continue;
       // SELECT ALL (…) est un élément du SELECT ; UNION ALL (…), > ALL (…) ne le sont pas.
       const selectAll = prevWord === "ALL" && this.word(k - 2) === "SELECT";
-      if (NOT_SCALAR.includes(prevWord) && !selectAll) continue;
+      // Argument de TRIM : après son FROM ou son mode, la sous-requête est une valeur.
+      const trimArg = top.trim && ["FROM", "LEADING", "TRAILING", "BOTH"].includes(prevWord);
+      if (NOT_SCALAR.includes(prevWord) && !selectAll && !trimArg) continue;
       // (a, b) = (SELECT a, b …) : plusieurs colonnes, laissé tel quel.
       if (this.columns(k + 1, close) > 1) continue;
       if (this.isOp(k - 1, "=", "<>", "!=") && this.isOp(k - 2, ")") && this.tuple(this.openOf(k - 2), k - 2)) continue;
@@ -1694,7 +1707,7 @@ class Scalar extends Rewriter {
       const opBefore = prev[0] === "op" && SCALAR_OPS.includes(prev[1]);
       const opAfter = next !== null && ((next[0] === "op" && SCALAR_OPS.includes(next[1])) ||
         SCALAR_AFTER.includes(this.word(close + 1)));
-      const inList = SCALAR_BEFORE.includes(prevWord) || selectAll ||
+      const inList = SCALAR_BEFORE.includes(prevWord) || selectAll || trimArg ||
         (this.isOp(k - 1, ",", "(") && (top.call || ["SELECT", "SET", "VALUES", "ORDER"].includes(top.clause)));
       if (!(opBefore || opAfter || inList)) continue;
       if (this.singleRow(k + 1, close)) continue;
@@ -2150,13 +2163,13 @@ export function oraConcat(a, b) {
 // argument l'est ou si rien ne reste.
 export function oraTrim(mode, set, s) {
   if (set === null || s === null) return null;
-  const c = text(set);
+  const c = [...text(set)];   // caractères (points de code), pas unités UTF-16
   if (c.length !== 1) throw "ORA-30001: trim set should have only one character";
-  const v = text(s);
+  const v = [...text(s)];
   let a = 0, b = v.length;
-  if (mode !== "TRAILING") while (a < b && v[a] === c) a++;
-  if (mode !== "LEADING") while (b > a && v[b - 1] === c) b--;
-  return nonEmpty(v.slice(a, b));
+  if (mode !== "TRAILING") while (a < b && v[a] === c[0]) a++;
+  if (mode !== "LEADING") while (b > a && v[b - 1] === c[0]) b--;
+  return nonEmpty(v.slice(a, b).join(""));
 }
 
 export const oraNvl = (a, b) => (a === null ? b : a);

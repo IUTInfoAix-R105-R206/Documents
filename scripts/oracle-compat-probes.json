@@ -1300,6 +1300,16 @@
       "id": "trim-from-seul",
       "db": "airbase",
       "sql": "SELECT TRIM(FROM nomPil) FROM Pilote"
+    },
+    {
+      "id": "trim-sous-requete-plusieurs-lignes",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING 'D' FROM (SELECT nomPil FROM Pilote)) FROM dual"
+    },
+    {
+      "id": "trim-sous-requete-une-ligne",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING 'D' FROM (SELECT nomPil FROM Pilote WHERE numPil = (SELECT MIN(numPil) FROM Pilote))) FROM dual"
     }
   ]
 }

@@ -93,7 +93,9 @@
   "WITH w AS (SELECT a FROM t), x (b) AS (SELECT * FROM (SELECT a FROM u ORDER BY a NULLS LAST LIMIT 1)) SELECT a FROM w WHERE ORA_TO_NUMBER((WITH [ora-01427 #1]([ora-01427]) AS (SELECT b FROM x) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1])))) = a",
   "CREATE TABLE z AS SELECT a FROM t ORDER BY a DESC NULLS FIRST LIMIT 2; CREATE TABLE y (b) AS SELECT a FROM t EXCEPT SELECT a FROM u",
   "CREATE TABLE x (a NUMBER DEFAULT 1 CHECK (a > 0), b DATE DEFAULT SYSDATE); CREATE TABLE w AS SELECT * FROM (SELECT ORA_NVL(a, 0) AS a FROM t LIMIT 1)",
-  "SELECT ORA_TRIM('LEADING', 'D', nom), ORA_TRIM('TRAILING', ' ', nom), ORA_TRIM('BOTH', 'x', nom), ORA_TRIM('BOTH', 'x', nom), ORA_TRIM('BOTH', ' ', nom), ORA_TRIM('LEADING', 0, ORA_SUBSTR(nom, 2, NULL)) FROM t"
+  "SELECT ORA_TRIM('LEADING', 'D', nom), ORA_TRIM('TRAILING', ' ', nom), ORA_TRIM('BOTH', 'x', nom), ORA_TRIM('BOTH', 'x', nom), ORA_TRIM('BOTH', ' ', nom), ORA_TRIM('LEADING', 0, ORA_SUBSTR(nom, 2, NULL)) FROM t",
+  "SELECT ORA_TRIM('LEADING', 'x', (WITH [ora-01427 #1]([ora-01427]) AS (SELECT s FROM t) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1])))), ORA_TRIM('LEADING', (WITH [ora-01427 #2]([ora-01427]) AS (SELECT c FROM u) SELECT [ora-01427] FROM [ora-01427 #2] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #2]))), 'xxA'), ORA_TRIM('BOTH', ' ', (WITH [ora-01427 #3]([ora-01427]) AS (SELECT s FROM t) SELECT [ora-01427] FROM [ora-01427 #3] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #3])))) FROM dual",
+  "WITH trim (a, b) AS (SELECT 1, 2 FROM dual) SELECT a, b FROM trim; INSERT INTO trim(a, b) VALUES (1, 2); INSERT INTO trim(a) VALUES (ORA_TRIM('LEADING', 'x', ORA_TRIM('BOTH', ' ', ' xA ')))"
  ],
  "calls": [
   {
@@ -977,6 +979,12 @@
   },
   {
    "ok": ".5"
+  },
+  {
+   "ok": "abc😀"
+  },
+  {
+   "ok": "a"
   }
  ],
  "checks": [
@@ -1007,6 +1015,8 @@
   null,
   null,
   "ORA-00937: not a single-group group function - « X » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
+  null,
+  null,
   null,
   null,
   null,
