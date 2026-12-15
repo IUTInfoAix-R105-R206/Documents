@@ -1411,6 +1411,46 @@
       "id": "trim-sous-requete-une-ligne",
       "db": "airbase",
       "sql": "SELECT TRIM(LEADING 'D' FROM (SELECT nomPil FROM Pilote WHERE numPil = (SELECT MIN(numPil) FROM Pilote))) FROM dual"
+    },
+    {
+      "id": "notype-references-inherits",
+      "db": "airbase",
+      "setup": [
+        "CREATE TABLE AvecRef (a REFERENCES Pilote)"
+      ],
+      "sql": "SELECT COUNT(*) FROM AvecRef"
+    },
+    {
+      "id": "notype-foreign-key-out-of-line",
+      "db": "airbase",
+      "setup": [
+        "CREATE TABLE AvecFk (a NUMBER, b, FOREIGN KEY (b) REFERENCES Pilote (numPil))"
+      ],
+      "sql": "SELECT COUNT(*) FROM AvecFk"
+    },
+    {
+      "id": "notype-virtual",
+      "db": "airbase",
+      "setup": [
+        "CREATE TABLE AvecVirt (a NUMBER, b AS (a + 1))"
+      ],
+      "sql": "SELECT COUNT(*) FROM AvecVirt"
+    },
+    {
+      "id": "notype-generated",
+      "db": "airbase",
+      "setup": [
+        "CREATE TABLE AvecGen (a NUMBER, b GENERATED ALWAYS AS (a + 1) VIRTUAL)"
+      ],
+      "sql": "SELECT COUNT(*) FROM AvecGen"
+    },
+    {
+      "id": "notype-alter-add-references",
+      "db": "airbase",
+      "setup": [
+        "ALTER TABLE Pilote ADD refAvion REFERENCES Avion"
+      ],
+      "sql": "SELECT COUNT(refAvion) FROM Pilote"
     }
   ]
 }

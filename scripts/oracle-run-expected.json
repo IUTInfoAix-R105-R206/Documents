@@ -467,6 +467,20 @@
     [2],
     [3],
     [4]
-  ]}
- ]
+  ]},
+  {"id": "notype-alone", "db": "airbase", "sql": "CREATE TABLE SansType (a)", "error": "ORA-02263"},
+  {"id": "notype-second", "db": "airbase", "sql": "CREATE TABLE SansType (a NUMBER, b)", "error": "ORA-02263"},
+  {"id": "notype-not-null", "db": "airbase", "sql": "CREATE TABLE SansType (a NOT NULL)", "error": "ORA-02263"},
+  {"id": "notype-default", "db": "airbase", "sql": "CREATE TABLE SansType (a DEFAULT 1)", "error": "ORA-02263"},
+  {"id": "notype-primary-key", "db": "airbase", "sql": "CREATE TABLE SansType (a PRIMARY KEY)", "error": "ORA-02263"},
+  {"id": "notype-named-check", "db": "airbase", "sql": "CREATE TABLE SansType (a CONSTRAINT ck_sanstype CHECK (a > 0))", "error": "ORA-02263"},
+  {"id": "notype-quoted", "db": "airbase", "sql": "CREATE TABLE SansType (\"a\")", "error": "ORA-02263"},
+  {"id": "notype-after-references", "db": "airbase", "sql": "CREATE TABLE SansType (a REFERENCES Pilote, b)", "error": "ORA-02263"},
+  {"id": "notype-if-not-exists", "db": "airbase", "sql": "CREATE TABLE IF NOT EXISTS SansType (a)", "error": "ORA-02263"},
+  {"id": "notype-alter-add", "db": "airbase", "sql": "ALTER TABLE Pilote ADD prime", "error": "ORA-02263"},
+  {"id": "notype-alter-add-list", "db": "airbase", "sql": "ALTER TABLE Pilote ADD (prime)", "error": "ORA-02263"},
+  {"id": "notype-alter-add-second", "db": "airbase", "sql": "ALTER TABLE Pilote ADD (prime NUMBER, bonus)", "error": "ORA-02263"},
+  {"id": "notype-before-invalid-type", "db": "airbase", "sql": "CREATE TABLE SansType (a NUMBER, b TEXT, c)", "error": "ORA-02263"},
+  {"id": "notype-invisible", "db": "airbase", "sql": "CREATE TABLE SansType (a INVISIBLE)", "error": "ORA-02263"}
+]
 }
