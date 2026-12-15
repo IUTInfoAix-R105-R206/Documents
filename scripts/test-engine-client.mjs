@@ -50,6 +50,13 @@ const COUNT = "SELECT COUNT(*) FROM Vol";
 const LOOP = "WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r) ";
 check("avant chargement : message", /en cours de chargement/.test((await engine.runQuery(COUNT)).error));
 check("avant chargement : schéma vide", engine.getSchema().tables, []);
+// Question notée par l'évaluateur (evaluator.js), dans l'exécutant : COUNT(*) FROM Vol = 2.
+const { hashResult } = await import(join(WEB, "js/canon.js"));
+const question = { id: "q1", expectedCols: 1, expectedRows: 1, orderSensitive: false, hashOrdered: null,
+  hashesSorted: [await hashResult(1, [[2]], false)] };
+const sessionQuestion = { id: "q2", expectedCols: null, session: { requires: [], probes: [], mode: "result", states: [] } };
+const early = await engine.evaluate(question, COUNT, []);
+check("avant chargement : verdict", [early.state, /en cours de chargement/.test(early.detail.result.error)], ["erreur", true]);
 await engine.initEngine(database, { spawn, limit: 700 });
 check("schéma", engine.getSchema().columns.Vol, ["numVol", "villeDep"]);
 check("requête", (await engine.runQuery(COUNT)).rows, [[2]]);
@@ -70,7 +77,19 @@ const session = await engine.runSession(["INSERT INTO Vol VALUES (3, 'PARIS');"]
 check("LDD/LMD : part des prérequis", session.steps.at(-1).rows, [[3]]);
 const stuck = await engine.runSession([], LOOP + "SELECT COUNT(*) FROM r;", [], "result");
 check("LDD/LMD : interrompue", [/^Requête interrompue/.test(stuck.error), stuck.interrupted], [true, true]);
-check("un exécutant neuf par interruption", workers, 6);
+
+const verdict = await engine.evaluate(question, COUNT, []);
+check("évaluation dans l'exécutant", [verdict.state, verdict.detail.g.hashes.sorted], ["exacte", question.hashesSorted[0]]);
+check("évaluation : résultat faux", (await engine.evaluate(question, "SELECT 3 FROM DUAL", [])).state, "inexacte");
+const looping = await engine.evaluate(question, LOOP + "SELECT COUNT(*) FROM r", []);
+check("évaluation interrompue", [looping.state, looping.detail.result.interrupted], ["interrompue", true]);
+check("sélection", (await engine.execute(question, COUNT, [])).result.rows, [[2]]);
+check("sélection interrompue", (await engine.execute(question, LOOP + "SELECT COUNT(*) FROM r", [])).result.interrupted, true);
+check("sélection LDD/LMD : étapes", (await engine.execute(sessionQuestion, `${COUNT};`, [])).steps.at(-1).rows, [[2]]);
+check("sélection LDD/LMD : erreur dans l'étape", !!(await engine.execute(sessionQuestion, "SELEC 1;", [])).steps.at(-1).error, true);
+check("sélection LDD/LMD interrompue",
+  await engine.execute(sessionQuestion, LOOP + "SELECT COUNT(*) FROM r;", []).then(() => false, (e) => /interrompue/.test(e.message)), true);
+check("un exécutant neuf par interruption", workers, 9);
 engine.closeEngine();
 
 // ── interruptible.js : fermeture et redémarrages ratés ──

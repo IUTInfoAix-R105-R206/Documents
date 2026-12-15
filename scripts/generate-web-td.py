@@ -285,6 +285,9 @@ def process_question(conn, q, allow_multiple):
         "hashesSorted": hashes_sorted,
         "hashOrdered": ref_ordered,
         "variants": [sql for sql, _, _ in working],
+        # Texte Oracle d'origine des mêmes variantes : les vérificateurs le notent comme une
+        # saisie d'étudiant (contrôles stricts, traduction, notation de evaluator.js).
+        "oracle": [td_correction._strip_noqa(raw).strip().rstrip(";").strip() for raw in working_raw],
     }
     return entry, solution
 
@@ -428,7 +431,7 @@ def audit_no_leak(site_dir, solutions, questions):
             except Exception:
                 pass
     for sol in solutions:
-        for sql in sol["variants"]:
+        for sql in sol["variants"] + sol.get("oracle", []):
             nsql = norm(sql)
             if len(nsql) < 12:
                 continue  # trop court pour être un marqueur fiable
