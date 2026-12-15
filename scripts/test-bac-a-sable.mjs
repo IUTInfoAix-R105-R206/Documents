@@ -154,6 +154,23 @@ check("ORA-04063 : table disparue citée dans une chaîne", /ORA-04063: view "W"
 check("ORA-04063 : table disparue citée dans un commentaire", /ORA-04063: view "W"/.test(viewError("SELECT * FROM W -- lit T\n;")), true);
 check("ORA-04063 : autre vue citée dans une chaîne", /ORA-04063: view "W"/.test(viewError("SELECT * FROM W WHERE a = 'V';")), true);
 check("ORA-04063 : vue citée dans la chaîne d'une vue", /ORA-04063: view "V"/.test(viewError("SELECT * FROM V;")), true);
+// Un alias (de colonne ou de table) qui porte le nom de la table disparue n'est pas une lecture.
+check("ORA-04063 : alias AS au nom de la table disparue", /ORA-04063: view "W"/.test(viewError("SELECT a AS T FROM W;")), true);
+check("ORA-04063 : alias sans AS au nom de la table disparue", /ORA-04063: view "W"/.test(viewError("SELECT a T FROM W;")), true);
+check("ORA-04063 : alias de table au nom de la table disparue", /ORA-04063: view "W"/.test(viewError("SELECT T.a FROM W T;")), true);
+check("ORA-00942 : la requête lit elle-même la table disparue", /ORA-00942/.test(viewError("SELECT a FROM W, T;")), true);
+check("ORA-00942 : table disparue après une jointure", /ORA-00942/.test(viewError("SELECT W.a FROM W JOIN W W2 ON W.a = W2.a, T;")), true);
+ws.reset();
+// Noms créés entre guillemets avec leur casse : la session les connaît ensuite.
+ws.run('CREATE TABLE "Tq" ("Col" NUMBER, b NUMBER);\nINSERT INTO "Tq" VALUES (1, 2);');
+check("guillemets : table créée avec sa casse, lue", ws.run('SELECT "Col", b FROM "Tq";').pop().rows, [[1, 2]]);
+check("guillemets : vue sur cette table", ws.run('CREATE VIEW "Vq" AS SELECT "Col" FROM "Tq";').pop().error ?? null, null);
+check("guillemets : vue lue", ws.run('SELECT * FROM "Vq";').pop().rows, [[1]]);
+check("guillemets : nom inconnu toujours refusé", /ORA-00904: "Nope"/.test(ws.run('SELECT "Nope" FROM "Tq";').pop().error ?? ""), true);
+ws.run('ALTER TABLE "Tq" ADD ("Autre" NUMBER);');
+check("guillemets : colonne ajoutée par ALTER", ws.run('SELECT "Autre" FROM "Tq";').pop().error ?? null, null);
+ws.run('DROP TABLE "Tq";');
+check("guillemets : vue invalide, ORA-04063", /ORA-04063: view "VQ"/.test(ws.run('SELECT * FROM "Vq";').pop().error ?? ""), true);
 ws.reset();
 
 // ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
