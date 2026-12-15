@@ -225,12 +225,15 @@ function renderHowItWorks(root) {
   async function runPg() {
     if (pgRunning) return;
     const input = pg.selection() || pg.text().trim();
+    // L'encart ne montre que le SQL de l'exécution en cours (rien en cas d'erreur,
+    // de chargement ou d'interruption : le résultat le dit).
+    if (sqlPre) sqlPre.textContent = "";
     if (!input) { resultEl.replaceChildren(); return; }
     pgRunning = true;
     try {
       const { result, sql } = await waiting(resultEl, tryRun(input));
       resultEl.replaceChildren(renderTable(result));
-      if (sqlPre) sqlPre.textContent = sql ?? "(erreur de compilation)";
+      if (sqlPre) sqlPre.textContent = sql ?? "";
     } catch (e) {
       resultEl.replaceChildren(el("div", { class: "sql-error", text: String(e && e.message || e) }));
     } finally { pgRunning = false; }
