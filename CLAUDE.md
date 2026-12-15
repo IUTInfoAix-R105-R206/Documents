@@ -208,7 +208,7 @@ Le projet utilise une stratégie multi-SGBD pour équilibrer les contraintes pé
 ## Problèmes résolus et solutions techniques
 
 ### Compilation Pandoc
-- **Chemins relatifs des templates** : Le Makefile utilise `cd docs/r2.06/td3` avant d'appeler Pandoc, donc les chemins doivent être relatifs à ce répertoire (`../../../templates/...`)
+- **Chemins relatifs des templates** : Le Makefile (`pandoc-pdf`) fait `cd docs/r2.06/td3` avant d'appeler Pandoc, donc les chemins doivent être relatifs à ce répertoire (`../../../templates/...`)
 - **Filtre Lua et caractères spéciaux** :
   - Utiliser `pandoc.utils.stringify()` au lieu de `pandoc.write()` (compatibilité)
   - Échapper les caractères LaTeX spéciaux (`#`, `$`, `%`, `&`, `_`, etc.) avec la fonction `escape_latex()`
@@ -254,8 +254,23 @@ Le template LaTeX reproduit l'apparence d'un document professionnel :
 - **Rôles de patte** (`[Est gagnant]`) : Mocodo ne les rend qu'en infobulle interactive ; `scripts/mocodo-static-notes.py` les réécrit en libellés statiques italiques et supprime script + calques d'infobulle (Inkscape ignore `visibility="hidden"`, sinon un bandeau sombre apparaît dans le PDF)
 - Mocodo est épinglé dans `requirements.txt` (installé via pipx en CI)
 
-### Makefile
-Les règles de compilation spécifient explicitement tous les paramètres Pandoc au lieu de réutiliser `PANDOC_OPTS`, pour permettre l'ajustement correct des chemins relatifs lors du `cd docs/r2.06/td3`.
+### Makefile : catalogue des TD
+- **Catalogue** (`CATALOGUE`, en tête du `Makefile`) : une entrée par page publiée,
+  `page:sujet:organisation/dépôt:variable:nature:base` (ex.
+  `r206-td3:r2.06/td3:IUTInfoAix-R206/TD3:WEB_R206_TD3_REPO:SQL:gestion-pedagogique`),
+  dans l'ordre de publication.
+- **Modèle `td-sql`** : pour chaque TD de nature SQL (R1.05 TD6–7, R2.06 TD1–6), il produit
+  les figures (`figures/*.tex`), les trois `.gen.md`, les trois PDF (sujet, corrigé, enseignant)
+  et les cibles `web-`, `verify-web-`, `serve-web-`, `publish-web-<page>`. Ajouter un TD SQL =
+  une ligne au catalogue. Les TD1–5 de R1.05 (algèbre, accueil du TD2, pages « PDF seul »,
+  figures Mocodo) gardent leurs règles écrites à la main mais figurent au catalogue.
+- **Pandoc** : un seul appel, `$(call pandoc-pdf,<dossier sous docs/>,<source>,<ressources>,<options>)`,
+  lancé depuis le dossier du document (chemins relatifs calculés par `pandoc-up`).
+- **Aide** : les cibles produites par un modèle n'ont pas de `##` ; leur ligne d'aide est
+  déclarée par `help-entry` et ajoutée par `make help`.
+- **Workflows** : la matrice de `web-td.yml` vient de `make -s list-web-tds` (JSON) et la boucle
+  de `publish-web-td.yml` de `make -s list-publish` (`<org> <dépôt> <cible> <variable> <libellé>`).
+  Le job `catalogue` de `web-td.yml` vérifie que chaque page a sa cible de publication.
 
 ## Règles de développement
 

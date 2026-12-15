@@ -23,52 +23,88 @@ _TEST_SQL_FLAGS = $(if $(REPORT),--report $(REPORT)) $(if $(TD),--td $(TD))
 # Version : tag exact si le commit courant en a un, sinon SHA1 court
 GIT_VERSION := $(shell git describe --exact-match --tags HEAD 2>/dev/null || git rev-parse --short HEAD)
 
-# Options Pandoc communes
-PANDOC_OPTS = \
-	--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-	--pdf-engine=pdflatex \
-	--pdf-engine-opt=-shell-escape \
-	--template=$(TEMPLATE_DIR)/template.tex \
-	--lua-filter=$(FILTER_DIR)/custom-styles.lua \
-	--resource-path=.:$(TEMPLATE_DIR) \
-	--variable=license-badge:$(TEMPLATE_DIR)/cc-by-nc-sa \
-	--variable=version:$(GIT_VERSION) \
-	--number-sections
-
 # Lister tous les TD (sources Markdown) dans docs/r*/td*/
 TD_SOURCES = $(shell find docs/r*/td* -name 'td*.md' ! -name '*.gen.md' 2>/dev/null)
 TD_PDFS = $(patsubst docs/%,$(OUTPUT_DIR)/%,$(TD_SOURCES:.md=.pdf))
 
-# Corrections PDF (générées depuis le SQL annoté)
-R105_CORRECTION_PDFS = \
-	$(OUTPUT_DIR)/r1.05/td1/td1-correction.pdf \
-	$(OUTPUT_DIR)/r1.05/td2/td2-correction.pdf \
-	$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf \
-	$(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf \
-	$(OUTPUT_DIR)/r1.05/td5/td5-correction.pdf \
-	$(OUTPUT_DIR)/r1.05/td6/td6-correction.pdf \
-	$(OUTPUT_DIR)/r1.05/td7/td7-correction.pdf
+# ==============================================================================
+# Catalogue des TD : toutes les pages publiées dans les dépôts étudiants
+# ==============================================================================
+# Une entrée par page, champs séparés par « : » :
+#   page      nom des cibles : web-<page>, verify-web-<page>, publish-web-<page>…
+#   sujet     dossier du TD sous docs/ (<ressource>/tdN)
+#   dépôt     <organisation>/<dépôt> GitHub où la page est publiée
+#   variable  variable qui reçoit le chemin du clone : make publish-web-<page> <variable>=…
+#   nature    SQL (appli SQL), algèbre (appli algèbre), accueil (TD2), PDF (page « PDF seul »)
+#   base      base de docs/shared/data/ (pages SQL seulement, « - » sinon)
+# L'ordre est celui de la publication. Les workflows lisent ce catalogue :
+# matrice de web-td.yml (make -s list-web-tds), boucle de publish-web-td.yml
+# (make -s list-publish). Les TD de nature SQL ont toutes leurs cibles (PDF et web)
+# produites par le modèle td-sql ; les autres ont leurs cibles écrites plus bas.
+CATALOGUE = \
+	td6:r1.05/td6:IUTInfoAix-R105/TD6:WEB_TD6_REPO:SQL:airbase \
+	td7:r1.05/td7:IUTInfoAix-R105/TD7:WEB_TD7_REPO:SQL:voyages \
+	td1-algebre:r1.05/td1:IUTInfoAix-R105/TD1:WEB_TD1_ALGEBRE_REPO:algèbre:- \
+	td2-airbase:r1.05/td2:IUTInfoAix-R105/TD2:WEB_TD2_REPO:algèbre:- \
+	td2-immobilier:r1.05/td2:IUTInfoAix-R105/TD2:WEB_TD2_REPO:algèbre:- \
+	td2-accueil:r1.05/td2:IUTInfoAix-R105/TD2:WEB_TD2_REPO:accueil:- \
+	td3:r1.05/td3:IUTInfoAix-R105/TD3:WEB_TD3_REPO:PDF:- \
+	td4:r1.05/td4:IUTInfoAix-R105/TD4:WEB_TD4_REPO:PDF:- \
+	td5:r1.05/td5:IUTInfoAix-R105/TD5:WEB_TD5_REPO:PDF:- \
+	r206-td1:r2.06/td1:IUTInfoAix-R206/TD1:WEB_R206_TD1_REPO:SQL:voyages \
+	r206-td2:r2.06/td2:IUTInfoAix-R206/TD2:WEB_R206_TD2_REPO:SQL:voyages \
+	r206-td3:r2.06/td3:IUTInfoAix-R206/TD3:WEB_R206_TD3_REPO:SQL:gestion-pedagogique \
+	r206-td4:r2.06/td4:IUTInfoAix-R206/TD4:WEB_R206_TD4_REPO:SQL:questionnaire \
+	r206-td5:r2.06/td5:IUTInfoAix-R206/TD5:WEB_R206_TD5_REPO:SQL:gestion-pedagogique \
+	r206-td6:r2.06/td6:IUTInfoAix-R206/TD6:WEB_R206_TD6_REPO:SQL:gestion-pedagogique
 
-R206_CORRECTION_PDFS = \
-	$(OUTPUT_DIR)/r2.06/td1/td1-correction.pdf \
-	$(OUTPUT_DIR)/r2.06/td2/td2-correction.pdf \
-	$(OUTPUT_DIR)/r2.06/td3/td3-correction.pdf \
-	$(OUTPUT_DIR)/r2.06/td4/td4-correction.pdf \
-	$(OUTPUT_DIR)/r2.06/td5/td5-correction.pdf \
-	$(OUTPUT_DIR)/r2.06/td6/td6-correction.pdf
+# Lecture du catalogue : $(call cat-field,<entrée>,<n° du champ>)
+cat-field = $(word $(2),$(subst :, ,$(1)))
+cat-entries = $(foreach e,$(CATALOGUE),$(if $(filter $(1),$(call cat-field,$(e),5)),$(e)))
+# Pages vérifiées par la CI (applis SQL et algèbre) ; dossiers des TD à appli SQL
+WEB_PAGES = $(foreach e,$(call cat-entries,SQL algèbre),$(call cat-field,$(e),1))
+SQL_TDS = $(foreach e,$(call cat-entries,SQL),$(call cat-field,$(e),2))
+# Tous les TD du catalogue (r1.05/td1 … r2.06/td6), chacun une fois
+CATALOGUE_TDS = $(sort $(foreach e,$(CATALOGUE),$(call cat-field,$(e),2)))
 
-# Corrigés enseignant (avec remarques @remark_teacher)
-R105_TEACHER_PDFS = \
-	$(OUTPUT_DIR)/r1.05/td6/td6-teacher.pdf \
-	$(OUTPUT_DIR)/r1.05/td7/td7-teacher.pdf
+empty :=
+space := $(empty) $(empty)
+comma := ,
 
-R206_TEACHER_PDFS = \
-	$(OUTPUT_DIR)/r2.06/td1/td1-teacher.pdf \
-	$(OUTPUT_DIR)/r2.06/td2/td2-teacher.pdf \
-	$(OUTPUT_DIR)/r2.06/td3/td3-teacher.pdf \
-	$(OUTPUT_DIR)/r2.06/td4/td4-teacher.pdf \
-	$(OUTPUT_DIR)/r2.06/td5/td5-teacher.pdf \
-	$(OUTPUT_DIR)/r2.06/td6/td6-teacher.pdf
+# Corrections PDF (générées depuis le SQL annoté) et corrigés enseignant (avec
+# remarques @remark_teacher, TD à appli SQL seulement)
+td-pdf = $(foreach t,$(2),$(OUTPUT_DIR)/$(t)/$(notdir $(t))$(1).pdf)
+R105_CORRECTION_PDFS = $(call td-pdf,-correction,$(filter r1.05/%,$(CATALOGUE_TDS)))
+R206_CORRECTION_PDFS = $(call td-pdf,-correction,$(filter r2.06/%,$(CATALOGUE_TDS)))
+R105_TEACHER_PDFS = $(call td-pdf,-teacher,$(filter r1.05/%,$(SQL_TDS)))
+R206_TEACHER_PDFS = $(call td-pdf,-teacher,$(filter r2.06/%,$(SQL_TDS)))
+
+# Compilation Pandoc d'un document de docs/ en PDF, commune à tous les TD et au guide :
+#   $(call pandoc-pdf,<dossier sous docs/>,<source Markdown>,<ressources en plus>,<options>)
+# La commande est lancée depuis le dossier du document ; pandoc-up donne le chemin
+# qui remonte à la racine (« ../../../ » pour r1.05/td1, « ../../ » pour shared).
+pandoc-up = $(subst $(space),,$(foreach d,docs $(subst /, ,$(1)),../))
+PDF_DEPS = $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
+
+define pandoc-pdf
+@mkdir -p $(@D)
+cd docs/$(1) && $(PANDOC) \
+	--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
+	--pdf-engine=pdflatex \
+	--pdf-engine-opt=-shell-escape \
+	--template=$(call pandoc-up,$(1))$(TEMPLATE_DIR)/template.tex \
+	--lua-filter=$(call pandoc-up,$(1))$(FILTER_DIR)/custom-styles.lua \
+	--resource-path=.:$(call pandoc-up,$(1))$(TEMPLATE_DIR)$(3) \
+	--variable=license-badge:$(call pandoc-up,$(1))$(TEMPLATE_DIR)/cc-by-nc-sa \
+	--variable=version:$(GIT_VERSION) \
+	$(4) $(2) \
+	-o $(call pandoc-up,$(1))$@
+endef
+
+# Aide des cibles produites par un modèle (make help les ajoute à celles écrites
+# avec « ## ») : $(call help-entry,<cible>,<texte>)
+HELP_GENERATED =
+help-entry = $(eval HELP_GENERATED += $(1))$(eval HELP.$(1) = $(2))
 
 .PHONY: all clean r105 r206 r105-corrections r206-corrections teacher guide \
 	test-sql-postgresql-local test-sql-postgresql-docker \
@@ -78,8 +114,6 @@ R206_TEACHER_PDFS = \
 	verify-oracle-parity-local verify-oracle-parity-docker \
 	verify-oracle-scripts-local verify-oracle-scripts-docker \
 	verify-oracle-session-local verify-oracle-session-docker \
-	web-td7 verify-web-td7 serve-web-td7 publish-web-td7 \
-	web-td6 verify-web-td6 serve-web-td6 publish-web-td6 \
 	web-td1-algebre verify-web-td1-algebre serve-web-td1-algebre publish-web-td1-algebre \
 	web-td2-immobilier verify-web-td2-immobilier serve-web-td2-immobilier publish-web-td2-immobilier \
 	web-td2-airbase verify-web-td2-airbase serve-web-td2-airbase publish-web-td2-airbase \
@@ -91,6 +125,7 @@ R206_TEACHER_PDFS = \
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
+	@$(foreach t,$(HELP_GENERATED),printf '\033[36m%-30s\033[0m %s\n' '$(t)' '$(HELP.$(t))';)
 	@echo ""
 	@echo "Variables optionnelles pour les tests SQL :"
 	@echo "  \033[36mREPORT=file.csv\033[0m   Génère un rapport CSV (ex: make test-sql-sqlite-local REPORT=results.csv)"
@@ -111,513 +146,99 @@ r206-corrections: $(R206_CORRECTION_PDFS) ## Compile uniquement les corrigés de
 teacher: $(R105_TEACHER_PDFS) $(R206_TEACHER_PDFS) ## Compile les corrigés enseignant (avec @remark_teacher)
 
 # ==============================================================================
-# R2.06 - Exploitation d'une base de données
+# Modèle td-sql : tout ce que produit un TD à appli SQL du catalogue
 # ==============================================================================
-
-# --- TD1 : Opérateurs ensemblistes, LDD et LCT (BD Voyages) ---
-
-R206_TD1_FIGURES = docs/r2.06/td1/figures/mcd.pdf
-
-docs/r2.06/td1/figures/mcd.pdf: docs/r2.06/td1/figures/mcd.tex
-	cd docs/r2.06/td1/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-# Génération du Markdown depuis le SQL annoté
-R206_TD1_SQL = docs/r2.06/td1/td1-correction.sql
-R206_TD1_TEMPLATE = docs/r2.06/td1/td1.md
-R206_TD1_GEN = scripts/generate-questions.py
-
-docs/r2.06/td1/td1.gen.md: $(R206_TD1_TEMPLATE) $(R206_TD1_SQL) $(R206_TD1_GEN)
-	$(PYTHON) $(R206_TD1_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td1/td1-correction.gen.md: $(R206_TD1_TEMPLATE) $(R206_TD1_SQL) $(R206_TD1_GEN)
-	$(PYTHON) $(R206_TD1_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td1/td1-teacher.gen.md: $(R206_TD1_TEMPLATE) $(R206_TD1_SQL) $(R206_TD1_GEN)
-	$(PYTHON) $(R206_TD1_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r2.06/td1/td1.pdf: docs/r2.06/td1/td1.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD1_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td1
-	cd docs/r2.06/td1 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td1.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td1/td1-correction.pdf: docs/r2.06/td1/td1-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD1_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td1
-	cd docs/r2.06/td1 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td1-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td1/td1-teacher.pdf: docs/r2.06/td1/td1-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD1_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td1
-	cd docs/r2.06/td1 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td1-teacher.gen.md \
-		-o ../../../$@
-
-# --- TD2 : Jointures externes, partitionnement et synthèse (BD Voyages) ---
-
-R206_TD2_FIGURES = docs/r2.06/td2/figures/mcd.pdf
-
-docs/r2.06/td2/figures/mcd.pdf: docs/r2.06/td2/figures/mcd.tex
-	cd docs/r2.06/td2/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-# Génération du Markdown depuis le SQL annoté
-R206_TD2_SQL = docs/r2.06/td2/td2-correction.sql
-R206_TD2_TEMPLATE = docs/r2.06/td2/td2.md
-R206_TD2_GEN = scripts/generate-questions.py
-
-docs/r2.06/td2/td2.gen.md: $(R206_TD2_TEMPLATE) $(R206_TD2_SQL) $(R206_TD2_GEN)
-	$(PYTHON) $(R206_TD2_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td2/td2-correction.gen.md: $(R206_TD2_TEMPLATE) $(R206_TD2_SQL) $(R206_TD2_GEN)
-	$(PYTHON) $(R206_TD2_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td2/td2-teacher.gen.md: $(R206_TD2_TEMPLATE) $(R206_TD2_SQL) $(R206_TD2_GEN)
-	$(PYTHON) $(R206_TD2_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r2.06/td2/td2.pdf: docs/r2.06/td2/td2.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD2_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td2
-	cd docs/r2.06/td2 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td2.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td2/td2-correction.pdf: docs/r2.06/td2/td2-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD2_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td2
-	cd docs/r2.06/td2 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td2-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td2/td2-teacher.pdf: docs/r2.06/td2/td2-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD2_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td2
-	cd docs/r2.06/td2 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td2-teacher.gen.md \
-		-o ../../../$@
-
-# --- TD3 : Interrogations en SQL (BD Gestion pédagogique) ---
-
-R206_TD3_FIGURES = docs/r2.06/td3/figures/hierarchie-modules.pdf docs/r2.06/td3/figures/mcd.pdf
-
-docs/r2.06/td3/figures/hierarchie-modules.pdf: docs/r2.06/td3/figures/hierarchie-modules.tex
-	cd docs/r2.06/td3/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode hierarchie-modules.tex
-
-docs/r2.06/td3/figures/mcd.pdf: docs/r2.06/td3/figures/mcd.tex
-	cd docs/r2.06/td3/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-# Génération du Markdown depuis le SQL annoté
-R206_TD3_SQL = docs/r2.06/td3/td3-correction.sql
-R206_TD3_TEMPLATE = docs/r2.06/td3/td3.md
-R206_TD3_GEN = scripts/generate-questions.py
-
-docs/r2.06/td3/td3.gen.md: $(R206_TD3_TEMPLATE) $(R206_TD3_SQL) $(R206_TD3_GEN)
-	$(PYTHON) $(R206_TD3_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td3/td3-correction.gen.md: $(R206_TD3_TEMPLATE) $(R206_TD3_SQL) $(R206_TD3_GEN)
-	$(PYTHON) $(R206_TD3_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td3/td3-teacher.gen.md: $(R206_TD3_TEMPLATE) $(R206_TD3_SQL) $(R206_TD3_GEN)
-	$(PYTHON) $(R206_TD3_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r2.06/td3/td3.pdf: docs/r2.06/td3/td3.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD3_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td3
-	cd docs/r2.06/td3 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td3.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td3/td3-correction.pdf: docs/r2.06/td3/td3-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD3_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td3
-	cd docs/r2.06/td3 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td3-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td3/td3-teacher.pdf: docs/r2.06/td3/td3-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD3_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td3
-	cd docs/r2.06/td3 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td3-teacher.gen.md \
-		-o ../../../$@
-
-# --- TD4 : Recherche récursive, division et requêtes complexes (BD Questionnaire) ---
-
-R206_TD4_FIGURES = docs/r2.06/td4/figures/mcd.pdf docs/r2.06/td4/figures/hierarchie-themes.pdf
-
-docs/r2.06/td4/figures/mcd.pdf: docs/r2.06/td4/figures/mcd.tex
-	cd docs/r2.06/td4/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-docs/r2.06/td4/figures/hierarchie-themes.pdf: docs/r2.06/td4/figures/hierarchie-themes.tex
-	cd docs/r2.06/td4/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode hierarchie-themes.tex
-
-# Génération du Markdown depuis le SQL annoté
-R206_TD4_SQL = docs/r2.06/td4/td4-correction.sql
-R206_TD4_TEMPLATE = docs/r2.06/td4/td4.md
-R206_TD4_GEN = scripts/generate-questions.py
-
-docs/r2.06/td4/td4.gen.md: $(R206_TD4_TEMPLATE) $(R206_TD4_SQL) $(R206_TD4_GEN)
-	$(PYTHON) $(R206_TD4_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td4/td4-correction.gen.md: $(R206_TD4_TEMPLATE) $(R206_TD4_SQL) $(R206_TD4_GEN)
-	$(PYTHON) $(R206_TD4_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td4/td4-teacher.gen.md: $(R206_TD4_TEMPLATE) $(R206_TD4_SQL) $(R206_TD4_GEN)
-	$(PYTHON) $(R206_TD4_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r2.06/td4/td4.pdf: docs/r2.06/td4/td4.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD4_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td4
-	cd docs/r2.06/td4 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td4.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td4/td4-correction.pdf: docs/r2.06/td4/td4-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD4_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td4
-	cd docs/r2.06/td4 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td4-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td4/td4-teacher.pdf: docs/r2.06/td4/td4-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD4_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td4
-	cd docs/r2.06/td4 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td4-teacher.gen.md \
-		-o ../../../$@
-
-# --- TD5 : Interrogations avancées en SQL (BD Gestion pédagogique) ---
-
-R206_TD5_FIGURES = docs/r2.06/td5/figures/mcd.pdf docs/r2.06/td5/figures/hierarchie-modules.pdf
-
-docs/r2.06/td5/figures/mcd.pdf: docs/r2.06/td5/figures/mcd.tex
-	cd docs/r2.06/td5/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-docs/r2.06/td5/figures/hierarchie-modules.pdf: docs/r2.06/td5/figures/hierarchie-modules.tex
-	cd docs/r2.06/td5/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode hierarchie-modules.tex
-
-# Génération du Markdown depuis le SQL annoté
-R206_TD5_SQL = docs/r2.06/td5/td5-correction.sql
-R206_TD5_TEMPLATE = docs/r2.06/td5/td5.md
-R206_TD5_GEN = scripts/generate-questions.py
-
-docs/r2.06/td5/td5.gen.md: $(R206_TD5_TEMPLATE) $(R206_TD5_SQL) $(R206_TD5_GEN)
-	$(PYTHON) $(R206_TD5_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td5/td5-correction.gen.md: $(R206_TD5_TEMPLATE) $(R206_TD5_SQL) $(R206_TD5_GEN)
-	$(PYTHON) $(R206_TD5_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td5/td5-teacher.gen.md: $(R206_TD5_TEMPLATE) $(R206_TD5_SQL) $(R206_TD5_GEN)
-	$(PYTHON) $(R206_TD5_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r2.06/td5/td5.pdf: docs/r2.06/td5/td5.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD5_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td5
-	cd docs/r2.06/td5 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td5.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td5/td5-correction.pdf: docs/r2.06/td5/td5-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD5_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td5
-	cd docs/r2.06/td5 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td5-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td5/td5-teacher.pdf: docs/r2.06/td5/td5-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD5_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td5
-	cd docs/r2.06/td5 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td5-teacher.gen.md \
-		-o ../../../$@
-
-# --- TD6 : Vues, tables système et rappels SQL (BD Gestion pédagogique) ---
-
-R206_TD6_FIGURES = docs/r2.06/td6/figures/mcd.pdf docs/r2.06/td6/figures/hierarchie-modules.pdf
-
-docs/r2.06/td6/figures/mcd.pdf: docs/r2.06/td6/figures/mcd.tex
-	cd docs/r2.06/td6/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-docs/r2.06/td6/figures/hierarchie-modules.pdf: docs/r2.06/td6/figures/hierarchie-modules.tex
-	cd docs/r2.06/td6/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode hierarchie-modules.tex
-
-# Génération du Markdown depuis le SQL annoté
-R206_TD6_SQL = docs/r2.06/td6/td6-correction.sql
-R206_TD6_TEMPLATE = docs/r2.06/td6/td6.md
-R206_TD6_GEN = scripts/generate-questions.py
-
-docs/r2.06/td6/td6.gen.md: $(R206_TD6_TEMPLATE) $(R206_TD6_SQL) $(R206_TD6_GEN)
-	$(PYTHON) $(R206_TD6_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td6/td6-correction.gen.md: $(R206_TD6_TEMPLATE) $(R206_TD6_SQL) $(R206_TD6_GEN)
-	$(PYTHON) $(R206_TD6_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r2.06/td6/td6-teacher.gen.md: $(R206_TD6_TEMPLATE) $(R206_TD6_SQL) $(R206_TD6_GEN)
-	$(PYTHON) $(R206_TD6_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r2.06/td6/td6.pdf: docs/r2.06/td6/td6.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD6_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td6
-	cd docs/r2.06/td6 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td6.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td6/td6-correction.pdf: docs/r2.06/td6/td6-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD6_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td6
-	cd docs/r2.06/td6 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td6-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r2.06/td6/td6-teacher.pdf: docs/r2.06/td6/td6-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R206_TD6_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r2.06/td6
-	cd docs/r2.06/td6 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td6-teacher.gen.md \
-		-o ../../../$@
+# R1.05 TD6–TD7 et R2.06 TD1–TD6. Les questions sont les commentaires du corrigé
+# SQL annoté (docs/<sujet>/tdN-correction.sql), injectés dans tdN.md.
+#   - figures : chaque docs/<sujet>/figures/*.tex (TikZ) compilé en PDF ;
+#   - sujet, corrigé et corrigé enseignant : tdN.gen.md, tdN-correction.gen.md,
+#     tdN-teacher.gen.md puis les trois PDF ;
+#   - pages web : web-, verify-web-, serve-web- et publish-web-<page>.
+# R2.06 : le @title du corrigé est l'intitulé d'une partie (« Requêtes avec SQL »),
+# le titre de la page vient donc du sujet ; --allow-multiple-hashes tolère l'ordre
+# des colonnes entre variantes (corrigés ciblés Oracle) ; les questions LDD/LCT sont
+# rendues « énoncé seul » ou en session simulée (TD1, TD6). Un docs/<sujet>/web-td.json
+# présent est passé en --manifest (requêtes Oracle-only non évaluables, R2.06 TD5).
+web-sql-opts = $(if $(filter r2.06/%,$(1)),--title "$(call subject-title,docs/$(1)/$(notdir $(1)).md)" --allow-multiple-hashes) \
+	$(if $(wildcard docs/$(1)/web-td.json),--manifest docs/$(1)/web-td.json)
+td-name = $(subst td,TD,$(notdir $(1)))
+res-name = $(subst r,R,$(patsubst %/,%,$(dir $(1))))
+r105 = $(filter r1.05/%,$(1))
+
+# $(call td-sql,<page>,<sujet>,<tdN>,<variable du dépôt>,<base>)
+define td-sql
+FIGURES.$(2) := $$(patsubst %.tex,%.pdf,$$(wildcard docs/$(2)/figures/*.tex))
+ifneq ($$(FIGURES.$(2)),)
+$$(FIGURES.$(2)): docs/$(2)/figures/%.pdf: docs/$(2)/figures/%.tex
+	cd docs/$(2)/figures && TEXINPUTS="$$(CURDIR)/$$(TEMPLATE_DIR):" $$(PDFLATEX) -interaction=nonstopmode $$*.tex
+endif
+
+docs/$(2)/$(3).gen.md docs/$(2)/$(3)-correction.gen.md docs/$(2)/$(3)-teacher.gen.md: docs/$(2)/%.gen.md: docs/$(2)/$(3).md docs/$(2)/$(3)-correction.sql scripts/generate-questions.py
+	$$(PYTHON) scripts/generate-questions.py --mode $$(if $$(filter $(3),$$*),subject,$$(patsubst $(3)-%,%,$$*)) --template $$< --output $$@ $$(word 2,$$^)
+
+$$(OUTPUT_DIR)/$(2)/$(3).pdf $$(OUTPUT_DIR)/$(2)/$(3)-correction.pdf $$(OUTPUT_DIR)/$(2)/$(3)-teacher.pdf: $$(OUTPUT_DIR)/$(2)/%.pdf: docs/$(2)/%.gen.md $$(PDF_DEPS) $$(FIGURES.$(2))
+	$$(call pandoc-pdf,$(2),$$*.gen.md,:figures,--number-sections)
+
+.PHONY: web-$(1) verify-web-$(1) serve-web-$(1) publish-web-$(1)
+
+web-$(1):
+	$$(PYTHON) scripts/generate-web-td.py docs/$(2)/$(3)-correction.sql \
+		--data-dir docs/shared/data/$(5) \
+		--output $$(OUTPUT_DIR)/web/$(1) --verify-out $$(OUTPUT_DIR)/web-verify/$(1) \
+		--td-id $(subst /,-,$(2)) --td-label "$(call res-name,$(2)) - $(call td-name,$(2))" --template-dir $$(WEB_TD_TEMPLATE) \
+		$$(call web-sql-opts,$(2)) $$(call pdf-arg,$$(OUTPUT_DIR)/$(2)/$(3).pdf)
+
+verify-web-$(1): web-$(1)
+	$$(NODE) scripts/verify-web-td.mjs $$(OUTPUT_DIR)/web/$(1) $$(OUTPUT_DIR)/web-verify/$(1)
+
+serve-web-$(1): web-$(1)
+$(if $(call r105,$(2)),	@echo "→ http://localhost:8000  (Ctrl-C pour arrêter)")
+	@cd $$(OUTPUT_DIR)/web/$(1) && $$(PYTHON) -m http.server 8000
+
+publish-web-$(1): verify-web-$(1)
+	@if [ -z "$$($(4))" ]; then echo "Erreur : définissez $(4)=chemin$(if $(call r105,$(2)),/vers/depot)"; exit 1; fi
+	scripts/publish-web-td.sh $$(OUTPUT_DIR)/web/$(1) $$($(4))
+endef
+
+# Aide des cibles de td-sql (libellés de R1.05 et de R2.06 repris tels quels)
+define td-sql-help
+$(call help-entry,web-$(1),Génère le site web du $(call td-name,$(2)) $(call res-name,$(2)) (output/web/$(1)))
+$(call help-entry,verify-web-$(1),Vérifie hash Python == hash WASM pour $(if $(call r105,$(2)),toutes les questions du $(call td-name,$(2)),le $(call td-name,$(2)) $(call res-name,$(2))))
+$(call help-entry,serve-web-$(1),Sert $(if $(call r105,$(2)),le site du $(call td-name,$(2)),le $(call td-name,$(2)) $(call res-name,$(2))) en local (http://localhost:8000))
+$(call help-entry,publish-web-$(1),Publie $(if $(call r105,$(2)),le site du $(call td-name,$(2)) dans le dépôt étudiant,le $(call td-name,$(2)) $(call res-name,$(2))) ($(4)=chemin))
+endef
+
+$(foreach e,$(call cat-entries,SQL),$(eval $(call td-sql,$(call cat-field,$(e),1),$(call cat-field,$(e),2),$(notdir $(call cat-field,$(e),2)),$(call cat-field,$(e),4),$(call cat-field,$(e),6))))
+$(foreach e,$(call cat-entries,SQL),$(call td-sql-help,$(call cat-field,$(e),1),$(call cat-field,$(e),2),,$(call cat-field,$(e),4)))
 
 # ==============================================================================
-# R1.05 - Introduction aux bases de données et SQL
+# R1.05 - TD1 à TD5 (sujets rédigés en Markdown, sans corrigé SQL annoté)
 # ==============================================================================
+# TD6 et TD7 sont produits par le modèle td-sql (catalogue en tête de fichier).
 
 # --- TD1 : L'algèbre relationnelle ---
 
-$(OUTPUT_DIR)/r1.05/td1/td1.pdf: docs/r1.05/td1/td1.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td1
-	cd docs/r1.05/td1 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td1.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td1/td1.pdf: docs/r1.05/td1/td1.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td1,td1.md,,--number-sections)
 
-$(OUTPUT_DIR)/r1.05/td1/td1-correction.pdf: docs/r1.05/td1/td1-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td1
-	cd docs/r1.05/td1 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td1-correction.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td1/td1-correction.pdf: docs/r1.05/td1/td1-correction.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td1,td1-correction.md,,--number-sections)
 
 # --- TD2 : Concepts relationnels et langage algébrique ---
 
-$(OUTPUT_DIR)/r1.05/td2/td2.pdf: docs/r1.05/td2/td2.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td2
-	cd docs/r1.05/td2 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td2.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td2/td2.pdf: docs/r1.05/td2/td2.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td2,td2.md)
 
-$(OUTPUT_DIR)/r1.05/td2/td2-correction.pdf: docs/r1.05/td2/td2-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td2
-	cd docs/r1.05/td2 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td2-correction.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td2/td2-correction.pdf: docs/r1.05/td2/td2-correction.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td2,td2-correction.md)
 
 # --- TD3 : Dépendances fonctionnelles et normalisation ---
 
-$(OUTPUT_DIR)/r1.05/td3/td3.pdf: docs/r1.05/td3/td3.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td3
-	cd docs/r1.05/td3 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td3.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td3/td3.pdf: docs/r1.05/td3/td3.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td3,td3.md)
 
-$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf: docs/r1.05/td3/td3-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td3
-	cd docs/r1.05/td3 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td3-correction.md \
-		-o ../../../$@
-
+$(OUTPUT_DIR)/r1.05/td3/td3-correction.pdf: docs/r1.05/td3/td3-correction.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td3,td3-correction.md)
 # --- TD4 : Modèle Entité/Association et traduction relationnelle ---
 
 R105_TD4_FIGURES = docs/r1.05/td4/figures/gestion-artistique-1.pdf \
@@ -647,33 +268,11 @@ docs/r1.05/td4/figures/%.svg: docs/r1.05/td4/figures/%.mcd docs/r1.05/td4/figure
 docs/r1.05/td4/figures/%.pdf: docs/r1.05/td4/figures/%.svg
 	$(INKSCAPE) $< --export-type=pdf --export-area-page --export-filename=$@
 
-$(OUTPUT_DIR)/r1.05/td4/td4.pdf: docs/r1.05/td4/td4.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD4_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td4
-	cd docs/r1.05/td4 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td4.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td4/td4.pdf: docs/r1.05/td4/td4.md $(PDF_DEPS) $(R105_TD4_FIGURES)
+	$(call pandoc-pdf,r1.05/td4,td4.md,:figures)
 
-$(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf: docs/r1.05/td4/td4-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD4_FIGURES) $(R105_TD4_CORRECTION_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td4
-	cd docs/r1.05/td4 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td4-correction.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td4/td4-correction.pdf: docs/r1.05/td4/td4-correction.md $(PDF_DEPS) $(R105_TD4_FIGURES) $(R105_TD4_CORRECTION_FIGURES)
+	$(call pandoc-pdf,r1.05/td4,td4-correction.md,:figures)
 
 # --- TD5 : Conception avec le modèle Entité/Association ---
 
@@ -700,165 +299,11 @@ docs/r1.05/td5/figures/%.svg: docs/r1.05/td5/figures/%.mcd docs/r1.05/td5/figure
 docs/r1.05/td5/figures/%.pdf: docs/r1.05/td5/figures/%.svg
 	$(INKSCAPE) $< --export-type=pdf --export-area-page --export-filename=$@
 
-$(OUTPUT_DIR)/r1.05/td5/td5-correction.pdf: docs/r1.05/td5/td5-correction.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD5_CORRECTION_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td5
-	cd docs/r1.05/td5 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td5-correction.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td5/td5-correction.pdf: docs/r1.05/td5/td5-correction.md $(PDF_DEPS) $(R105_TD5_CORRECTION_FIGURES)
+	$(call pandoc-pdf,r1.05/td5,td5-correction.md,:figures)
 
-$(OUTPUT_DIR)/r1.05/td5/td5.pdf: docs/r1.05/td5/td5.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td5
-	cd docs/r1.05/td5 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		td5.md \
-		-o ../../../$@
-
-# --- TD6 : Interrogation en SQL (BD Airbase) ---
-
-R105_TD6_FIGURES = docs/r1.05/td6/figures/mcd.pdf
-
-docs/r1.05/td6/figures/mcd.pdf: docs/r1.05/td6/figures/mcd.tex
-	cd docs/r1.05/td6/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-# Génération du Markdown depuis le SQL annoté
-R105_TD6_SQL = docs/r1.05/td6/td6-correction.sql
-R105_TD6_TEMPLATE = docs/r1.05/td6/td6.md
-R105_TD6_GEN = scripts/generate-questions.py
-
-docs/r1.05/td6/td6.gen.md: $(R105_TD6_TEMPLATE) $(R105_TD6_SQL) $(R105_TD6_GEN)
-	$(PYTHON) $(R105_TD6_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r1.05/td6/td6-correction.gen.md: $(R105_TD6_TEMPLATE) $(R105_TD6_SQL) $(R105_TD6_GEN)
-	$(PYTHON) $(R105_TD6_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r1.05/td6/td6-teacher.gen.md: $(R105_TD6_TEMPLATE) $(R105_TD6_SQL) $(R105_TD6_GEN)
-	$(PYTHON) $(R105_TD6_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r1.05/td6/td6.pdf: docs/r1.05/td6/td6.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD6_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td6
-	cd docs/r1.05/td6 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td6.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r1.05/td6/td6-correction.pdf: docs/r1.05/td6/td6-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD6_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td6
-	cd docs/r1.05/td6 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td6-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r1.05/td6/td6-teacher.pdf: docs/r1.05/td6/td6-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD6_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td6
-	cd docs/r1.05/td6 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td6-teacher.gen.md \
-		-o ../../../$@
-
-# --- TD7 : Interrogation en SQL interprété (BD Voyages) ---
-
-R105_TD7_FIGURES = docs/r1.05/td7/figures/mcd.pdf
-
-docs/r1.05/td7/figures/mcd.pdf: docs/r1.05/td7/figures/mcd.tex
-	cd docs/r1.05/td7/figures && TEXINPUTS="$(CURDIR)/$(TEMPLATE_DIR):" $(PDFLATEX) -interaction=nonstopmode mcd.tex
-
-# Génération du Markdown depuis le SQL annoté
-R105_TD7_SQL = docs/r1.05/td7/td7-correction.sql
-R105_TD7_TEMPLATE = docs/r1.05/td7/td7.md
-R105_TD7_GEN = scripts/generate-questions.py
-
-docs/r1.05/td7/td7.gen.md: $(R105_TD7_TEMPLATE) $(R105_TD7_SQL) $(R105_TD7_GEN)
-	$(PYTHON) $(R105_TD7_GEN) --mode subject --template $< --output $@ $(word 2,$^)
-
-docs/r1.05/td7/td7-correction.gen.md: $(R105_TD7_TEMPLATE) $(R105_TD7_SQL) $(R105_TD7_GEN)
-	$(PYTHON) $(R105_TD7_GEN) --mode correction --template $< --output $@ $(word 2,$^)
-
-docs/r1.05/td7/td7-teacher.gen.md: $(R105_TD7_TEMPLATE) $(R105_TD7_SQL) $(R105_TD7_GEN)
-	$(PYTHON) $(R105_TD7_GEN) --mode teacher --template $< --output $@ $(word 2,$^)
-
-$(OUTPUT_DIR)/r1.05/td7/td7.pdf: docs/r1.05/td7/td7.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD7_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td7
-	cd docs/r1.05/td7 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td7.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r1.05/td7/td7-correction.pdf: docs/r1.05/td7/td7-correction.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD7_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td7
-	cd docs/r1.05/td7 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td7-correction.gen.md \
-		-o ../../../$@
-
-$(OUTPUT_DIR)/r1.05/td7/td7-teacher.pdf: docs/r1.05/td7/td7-teacher.gen.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua $(R105_TD7_FIGURES)
-	@mkdir -p $(OUTPUT_DIR)/r1.05/td7
-	cd docs/r1.05/td7 && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../../$(TEMPLATE_DIR):figures \
-		--variable=license-badge:../../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		td7-teacher.gen.md \
-		-o ../../../$@
+$(OUTPUT_DIR)/r1.05/td5/td5.pdf: docs/r1.05/td5/td5.md $(PDF_DEPS)
+	$(call pandoc-pdf,r1.05/td5,td5.md)
 
 # ==============================================================================
 # Guide de bonnes pratiques SQL
@@ -866,20 +311,8 @@ $(OUTPUT_DIR)/r1.05/td7/td7-teacher.pdf: docs/r1.05/td7/td7-teacher.gen.md $(TEM
 
 guide: $(OUTPUT_DIR)/guide-bonnes-pratiques-sql.pdf ## Compile le guide de bonnes pratiques SQL
 
-$(OUTPUT_DIR)/guide-bonnes-pratiques-sql.pdf: docs/shared/guide-bonnes-pratiques-sql.md $(TEMPLATE_DIR)/template.tex $(FILTER_DIR)/custom-styles.lua
-	@mkdir -p $(OUTPUT_DIR)
-	cd docs/shared && $(PANDOC) \
-		--from markdown+footnotes+definition_lists+fenced_divs+bracketed_spans \
-		--pdf-engine=pdflatex \
-		--pdf-engine-opt=-shell-escape \
-		--template=../../$(TEMPLATE_DIR)/template.tex \
-		--lua-filter=../../$(FILTER_DIR)/custom-styles.lua \
-		--resource-path=.:../../$(TEMPLATE_DIR) \
-		--variable=license-badge:../../$(TEMPLATE_DIR)/cc-by-nc-sa \
-		--variable=version:$(GIT_VERSION) \
-		--number-sections \
-		guide-bonnes-pratiques-sql.md \
-		-o ../../$@
+$(OUTPUT_DIR)/guide-bonnes-pratiques-sql.pdf: docs/shared/guide-bonnes-pratiques-sql.md $(PDF_DEPS)
+	$(call pandoc-pdf,shared,guide-bonnes-pratiques-sql.md,,--number-sections)
 
 # ==============================================================================
 # Validation SQL
@@ -1119,52 +552,12 @@ WEB_TD_TEMPLATE = $(TEMPLATE_DIR)/web-td
 # PDF sujets consommés par les pages web (copiés dans le site + lien « Ouvrir le sujet »).
 # Absents en local (non compilés) → --pdf omis via $(wildcard), la page est générée sans
 # lien (dégradation propre). En CI, l'artefact « td-pdfs » de build.yml les fournit.
-WEB_TD6_PDF          = $(OUTPUT_DIR)/r1.05/td6/td6.pdf
-WEB_TD7_PDF          = $(OUTPUT_DIR)/r1.05/td7/td7.pdf
 WEB_TD1_ALGEBRE_PDF  = $(OUTPUT_DIR)/r1.05/td1/td1.pdf
 WEB_TD2_PDF          = $(OUTPUT_DIR)/r1.05/td2/td2.pdf
 pdf-arg = $(if $(wildcard $(1)),--pdf $(1),)
 # Titre d'un sujet (« title: "TD6 : Vues, tables système et rappels SQL" » → texte après « : »),
 # pour les pages dont le @title du corrigé est l'intitulé d'une partie (R2.06 : « Requêtes avec SQL »).
 subject-title = $(shell sed -n 's/^title: "TD[0-9]* : \(.*\)"$$/\1/p' $(1))
-
-web-td7: ## Génère le site web du TD7 R1.05 (output/web/td7)
-	$(PYTHON) scripts/generate-web-td.py docs/r1.05/td7/td7-correction.sql \
-		--data-dir docs/shared/data/voyages \
-		--output $(OUTPUT_DIR)/web/td7 --verify-out $(OUTPUT_DIR)/web-verify/td7 \
-		--td-id r1.05-td7 --td-label "R1.05 - TD7" --template-dir $(WEB_TD_TEMPLATE) \
-		$(call pdf-arg,$(WEB_TD7_PDF))
-
-verify-web-td7: web-td7 ## Vérifie hash Python == hash WASM pour toutes les questions du TD7
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/td7 $(OUTPUT_DIR)/web-verify/td7
-
-serve-web-td7: web-td7 ## Sert le site du TD7 en local (http://localhost:8000)
-	@echo "→ http://localhost:8000  (Ctrl-C pour arrêter)"
-	@cd $(OUTPUT_DIR)/web/td7 && $(PYTHON) -m http.server 8000
-
-publish-web-td7: verify-web-td7 ## Publie le site du TD7 dans le dépôt étudiant (WEB_TD7_REPO=chemin)
-	@if [ -z "$(WEB_TD7_REPO)" ]; then \
-		echo "Erreur : définissez WEB_TD7_REPO=chemin/vers/depot"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/td7 $(WEB_TD7_REPO)
-
-web-td6: ## Génère le site web du TD6 R1.05 (output/web/td6)
-	$(PYTHON) scripts/generate-web-td.py docs/r1.05/td6/td6-correction.sql \
-		--data-dir docs/shared/data/airbase \
-		--output $(OUTPUT_DIR)/web/td6 --verify-out $(OUTPUT_DIR)/web-verify/td6 \
-		--td-id r1.05-td6 --td-label "R1.05 - TD6" --template-dir $(WEB_TD_TEMPLATE) \
-		$(call pdf-arg,$(WEB_TD6_PDF))
-
-verify-web-td6: web-td6 ## Vérifie hash Python == hash WASM pour toutes les questions du TD6
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/td6 $(OUTPUT_DIR)/web-verify/td6
-
-serve-web-td6: web-td6 ## Sert le site du TD6 en local (http://localhost:8000)
-	@echo "→ http://localhost:8000  (Ctrl-C pour arrêter)"
-	@cd $(OUTPUT_DIR)/web/td6 && $(PYTHON) -m http.server 8000
-
-publish-web-td6: verify-web-td6 ## Publie le site du TD6 dans le dépôt étudiant (WEB_TD6_REPO=chemin)
-	@if [ -z "$(WEB_TD6_REPO)" ]; then \
-		echo "Erreur : définissez WEB_TD6_REPO=chemin/vers/depot"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/td6 $(WEB_TD6_REPO)
 
 web-td1-algebre: ## Génère le site web d'algèbre du TD1 R1.05 (output/web/td1-algebre)
 	$(PYTHON) scripts/generate-web-td-algebra.py docs/r1.05/td1/td1-correction.md \
@@ -1289,127 +682,10 @@ publish-web-td5: web-td5 ## Publie la page du TD5 dans le dépôt étudiant (WEB
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/td5 $(WEB_TD5_REPO)
 
 # ==============================================================================
-# Pages web R2.06 (interactif SQL où SQLite le permet, PDF seul sinon)
+# Pages web R2.06
 # ==============================================================================
-# Corrections ciblées Oracle : --allow-multiple-hashes tolère l'ordre des colonnes
-# entre variantes ; les questions LDD/LCT (non-SELECT) sont auto-rendues « énoncé
-# seul » ; --manifest liste les requêtes Oracle-only (ALL/ANY, CONNECT BY, LPAD…)
-# rendues non évaluables. Questions LDD/LMD et dictionnaire (TD1, TD6) : session simulée.
-
-# ── R2.06 TD1 (voyages) : opérateurs ensemblistes, LDD et LCT ──
-web-r206-td1: ## Génère le site web du TD1 R2.06 (output/web/r206-td1)
-	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td1/td1-correction.sql \
-		--data-dir docs/shared/data/voyages \
-		--output $(OUTPUT_DIR)/web/r206-td1 --verify-out $(OUTPUT_DIR)/web-verify/r206-td1 \
-		--td-id r2.06-td1 --td-label "R2.06 - TD1" --template-dir $(WEB_TD_TEMPLATE) \
-		--title "$(call subject-title,docs/r2.06/td1/td1.md)" \
-		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td1/td1.pdf)
-
-verify-web-r206-td1: web-r206-td1 ## Vérifie hash Python == hash WASM pour le TD1 R2.06
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td1 $(OUTPUT_DIR)/web-verify/r206-td1
-
-serve-web-r206-td1: web-r206-td1 ## Sert le TD1 R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/r206-td1 && $(PYTHON) -m http.server 8000
-
-publish-web-r206-td1: verify-web-r206-td1 ## Publie le TD1 R2.06 (WEB_R206_TD1_REPO=chemin)
-	@if [ -z "$(WEB_R206_TD1_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD1_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td1 $(WEB_R206_TD1_REPO)
-
-# ── R2.06 TD2 (voyages) : jointures externes, partitionnement, synthèse ──
-web-r206-td2: ## Génère le site web du TD2 R2.06 (output/web/r206-td2)
-	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td2/td2-correction.sql \
-		--data-dir docs/shared/data/voyages \
-		--output $(OUTPUT_DIR)/web/r206-td2 --verify-out $(OUTPUT_DIR)/web-verify/r206-td2 \
-		--td-id r2.06-td2 --td-label "R2.06 - TD2" --template-dir $(WEB_TD_TEMPLATE) \
-		--title "$(call subject-title,docs/r2.06/td2/td2.md)" \
-		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td2/td2.pdf)
-
-verify-web-r206-td2: web-r206-td2 ## Vérifie hash Python == hash WASM pour le TD2 R2.06
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td2 $(OUTPUT_DIR)/web-verify/r206-td2
-
-serve-web-r206-td2: web-r206-td2 ## Sert le TD2 R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/r206-td2 && $(PYTHON) -m http.server 8000
-
-publish-web-r206-td2: verify-web-r206-td2 ## Publie le TD2 R2.06 (WEB_R206_TD2_REPO=chemin)
-	@if [ -z "$(WEB_R206_TD2_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD2_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td2 $(WEB_R206_TD2_REPO)
-
-# ── R2.06 TD3 (gestion-pédagogique) : interrogations en SQL ──
-web-r206-td3: ## Génère le site web du TD3 R2.06 (output/web/r206-td3)
-	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td3/td3-correction.sql \
-		--data-dir docs/shared/data/gestion-pedagogique \
-		--output $(OUTPUT_DIR)/web/r206-td3 --verify-out $(OUTPUT_DIR)/web-verify/r206-td3 \
-		--td-id r2.06-td3 --td-label "R2.06 - TD3" --template-dir $(WEB_TD_TEMPLATE) \
-		--title "$(call subject-title,docs/r2.06/td3/td3.md)" \
-		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td3/td3.pdf)
-
-verify-web-r206-td3: web-r206-td3 ## Vérifie hash Python == hash WASM pour le TD3 R2.06
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td3 $(OUTPUT_DIR)/web-verify/r206-td3
-
-serve-web-r206-td3: web-r206-td3 ## Sert le TD3 R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/r206-td3 && $(PYTHON) -m http.server 8000
-
-publish-web-r206-td3: verify-web-r206-td3 ## Publie le TD3 R2.06 (WEB_R206_TD3_REPO=chemin)
-	@if [ -z "$(WEB_R206_TD3_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD3_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td3 $(WEB_R206_TD3_REPO)
-
-# ── R2.06 TD4 (questionnaire) : recherche récursive, division, requêtes complexes ──
-web-r206-td4: ## Génère le site web du TD4 R2.06 (output/web/r206-td4)
-	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td4/td4-correction.sql \
-		--data-dir docs/shared/data/questionnaire \
-		--output $(OUTPUT_DIR)/web/r206-td4 --verify-out $(OUTPUT_DIR)/web-verify/r206-td4 \
-		--td-id r2.06-td4 --td-label "R2.06 - TD4" --template-dir $(WEB_TD_TEMPLATE) \
-		--title "$(call subject-title,docs/r2.06/td4/td4.md)" \
-		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td4/td4.pdf)
-
-verify-web-r206-td4: web-r206-td4 ## Vérifie hash Python == hash WASM pour le TD4 R2.06
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td4 $(OUTPUT_DIR)/web-verify/r206-td4
-
-serve-web-r206-td4: web-r206-td4 ## Sert le TD4 R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/r206-td4 && $(PYTHON) -m http.server 8000
-
-publish-web-r206-td4: verify-web-r206-td4 ## Publie le TD4 R2.06 (WEB_R206_TD4_REPO=chemin)
-	@if [ -z "$(WEB_R206_TD4_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD4_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td4 $(WEB_R206_TD4_REPO)
-
-# ── R2.06 TD5 (gestion-pédagogique) : interrogations avancées en SQL ──
-web-r206-td5: ## Génère le site web du TD5 R2.06 (output/web/r206-td5)
-	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td5/td5-correction.sql \
-		--data-dir docs/shared/data/gestion-pedagogique \
-		--output $(OUTPUT_DIR)/web/r206-td5 --verify-out $(OUTPUT_DIR)/web-verify/r206-td5 \
-		--td-id r2.06-td5 --td-label "R2.06 - TD5" --template-dir $(WEB_TD_TEMPLATE) \
-		--title "$(call subject-title,docs/r2.06/td5/td5.md)" \
-		--allow-multiple-hashes --manifest docs/r2.06/td5/web-td.json \
-		$(call pdf-arg,$(OUTPUT_DIR)/r2.06/td5/td5.pdf)
-
-verify-web-r206-td5: web-r206-td5 ## Vérifie hash Python == hash WASM pour le TD5 R2.06
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td5 $(OUTPUT_DIR)/web-verify/r206-td5
-
-serve-web-r206-td5: web-r206-td5 ## Sert le TD5 R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/r206-td5 && $(PYTHON) -m http.server 8000
-
-publish-web-r206-td5: verify-web-r206-td5 ## Publie le TD5 R2.06 (WEB_R206_TD5_REPO=chemin)
-	@if [ -z "$(WEB_R206_TD5_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD5_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td5 $(WEB_R206_TD5_REPO)
-
-# ── R2.06 TD6 (gestion-pédagogique) : vues, dictionnaire de données (session simulée) ──
-web-r206-td6: ## Génère le site web du TD6 R2.06 (output/web/r206-td6)
-	$(PYTHON) scripts/generate-web-td.py docs/r2.06/td6/td6-correction.sql \
-		--data-dir docs/shared/data/gestion-pedagogique \
-		--output $(OUTPUT_DIR)/web/r206-td6 --verify-out $(OUTPUT_DIR)/web-verify/r206-td6 \
-		--td-id r2.06-td6 --td-label "R2.06 - TD6" --template-dir $(WEB_TD_TEMPLATE) \
-		--title "$(call subject-title,docs/r2.06/td6/td6.md)" \
-		--allow-multiple-hashes $(call pdf-arg,$(OUTPUT_DIR)/r2.06/td6/td6.pdf)
-
-verify-web-r206-td6: web-r206-td6 ## Vérifie hash Python == hash WASM pour le TD6 R2.06
-	$(NODE) scripts/verify-web-td.mjs $(OUTPUT_DIR)/web/r206-td6 $(OUTPUT_DIR)/web-verify/r206-td6
-
-serve-web-r206-td6: web-r206-td6 ## Sert le TD6 R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/r206-td6 && $(PYTHON) -m http.server 8000
-
-publish-web-r206-td6: verify-web-r206-td6 ## Publie le TD6 R2.06 (WEB_R206_TD6_REPO=chemin)
-	@if [ -z "$(WEB_R206_TD6_REPO)" ]; then echo "Erreur : définissez WEB_R206_TD6_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/r206-td6 $(WEB_R206_TD6_REPO)
+# Les six TD de R2.06 ont une appli SQL : leurs cibles web-r206-tdN, verify-, serve-
+# et publish- viennent du modèle td-sql (catalogue en tête de fichier).
 
 # ==============================================================================
 # Bacs à sable (essais libres, sans question) : base du CM2 en algèbre, du CM5 en SQL
@@ -1444,6 +720,21 @@ serve-bac-a-sable-r206: bac-a-sable-r206 ## Sert le bac à sable R2.06 en local 
 publish-bac-a-sable-r206: verify-bac-a-sable-r206 ## Publie le bac à sable R2.06 (BAC_R206_REPO=chemin)
 	@if [ -z "$(BAC_R206_REPO)" ]; then echo "Erreur : définissez BAC_R206_REPO=chemin"; exit 1; fi
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/bac-a-sable-r206 $(BAC_R206_REPO)
+
+# ==============================================================================
+# Catalogue pour les workflows
+# ==============================================================================
+# Sans « ## » : ces cibles servent à la CI, pas à la saisie.
+.PHONY: list-web-tds list-publish
+
+# Pages vérifiées par web-td.yml (matrice), en JSON : ["td6","td7",…]
+list-web-tds:
+	@echo '[$(subst $(space),$(comma),$(patsubst %,"%",$(WEB_PAGES)))]'
+
+# Une ligne par page, dans l'ordre de publication :
+#   <organisation> <dépôt> <cible> <variable> <libellé>
+list-publish:
+	@$(foreach e,$(CATALOGUE),echo '$(subst /, ,$(call cat-field,$(e),3)) publish-web-$(call cat-field,$(e),1) $(call cat-field,$(e),4) $(call cat-field,$(e),1) ($(call cat-field,$(e),5))';)
 
 # ==============================================================================
 # Versionnage
