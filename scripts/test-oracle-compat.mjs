@@ -138,6 +138,8 @@ const FIXTURES = [
   // … sous-requête en argument : scalaire (ORA-01427) ; trim nom de table ou de CTE : pas un appel.
   "SELECT TRIM(LEADING 'x' FROM (SELECT s FROM t)), TRIM(LEADING (SELECT c FROM u) FROM 'xxA'), TRIM((SELECT s FROM t)) FROM dual",
   "WITH trim (a, b) AS (SELECT 1, 2 FROM dual) SELECT a, b FROM trim; INSERT INTO trim(a, b) VALUES (1, 2); INSERT INTO trim(a) VALUES (TRIM(LEADING 'x' FROM TRIM(' xA ')))",
+  "CREATE TABLE IF NOT EXISTS trim(a INTEGER, b INTEGER); CREATE VIEW IF NOT EXISTS trim(v1, v2) AS SELECT a, b FROM t; CREATE INDEX ix ON trim(a, b); CREATE UNIQUE INDEX iy ON trim(a); SELECT a FROM t JOIN u ON TRIM(t.a) = u.a",
+  "SELECT TRIM(LEADING 'x' FROM ((SELECT s FROM t))), TRIM(((SELECT s FROM t)) FROM 'xxA') FROM dual",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
