@@ -95,6 +95,7 @@ const motif = /["']/; import { e } from "./apres-regex.js";
    import "./bloc-suite.js"; */
 const texte = "// pas un commentaire"; import { g } from "./apres-chaine.js";
 if (true) /["]/.test("x"); import { h } from "./apres-if.js";
+if (true) {} /["]/.test("x"); import "./apres-bloc.js";
 const loader = { import: () => 0 }; loader.import("./sans-rapport.js");
 import { i } from "./sous/entree.js";
 """
@@ -103,9 +104,11 @@ with tempfile.TemporaryDirectory() as tmp:
     templates = os.path.join(tmp, "templates")
     shutil.copytree(os.path.join(ROOT, "templates"), templates)
     web = os.path.join(templates, "web-td", "js")
-    importes = ("apostrophes.js", "effets.js", "sur-plusieurs-lignes.js", "reexporte.js", "dynamique.js",
-                "apres-url.js", "apres-regex.js", "apres-chaine.js", "apres-if.js")
+    importes = ("apostrophes.js", "effets.js", "sur-plusieurs-lignes.js", "reexporte.js",
+                "apres-url.js", "apres-regex.js", "apres-chaine.js", "apres-if.js", "apres-bloc.js")
     commentes = ("commente.js", "bloc.js", "bloc-suite.js")
+    # Un import dynamique n'est pas suivi : un module chargé ainsi se déclare dans ENTRIES.
+    module(web, "dynamique.js")
     for name in importes + commentes:
         module(web, name)
     # Un module dans un sous-dossier, qui importe son voisin (chemin relatif à lui).
@@ -120,6 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in commentes:
         check(f"{name} (import en commentaire) non livré", name not in shipped)
     check("méthode import d'un objet : ignorée", "sans-rapport.js" not in shipped)
+    check("import dynamique non suivi", "dynamique.js" not in shipped)
     for name in ("sous/entree.js", "sous/voisin.js"):
         check(f"{name} livré à sa place", os.path.isfile(os.path.join(tmp, "out", "js", name)))
 
@@ -133,6 +137,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("dépendance absente : la génération échoue", run.returncode != 0)
     check("dépendance absente : nommée dans l'erreur", "absent.js" in run.stderr and "serve.js" in run.stderr,
           run.stderr.strip()[-300:])
+
+    # Un module illisible (erreur de syntaxe) fait échouer la génération, en le nommant.
+    module(os.path.join(templates, "bac-a-sable", "js"), "serve.js", "import { from './x.js';\n")
+    run = subprocess.run([sys.executable, SCRIPT, "--mode", "sql", "--id", "t", "--label", "x", "--title", "SQL",
+                          "--data", DATA, "--output", os.path.join(tmp, "out3"), "--template-dir", templates],
+                         capture_output=True, text=True)
+    check("erreur de syntaxe : la génération échoue", run.returncode != 0)
+    check("erreur de syntaxe : module nommé", "serve.js" in run.stderr, run.stderr.strip()[-300:])
 
 print(f"{count - failures}/{count} tests réussis")
 sys.exit(1 if failures else 0)

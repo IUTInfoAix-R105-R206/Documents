@@ -2,8 +2,9 @@
 """Génère un bac à sable : une page d'essai libre, sans question ni correction.
 
 La page (templates/bac-a-sable/) s'appuie sur les modules de templates/web-td/ qu'elle
-importe, copiés à côté d'elle : ceux qu'atteignent ses points d'entrée (ENTRIES), ni plus
-ni moins ; un module propre aux TD n'y part pas. Émet dans --output : la page, js/, css/, vendor/, data/oracle.sql,
+importe, copiés à côté d'elle : ceux qu'atteignent ses points d'entrée (ENTRIES) par leurs
+imports statiques, ni plus ni moins ; un module propre aux TD n'y part pas. Les imports sont
+lus par l'analyseur de V8 (scripts/module-imports.mjs) : il faut Node. Émet dans --output : la page, js/, css/, vendor/, data/oracle.sql,
 sandbox.json, .nojekyll et le workflow de déploiement Pages.
 
 Usage :
@@ -13,101 +14,39 @@ Usage :
 """
 import argparse
 import json
+import os
 import posixpath
 import shutil
+import subprocess
 from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 # Points d'entrée du bac à sable : la page, le Worker et le module qu'il charge par son nom.
 ENTRIES = ("sandbox.js", "worker.js", "serve.js")
 # Après ces mots, « / » ouvre une expression régulière et non une division.
-# Après la parenthèse fermante de ces mots aussi : if (x) /re/.test(y).
-CONTROL = {"if", "while", "for", "with"}
-REGEX_AFTER = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw",
-               "instanceof", "yield", "await"}
+IMPORTS = Path(__file__).resolve().parent / "module-imports.mjs"
 
 
-def js_tokens(src):
-    """Jetons utiles d'un module ES : (genre, texte), sans les commentaires.
-
-    genre vaut "nom", "chaîne" (texte sans ses guillemets) ou "ponct" ; les nombres comptent
-    comme des noms, gabarits et expressions régulières sont sautés.
-    """
-    tokens, i, n = [], 0, len(src)
-    parens, control_close = [], False  # parens : vrai pour la parenthèse d'un if, while, for, with
-    while i < n:
-        regex_ok = (not tokens or control_close or (tokens[-1][0] == "ponct" and tokens[-1][1] not in ")]}")
-                    or (tokens[-1][0] == "nom" and tokens[-1][1] in REGEX_AFTER))
-        before = len(tokens)
-        c = src[i]
-        if c.isspace():
-            i += 1
-        elif src.startswith("//", i):
-            end = src.find("\n", i)
-            i = n if end < 0 else end
-        elif src.startswith("/*", i):
-            end = src.find("*/", i + 2)
-            i = n if end < 0 else end + 2
-        elif c in "'\"":
-            j = i + 1
-            while j < n and src[j] != c and src[j] != "\n":
-                j += 2 if src[j] == "\\" else 1
-            tokens.append(("chaîne", src[i + 1:j]))
-            i = j + 1
-        elif c == "`":
-            j = i + 1
-            while j < n and src[j] != "`":
-                j += 2 if src[j] == "\\" else 1
-            i = j + 1
-        elif c == "/" and regex_ok:
-            j, in_class = i + 1, False
-            while j < n and src[j] != "\n" and (in_class or src[j] != "/"):
-                if src[j] == "\\":
-                    j += 1
-                elif src[j] in "[]":
-                    in_class = src[j] == "["
-                j += 1
-            i = j + 1
-            while i < n and (src[i].isalnum() or src[i] == "_"):
-                i += 1
-        elif c.isalnum() or c in "_$":
-            j = i
-            while j < n and (src[j].isalnum() or src[j] in "_$"):
-                j += 1
-            tokens.append(("nom", src[i:j]))
-            i = j
-        else:
-            if c == "(":
-                parens.append(bool(tokens) and tokens[-1][0] == "nom" and tokens[-1][1] in CONTROL)
-            tokens.append(("ponct", c))
-            i += 1
-        if len(tokens) > before:
-            control_close = tokens[-1] == ("ponct", ")") and bool(parens) and parens.pop()
-    return tokens
-
-
-def local_imports(src):
-    """Chemins relatifs (« ./x.js », « ../x.js ») qu'importe src : import … from, export … from,
-    import "…", import(…) ; ni un import en commentaire, ni une méthode (objet.import(…))."""
-    found, tokens = [], js_tokens(src)
-    for k, (kind, text) in enumerate(tokens):
-        if kind != "nom" or text not in ("import", "from") or (k and tokens[k - 1] == ("ponct", ".")):
-            continue
-        rest = tokens[k + 1:k + 4]
-        if text == "import" and rest[:1] == [("ponct", "(")]:
-            # import(…) ne compte que si son argument est une chaîne seule : import("./" + nom)
-            # est un chargement par nom (worker.js → serve.js, point d'entrée déclaré).
-            rest = rest[1:] if rest[2:3] == [("ponct", ")")] else []
-        if rest and rest[0][0] == "chaîne" and rest[0][1].startswith(("./", "../")):
-            found.append(rest[0][1])
-    return found
+def static_imports(files):
+    """Imports statiques de chaque module (chemin → spécificateurs), lus par l'analyseur de
+    V8 (scripts/module-imports.mjs) : ni commentaire ni chaîne ne trompe la lecture. Les
+    imports dynamiques n'y figurent pas. Un module illisible arrête la génération."""
+    cmd = [os.environ.get("NODE", "node"), "--experimental-vm-modules", "--no-warnings", str(IMPORTS),
+           *map(str, files)]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode:
+        raise SystemExit(proc.stderr.strip() or f"✗ {IMPORTS.name} en échec")
+    return {Path(k): v for k, v in json.loads(proc.stdout).items()}
 
 
 def needed_modules(page_js, common_js):
-    """Modules de common_js atteints, par leurs import, depuis ENTRIES (page_js d'abord) :
-    chemins relatifs à js/, résolus depuis le module qui importe.
+    """Modules de common_js atteints, par leurs imports statiques, depuis ENTRIES (page_js
+    d'abord) : chemins relatifs à js/, résolus depuis le module qui importe. Un import
+    dynamique n'est pas suivi : le module qu'il charge se déclare dans ENTRIES (serve.js).
 
-    Un module importé qui n'est dans aucun des deux dossiers, ou hors de js/, arrête la génération."""
+    Un module importé introuvable, ou hors de js/, arrête la génération."""
+    files = sorted(p for d in (page_js, common_js) for p in d.rglob("*.js"))
+    imports = static_imports(files)
     seen, todo = set(), [(name, "points d'entrée") for name in ENTRIES]
     while todo:
         name, importer = todo.pop()
@@ -119,7 +58,7 @@ def needed_modules(page_js, common_js):
         seen.add(name)
         base = posixpath.dirname(name)
         todo += [(posixpath.normpath(posixpath.join(base, dep)), name)
-                 for dep in local_imports(path.read_text(encoding="utf-8"))]
+                 for dep in imports[path] if dep.startswith(("./", "../"))]
     return {name for name in seen if not (page_js / name).exists()}
 
 
