@@ -2,24 +2,10 @@
 // réglée par sandbox.json. L'exécution se fait à part (remote.js) sur une base dont workspace.js garde l'état.
 
 import { connect } from "./remote.js";
-import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps } from "./ui.js";
+import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, storage, button, zoomButtons, barTitle, lineNumbers } from "./ui.js";
 import { highlightSQL, highlightAlgebra } from "./highlight.js";
 import { attachAutocomplete } from "./autocomplete.js";
 import { downloadText } from "./store.js";
-
-const ZOOMS = [100, 125, 150, 175, 200]; // taille du texte, en %
-
-// Stockage du navigateur, parfois refusé (navigation privée) : la page marche sans.
-const storage = {
-  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, value); } catch { /* ignore */ } },
-};
-
-function button(text, onClick, cls = "", attrs = {}) {
-  const b = el("button", { class: ("btn " + cls).trim(), text, attrs: { type: "button", ...attrs } });
-  b.addEventListener("click", onClick);
-  return b;
-}
 
 function panel(cls, title, aside, body) {
   return el("section", { class: `panel ${cls}` }, [
@@ -29,23 +15,6 @@ function panel(cls, title, aside, body) {
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 function errorBox(text) { return el("div", { class: "sql-error", text }); }
-
-// ── Taille du texte ─────────────────────────────────────────────────────────
-
-function zoomButtons(key) {
-  let level = Math.max(0, ZOOMS.indexOf(Number(storage.get(key))));
-  const smaller = button("A−", () => change(-1), "", { title: "Réduire le texte", "aria-label": "Réduire le texte" });
-  const larger = button("A+", () => change(1), "", { title: "Agrandir le texte", "aria-label": "Agrandir le texte" });
-  function change(step) {
-    level = Math.min(ZOOMS.length - 1, Math.max(0, level + step));
-    document.documentElement.style.fontSize = ZOOMS[level] + "%";
-    smaller.disabled = level === 0;
-    larger.disabled = level === ZOOMS.length - 1;
-    if (step) storage.set(key, ZOOMS[level]);
-  }
-  change(0);
-  return el("div", { class: "btn-group" }, [smaller, larger]);
-}
 
 // ── Tables de la base ───────────────────────────────────────────────────────
 
@@ -112,15 +81,14 @@ function createEditor({ algebra, key, getSchema, onRun }) {
   } });
   const code = el("code");
   const pre = el("pre", { class: "q-highlight", attrs: { "aria-hidden": "true" } }, [code]);
-  // Numéros de ligne : le texte, invisible, répète les mêmes retours à la ligne.
-  const gutter = el("div", { class: "q-highlight q-gutter", attrs: { "aria-hidden": "true" } });
+  const gutter = lineNumbers(textarea);
   const highlight = algebra ? highlightAlgebra : highlightSQL;
-  const scroll = () => { pre.scrollTop = gutter.scrollTop = textarea.scrollTop; };
+  const scroll = () => { pre.scrollTop = textarea.scrollTop; };
   const save = () => storage.set(key, textarea.value);
   const saveSoon = debounce(save, 400);
   const changed = () => {
     code.innerHTML = highlight(textarea.value + "\n");
-    gutter.replaceChildren(...textarea.value.split("\n").map((line) => el("div", { text: line })));
+    gutter.update();
     scroll();
     saveSoon();
   };
@@ -144,7 +112,7 @@ function createEditor({ algebra, key, getSchema, onRun }) {
   textarea.value = storage.get(key) || "";
   changed();
   return {
-    node: el("div", { class: "q-editor" }, [gutter, pre, textarea]),
+    node: el("div", { class: "q-editor" }, [pre, gutter.node, textarea]),
     textarea,
     setText(text) { textarea.value = text; changed(); textarea.focus(); },
   };
@@ -154,7 +122,6 @@ function createEditor({ algebra, key, getSchema, onRun }) {
 
 function build(root, config, workspace) {
   const algebra = config.mode === "algebra";
-  const [module, name] = config.label.split(" - "); // « R1.05 - Bac à sable »
   const key = (item) => `bac:${config.id}:${item}`;
   const result = el("div", { class: "q-result result-body", attrs: { "aria-live": "polite" } });
   const count = el("span", { class: "panel-note" });
@@ -216,10 +183,7 @@ function build(root, config, workspace) {
 
   root.replaceChildren(el("div", { class: "page" }, [
     el("header", { class: "bar" }, [
-      el("h1", {}, [
-        el("span", { class: "bar-module", text: module }), el("span", { text: name }),
-        el("span", { class: "bar-label", text: config.title }),
-      ]),
+      barTitle(config.label, config.title), // « R1.05 - Bac à sable »
       el("div", { class: "bar-tools" }, [
         zoomButtons(key("zoom")),
         button("Enregistrer", () => downloadText(config.id + extension, editor.textarea.value)),

@@ -36,7 +36,7 @@ def main():
         shutil.rmtree(out)
     common = TEMPLATES / "web-td"
     shutil.copytree(common / "js", out / "js", ignore=shutil.ignore_patterns(*TD_ONLY))
-    for name in ("css", "vendor", ".github"):
+    for name in ("css", "polices", "vendor", ".github"):
         shutil.copytree(common / name, out / name)
     shutil.copytree(TEMPLATES / "bac-a-sable", out, dirs_exist_ok=True)
     (out / "data").mkdir()

@@ -137,6 +137,7 @@ jobs:
           clone TD2 /tmp/TD2
           publish "TD2 airbase"     publish-web-td2-airbase    WEB_TD2_REPO=/tmp/TD2
           publish "TD2 immobilier"  publish-web-td2-immobilier WEB_TD2_REPO=/tmp/TD2
+          publish "TD2 (accueil)"   publish-web-td2-accueil    WEB_TD2_REPO=/tmp/TD2
           clone TD3 /tmp/TD3; publish "TD3 (PDF)"     publish-web-td3         WEB_TD3_REPO=/tmp/TD3
           clone TD4 /tmp/TD4; publish "TD4 (PDF)"     publish-web-td4         WEB_TD4_REPO=/tmp/TD4
           clone TD5 /tmp/TD5; publish "TD5 (PDF)"     publish-web-td5         WEB_TD5_REPO=/tmp/TD5
