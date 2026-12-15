@@ -394,6 +394,21 @@
       "sql": "SELECT code FROM MODULE WHERE code LIKE 'Z%' UNION ALL (SELECT code FROM MODULE START WITH codePere IS NULL CONNECT BY codePere = PRIOR code) ORDER BY 1 FETCH FIRST 2 ROWS ONLY"
     },
     {
+      "id": "exists-parenthesized",
+      "db": "voyages",
+      "sql": "SELECT nom FROM Client C WHERE EXISTS ((SELECT 1 FROM Reservation R WHERE R.numCl = C.numCl AND R.nbPers >= 2)) AND NOT EXISTS (((SELECT 1 FROM Reservation R WHERE R.numCl = C.numCl AND R.idV = 354)))"
+    },
+    {
+      "id": "exists-parenthesized-fetch",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage V WHERE EXISTS ((SELECT 1 FROM Planning P WHERE P.idV = V.idV ORDER BY tarif DESC FETCH FIRST 1 ROWS ONLY)) AND EXISTS ((SELECT idV FROM Planning WHERE idV = V.idV) MINUS (SELECT idV FROM Reservation))"
+    },
+    {
+      "id": "with-parenthesized",
+      "db": "voyages",
+      "sql": "WITH Cinq AS ((SELECT idV FROM Voyage WHERE nbEtoiles = 5)), Chers (idV) AS (((SELECT idV FROM Planning ORDER BY tarif DESC, idV, dateDep FETCH FIRST 3 ROWS ONLY))) SELECT idV FROM Cinq UNION ALL SELECT idV FROM Chers"
+    },
+    {
       "id": "fetch-first",
       "db": "voyages",
       "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif, idV, dateDep FETCH FIRST 3 ROWS ONLY"
