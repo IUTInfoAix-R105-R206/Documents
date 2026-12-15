@@ -59,8 +59,11 @@ _À éviter_ : « jumeau Python », « parité Python/JS ».
 **Lecture d'une requête** : ce que la page sait de la structure d'un texte SQL, lu une seule
 fois sur les jetons communs (`js/query-reading.js`, `readQuery`) : instructions, blocs SELECT et
 leurs parents (requête, WITH, table dérivée, branche, sous-requête), clause de chaque jeton
-(liste FROM, condition de jointure, arguments d'une fonction), sous-requêtes du WITH. Les
-contrôles stricts et la session l'interrogent au lieu de tenir chacun leur pile de clauses.
+(liste FROM, condition de jointure, arguments d'une fonction), sous-requêtes du WITH, et pour
+chaque requête SELECT ses clauses, les éléments de son SELECT et leurs alias, les relations de
+son FROM et les conditions ON ; les relations nommées dans tout le texte, pour les explications
+d'erreurs. Les contrôles stricts, les explications d'erreurs et la session l'interrogent au lieu
+de tenir chacun leur pile de clauses.
 Elle ne refuse rien et tolère un texte incomplet. Tests : `scripts/test-query-reading.mjs`.
 _À éviter_ : « parseur », « AST » (ce n'est pas un analyseur syntaxique complet).
 

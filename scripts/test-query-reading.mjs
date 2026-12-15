@@ -91,5 +91,45 @@ const at = (q, text, nth = 0) => {
   check("RETURNING ferme le FROM : colonnes", q.clauseAt(at(q, "b")) === "other");
 }
 
+{
+  // Requêtes SELECT (une par mot SELECT) : fin, clauses de premier niveau, éléments, tables.
+  const q = readQuery("SELECT a x, b AS y, COUNT(*) FROM app.t T1 JOIN (SELECT c FROM u) d ON T1.a = d.c, v " +
+    "WHERE a IN (SELECT e FROM w) GROUP BY a ORDER BY 1 UNION SELECT f FROM z");
+  check("quatre SELECT", q.selects.length === 4);
+  const [s0, s1, s2, s3] = q.selects;
+  check("fin du 1er : UNION", q.tokens[s0.end][1] === "UNION");
+  check("clauses du 1er", ["FROM", "WHERE", "GROUP", "ORDER"].every((c) => c in s0.clauses) && !("HAVING" in s0.clauses));
+  check("éléments et alias", s0.items.map(([, , al]) => al).join() === "X,Y,");
+  check("région WHERE", q.tokens[s0.region("WHERE")[0]][1] === "a" && q.tokens[s0.region("WHERE")[1]][1] === "GROUP");
+  const tables = s0.from.map((it) => [it.table === null ? "()" : q.tokens[it.table][1], it.schema === null ? "" : q.tokens[it.schema][1],
+    it.alias === null ? "" : q.tokens[it.alias][1]].join("/"));
+  check("tables du FROM", tables.join() === "t/app/T1,()//d,v//", tables.join());
+  check("ON de la jointure", s0.ons.length === 1 && q.tokens[s0.ons[0][0]][1] === "T1");
+  check("SELECT de chaque jeton", q.selectOf(at(q, "c")) === s1 && q.selectOf(at(q, "e")) === s2 && q.selectOf(at(q, "f")) === s3);
+  check("hors sous-requête : 1er SELECT", q.selectOf(at(q, "v")) === s0);
+  check("table dérivée : ses parenthèses", q.tokens[s0.from[1].open][1] === "(");
+}
+
+{
+  // Relations nommées après FROM, JOIN, INTO et UPDATE, à tout niveau (lecture tolérante des
+  // explications d'erreurs : AS admis devant l'alias, la liste s'arrête au premier élément illisible).
+  const q = readQuery("INSERT INTO s.t SELECT a FROM (SELECT b FROM u) AS d, v w JOIN x ON 1 = 1; " +
+    "UPDATE y z SET a = 1");
+  const show = (r) => [r.open === null ? q.tokens[r.table][1] : "()", r.schema === null ? "" : q.tokens[r.schema][1],
+    r.alias === null ? "" : q.tokens[r.alias][1]].join("/");
+  check("relations", q.relations.map(show).join() === "t/s/,()//d,v//w,u//,x//,y//z", q.relations.map(show).join());
+  const d = q.relations[1];
+  check("table dérivée : ses parenthèses", q.tokens[d.open][1] === "(" && q.tokens[d.close][1] === ")");
+  check("élément illisible : fin de la liste", readQuery("SELECT a FROM t, 1, u").relations.length === 1);
+  check("parenthèse non fermée : fin de la liste", readQuery("SELECT a FROM (SELECT b").relations.length === 0);
+}
+
+{
+  // Nom en plusieurs parties : la relation va jusqu'à la dernière, l'alias la suit.
+  const q = readQuery("SELECT x FROM a.b.c d");
+  const [it] = q.selects[0].from;
+  check("a.b.c : table c, alias d", q.tokens[it.table][1] === "c" && q.tokens[it.schema][1] === "b" && q.tokens[it.alias][1] === "d");
+}
+
 console.log(`${ko ? "✗" : "✓"} ${ok}/${ok + ko} - lecture d'une requête`);
 process.exit(ko ? 1 : 0);

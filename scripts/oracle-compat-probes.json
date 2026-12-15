@@ -494,6 +494,11 @@
       "sql": "SELECT nomPil FROM Pilote session"
     },
     {
+      "id": "select-list-before-from-distinct",
+      "db": "airbase",
+      "sql": "SELECT nomPil, FROM DISTINCT adr FROM Pilote"
+    },
+    {
       "id": "cte-name-reserved",
       "db": "airbase",
       "sql": "WITH rows AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM rows"
