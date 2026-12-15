@@ -110,10 +110,30 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     check("texte court ignoré", raises(lambda: emit(tmp, template(tmp, "R1 = Pilote"), secrets=[("q2", "R1 = Pilote")])) is None)
 
+# 7. Générateur SQL : le corrigé de chaque question est protégé, même sans solution notée
+#    (question de cours, requête Oracle seule, LDD sans script des données).
+import importlib.util  # noqa: E402
+_spec = importlib.util.spec_from_file_location("generate_web_td", os.path.join(HERE, "generate-web-td.py"))
+gwt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gwt)
+parsed = {"sections": [{"name": "S", "items": [
+    {"type": "text", "text": "Intro"},
+    {"type": "question", "num": "3", "variants": [{"sql": "SELECT LEVEL FROM Module CONNECT BY PRIOR a = b"}]},
+    {"type": "question", "num": "4", "variants": [{"sql": ""}]},
+]}]}
+solutions = [{"id": "q1", "variants": ["SELECT 1 FROM DUAL"], "oracle": ["SELECT 1 FROM DUAL"]},
+             {"id": "q2", "variants": ["ALTER TABLE T ADD (x NUMBER)"],
+              "session": {"variants": ["ALTER TABLE T ADD (x NUMBER);\nDESCRIBE T;"]}}]
+markers = gwt.leak_markers(parsed, solutions)
+check("question sans solution protégée", ("q3", "SELECT LEVEL FROM Module CONNECT BY PRIOR a = b") in markers, markers)
+check("texte Oracle protégé", ("q1", "SELECT 1 FROM DUAL") in markers)
+check("script de session protégé", ("q2", "ALTER TABLE T ADD (x NUMBER);\nDESCRIBE T;") in markers)
+check("variante vide ignorée", all(text for _, text in markers))
+
 # 6. Plus de copie dans les générateurs.
 for gen in ("generate-web-td.py", "generate-web-td-algebra.py"):
     text = open(os.path.join(HERE, gen), encoding="utf-8").read()
-    found = re.findall(r"^(def (?:emit_site|audit_no_leak|git_version)\b|ALLOWED_\w+ =)", text, re.M)
+    found = re.findall(r"^(def (?:emit_site|audit_site|audit_no_leak|git_version)\b|ALLOWED_\w+ =)", text, re.M)
     check(f"{gen} n'a pas sa propre copie", not found, found)
 
 if failures:

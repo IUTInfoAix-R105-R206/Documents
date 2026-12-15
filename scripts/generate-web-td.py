@@ -371,12 +371,18 @@ def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, t
     return questions, solutions, nquestions
 
 
-def leak_markers(solutions):
-    """Textes du corrigé qui ne doivent apparaître nulle part dans le site : variantes
-    traduites, texte Oracle d'origine, script complet des questions de session."""
-    return [(sol["id"], text)
-            for sol in solutions
-            for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])]
+def leak_markers(parsed, solutions):
+    """Textes du corrigé qui ne doivent apparaître nulle part dans le site : le SQL de
+    toutes les questions du corrigé, notées ou non (cours, Oracle seul, LDD sans script
+    des données), puis, pour les questions notées, variantes traduites, texte Oracle
+    d'origine et script complet des questions de session."""
+    markers = [("q" + item["num"], v["sql"])
+               for section in parsed["sections"] for item in section["items"]
+               if item["type"] == "question"
+               for v in item.get("variants", []) if v.get("sql")]
+    return markers + [(sol["id"], text)
+                      for sol in solutions
+                      for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])]
 
 
 def emit_verify(verify_dir, solutions):
@@ -481,7 +487,7 @@ def main():
     if sessions:
         data_files["oracle.sql"] = data_script
     log(f"→ Émission du site dans {args.output}, puis audit anti-fuite")
-    emit_site(args.template_dir, args.output, questions, data_files, leak_markers(solutions), pdf_src)
+    emit_site(args.template_dir, args.output, questions, data_files, leak_markers(parsed, solutions), pdf_src)
 
     log(f"→ Émission du sidecar de vérification dans {verify_dir}")
     emit_verify(verify_dir, solutions)
