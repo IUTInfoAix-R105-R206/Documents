@@ -1155,6 +1155,103 @@ export function scalarHeader(name) {
   return name.includes(CTE) ? name.replace(SCALAR_HEAD, "") : name;
 }
 
+// ── En-têtes des colonnes ────────────────────────────────────────────────────
+// SQLite nomme une colonne calculée d'après le texte exécuté, donc traduit (ORA_NVL(a, 0),
+// ORA_ADD(a, 1), LEVEL_). Oracle (relevé sous 23ai avec DBMS_SQL.DESCRIBE_COLUMNS2) la
+// nomme d'après la requête écrite :
+//   - alias : en majuscules, sauf entre guillemets (tel quel) : nom x → X, a "x" → x ;
+//   - colonne seule, qualifiée ou non : son nom, en majuscules sauf entre guillemets
+//     (t.numPil → NUMPIL, "T".a → A, LEVEL → LEVEL) ;
+//   - * ou t.* : les colonnes de la table, en majuscules (identifiants sans guillemets) ;
+//   - toute autre expression : son texte, commentaires compris, sans aucun blanc (même
+//     dans une chaîne) et en majuscules (même une chaîne ou un identifiant entre
+//     guillemets) : nvl(a, 0) → NVL(A,0), 'Abc  d' → 'ABCD', t."low"+1 → T."LOW"+1.
+// Seul le premier SELECT d'une union nomme les colonnes. oracleHeaders(sql, names) applique
+// ces règles à la dernière instruction de `sql` (texte de l'étudiant) ; `names` (noms donnés
+// par SQLite) sert pour les * et, si la requête n'est pas lue avec certitude (nombre de
+// colonnes différent), pour tout le résultat, sans l'enveloppe ORA-01427 (scalarHeader).
+// Les empreintes (canon.js) ignorent les noms : rien n'y change.
+
+const unquoteId = (text) => (text.startsWith('"') ? text.slice(1, -1).replace(/""/g, '"') : text.toUpperCase());
+// Mots qui, avant un identifiant final, en font un opérande et non un alias : PRIOR nom.
+const PREFIX_WORDS = ["PRIOR", "NOT", "DISTINCT", "ALL", "UNIQUE", "CONNECT_BY_ROOT"];
+
+class Headers extends Checker {
+  // Premier « SELECT » de la dernière instruction, après le WITH et les parenthèses ouvrantes.
+  mainSelect() {
+    let start = 0;
+    for (let m = 0; m < this.t.length - 1; m++) if (this.isOp(m, ";")) start = m + 1;
+    let k = start;
+    // Après WITH : premier SELECT au premier niveau, ou parenthèse qui suit la liste des
+    // CTE (« WITH c AS (…) (SELECT …) ») ; le corps d'un CTE suit AS, sa liste de colonnes un nom.
+    if (this.isWord(k, "WITH")) {
+      for (let depth = 0, m = k + 1; ; m++) {
+        if (m >= this.t.length) return null;
+        if (depth === 0 && (this.isWord(m, "SELECT") || (this.isOp(m, "(") && this.isOp(m - 1, ")")))) { k = m; break; }
+        if (this.isOp(m, "(")) depth++;
+        else if (this.isOp(m, ")")) depth--;
+      }
+    }
+    while (this.isOp(k, "(")) k++;
+    return this.isWord(k, "SELECT") ? k : null;
+  }
+
+  header(s, e) {
+    const t = this.t;
+    // Alias : « AS x », ou identifiant final après la fin d'une expression.
+    if (e - s >= 3 && this.isWord(e - 2, "AS") && ["id", "qid"].includes(t[e - 1][0])) return unquoteId(t[e - 1][1]);
+    if (e - s >= 2 && (t[e - 1][0] === "qid" || (t[e - 1][0] === "id" && !KEYWORDS.has(t[e - 1][1].toUpperCase()))) &&
+        !(t[e - 2][0] === "op" && t[e - 2][1] !== ")") &&
+        !(t[e - 2][0] === "id" && PREFIX_WORDS.includes(t[e - 2][1].toUpperCase()))) {
+      return unquoteId(t[e - 1][1]);
+    }
+    // Colonne seule, éventuellement qualifiée : a, t.a, "T"."a".
+    let plain = true;
+    for (let m = s; m < e; m++) {
+      const part = (m - s) % 2 === 0;
+      if (part ? !["id", "qid"].includes(t[m][0]) : !this.isOp(m, ".")) plain = false;
+    }
+    if (plain && (e - s) % 2 === 1) return unquoteId(t[e - 1][1]);
+    return this.src.slice(t[s][2], t[e - 1][3]).replace(/\s+/g, "").toUpperCase();
+  }
+
+  headers(names) {
+    const k = this.mainSelect();
+    if (k === null) return null;
+    const end = this.blockEnd(k);
+    const pos = this.clauses(k, end);
+    const stop = Object.keys(pos).length ? Math.min(...Object.values(pos)) : end;
+    let a = k + 1;
+    if (this.isWord(a, "DISTINCT", "UNIQUE", "ALL")) a++;
+    if (a >= stop) return null;
+    const items = this.splitTop(a, stop);
+    if (items.some(([s, e]) => s >= e)) return null;
+    const star = ([s, e]) => this.isOp(e - 1, "*") && (e - s === 1 || this.isOp(e - 2, "."));
+    const first = items.findIndex(star);
+    const last = items.length - 1 - [...items].reverse().findIndex(star);
+    const out = names.map((n) => scalarHeader(n).toUpperCase());
+    // Un * donne au moins une colonne.
+    if (first < 0 ? items.length !== names.length : items.length > names.length) return null;
+    // Avant le premier * : même position ; après le dernier : même position depuis la fin.
+    const head = first < 0 ? items.length : first;
+    for (let i = 0; i < head; i++) out[i] = this.header(...items[i]);
+    if (first >= 0) {
+      for (let i = last + 1; i < items.length; i++) {
+        out[names.length - (items.length - i)] = this.header(...items[i]);
+      }
+    }
+    return out;
+  }
+}
+
+export function oracleHeaders(sql, names) {
+  try {
+    return new Headers(sql).headers(names) ?? names.map(scalarHeader);
+  } catch {
+    return names.map(scalarHeader);
+  }
+}
+
 // ORA_SINGLE(n) : 1 si la sous-requête a au plus une ligne, ORA-01427 sinon.
 export function oraSingle(n) {
   if (n > 1) throw SINGLE_ROW_ERROR;

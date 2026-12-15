@@ -12,7 +12,7 @@
 //   node scripts/test-oracle-compat.mjs --update
 // puis relire la différence de scripts/oracle-compat-expected.json.
 //   node scripts/test-oracle-compat.mjs
-import { translateOracle, checkOracle, ORACLE_FUNCTIONS } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle, checkOracle, ORACLE_FUNCTIONS, oracleHeaders } from "../templates/web-td/js/oracle-compat.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -362,10 +362,34 @@ CHECKS.forEach(([sql, want]) => {
   if (problem) { ko++; console.log(`✗ contrôle : ${sql.slice(0, 80)}\n  ${problem}`); }
   else ok++;
 });
+// En-têtes (oracleHeaders) : requête de l'étudiant, noms donnés par SQLite → en-têtes d'Oracle.
+// Valeurs relevées sous Oracle 23ai ; la session les vérifie aussi de bout en bout.
+const HEADERS = [
+  ["SELECT NVL(a,0), a+1, LEVEL FROM t", ["ORA_NVL(a, 0)", "ORA_ADD(a, 1)", "LEVEL_"], ["NVL(A,0)", "A+1", "LEVEL"]],
+  ["SELECT PRIOR nom, x.nom n FROM t", ["nom", "n"], ["PRIORNOM", "N"]],
+  // * : noms de SQLite en majuscules ; les éléments autour gardent leur position.
+  ["SELECT a + 1, t.*, u.*, b * 2 FROM t, u", ["ORA_ADD(a, 1)", "x", "y", "z", "b * 2"], ["A+1", "X", "Y", "Z", "B*2"]],
+  // Dernière instruction, WITH, parenthèses, union : premier SELECT.
+  ["SELECT 1 FROM DUAL; SELECT nvl(a, 1) FROM t;", ["ORA_NVL(a, 1)"], ["NVL(A,1)"]],
+  ["WITH c (x) AS (SELECT a FROM t) (SELECT x + 0 FROM c) UNION SELECT 1 FROM DUAL", ["ORA_ADD(x, 0)"], ["X+0"]],
+  ["((SELECT a - 1 FROM t)) MINUS SELECT 2 FROM DUAL", ["ORA_SUB(a, 1)"], ["A-1"]],
+  // Sous-requête scalaire : texte de l'étudiant, sans l'enveloppe ORA-01427.
+  ["SELECT (SELECT b FROM u WHERE u.a = t.a) FROM t",
+    ["(WITH [ora-01427 #1]([ora-01427]) AS (SELECT b FROM u WHERE u.a = t.a) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1])))"],
+    ["(SELECTBFROMUWHEREU.A=T.A)"]],
+  // Lecture incertaine (nombre de colonnes différent, pas de SELECT) : noms de SQLite.
+  ["SELECT a, b FROM t", ["a"], ["a"]],
+  ["VALUES (1)", ["column1"], ["column1"]],
+];
+HEADERS.forEach(([sql, names, want]) => {
+  const got = oracleHeaders(sql, names);
+  if (JSON.stringify(got) === JSON.stringify(want)) ok++;
+  else { ko++; console.log(`✗ en-têtes : ${sql}\n  obtenus ${JSON.stringify(got)}, attendus ${JSON.stringify(want)}`); }
+});
 if (process.argv.includes("--show")) {
   CALLS.forEach((c, i) => console.log(`${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) = ${JSON.stringify(actual.calls[i])}`));
 }
 console.log(`${ok}/${ok + ko} OK - ${FIXTURES.length} cas construits + ${corpus.length} variantes de corrigés ` +
   `(traduction attendue, idempotence) + ${CALLS.length} appels de fonctions + contrôles stricts ` +
-  `(${CHECKS.length} cas ciblés, aucun refus sur les corrigés)`);
+  `(${CHECKS.length} cas ciblés, aucun refus sur les corrigés) + ${HEADERS.length} en-têtes`);
 process.exit(ko === 0 ? 0 : 1);
