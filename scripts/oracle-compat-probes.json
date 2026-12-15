@@ -820,6 +820,51 @@
       "id": "regexp-like-where",
       "db": "voyages",
       "sql": "SELECT COUNT(*) FROM Planning WHERE NOT REGEXP_LIKE(TO_CHAR(dateDep, 'YYYY-MM-DD'), '^2004-0[1-6]')"
+    },
+    {
+      "id": "scalaire-plusieurs-lignes",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol)"
+    },
+    {
+      "id": "scalaire-gauche-plusieurs-lignes",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE (SELECT numPil FROM Vol) = numPil"
+    },
+    {
+      "id": "scalaire-une-ligne",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol WHERE numVol = (SELECT MIN(numVol) FROM Vol))"
+    },
+    {
+      "id": "scalaire-aucune-ligne",
+      "db": "airbase",
+      "sql": "SELECT nomPil, (SELECT villeDep FROM Vol WHERE numVol = -1) FROM Pilote"
+    },
+    {
+      "id": "scalaire-group-by",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire > (SELECT AVG(salaire) FROM Pilote GROUP BY adresse)"
+    },
+    {
+      "id": "scalaire-correlee-select",
+      "db": "airbase",
+      "sql": "SELECT nomPil, (SELECT villeDep FROM Vol WHERE Vol.numPil = Pilote.numPil) FROM Pilote"
+    },
+    {
+      "id": "scalaire-correlee-nvl",
+      "db": "airbase",
+      "sql": "SELECT nomPil, NVL((SELECT COUNT(*) FROM Vol WHERE Vol.numPil = Pilote.numPil), 0) FROM Pilote"
+    },
+    {
+      "id": "scalaire-union",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT MIN(numPil) FROM Pilote UNION SELECT MAX(numPil) FROM Pilote)"
+    },
+    {
+      "id": "scalaire-deux-colonnes",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"
     }
   ]
 }
