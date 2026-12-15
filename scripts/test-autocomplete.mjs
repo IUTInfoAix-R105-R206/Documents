@@ -362,6 +362,30 @@ check("Ctrl+Espace dans un commentaire -> rien", suggest("sql", "-- SE", SB, tru
   && suggest("sql", "/* a ", SB, true).items.length === 0 && suggest("sql", "-- a\n", SB, true).items.length > 0);
 check("CREATE OR REPLACE V -> VIEW", eq(labels(suggest("sql", "CREATE OR REPLACE V", SCHEMA)), ["VIEW"]));
 check("CREATE OR R -> REPLACE", eq(labels(suggest("sql", "CREATE OR R", SCHEMA)), ["REPLACE"]));
+// ── Mots-clés de la clause suivante (TD R2.06 : « SELECT * FR » ne proposait pas FROM) ──
+const has = (t, k) => labels(suggest("sql", t, SCHEMA)).includes(k);
+check("SELECT * FR -> FROM", eq(labels(suggest("sql", "SELECT * FR", SCHEMA)), ["FROM"]));
+check("SELECT nom F -> FROM", has("SELECT nom F", "FROM"));
+check("SELECT nom, F -> pas FROM (élément attendu)", !has("SELECT nom, F", "FROM"));
+check("SELECT DISTINCT F -> pas FROM", !has("SELECT DISTINCT F", "FROM"));
+check("SELECT COUNT(*) F -> FROM", has("SELECT COUNT(*) F", "FROM"));
+check("SELECT liste : colonnes toujours d'abord", suggest("sql", "SELECT n", SCHEMA).items[0].kind === "col");
+check("WHERE … valeur GR -> GROUP", has("SELECT * FROM Client WHERE ville = 'X' GR", "GROUP"));
+check("WHERE … valeur O -> OR, ORDER", has("SELECT * FROM Client WHERE numCl = 1 O", "OR") && has("SELECT * FROM Client WHERE numCl = 1 O", "ORDER"));
+check("WHERE … ) M -> MINUS", has("SELECT * FROM Client WHERE numCl IN (1, 2) M", "MINUS"));
+check("WHERE début : pas GROUP", !has("SELECT * FROM Client WHERE GR", "GROUP"));
+check("GROUP B -> BY", eq(labels(suggest("sql", "SELECT * FROM Client GROUP B", SCHEMA)), ["BY"]));
+check("ORDER B -> BY", eq(labels(suggest("sql", "SELECT * FROM Client ORDER B", SCHEMA)), ["BY"]));
+check("GROUP BY ville H -> HAVING", has("SELECT ville FROM Client GROUP BY ville H", "HAVING"));
+check("GROUP BY ville O -> ORDER", has("SELECT ville FROM Client GROUP BY ville O", "ORDER"));
+check("GROUP BY v -> colonnes (VILLE)", has("SELECT ville FROM Client GROUP BY v", "VILLE"));
+check("ORDER BY nom F -> FETCH", has("SELECT * FROM Client ORDER BY nom F", "FETCH"));
+check("ORDER BY nom : pas HAVING", !has("SELECT * FROM Client ORDER BY nom H", "HAVING"));
+check("HAVING … valeur O -> ORDER", has("SELECT ville FROM Client GROUP BY ville HAVING COUNT(*) > 1 O", "ORDER"));
+check("FROM Client U -> UNION", has("SELECT * FROM Client U", "UNION"));
+check("FROM Client M -> MINUS", has("SELECT * FROM Client M", "MINUS"));
+check("ON … valeur W -> WHERE", has("SELECT * FROM Client c JOIN Voyage v ON c.numCl = 1 W", "WHERE"));
+check("ON … valeur J -> JOIN", has("SELECT * FROM Client c JOIN Voyage v ON c.numCl = 1 J", "JOIN"));
 check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", SCHEMA)).includes("NOM"));
 
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);
