@@ -58,6 +58,8 @@ PAGE = """<!DOCTYPE html>
     a.pdf {{ display:inline-flex; align-items:center; gap:.5rem; text-decoration:none; background:var(--accent); color:var(--accent-ink);
       font-weight:600; font-size:1rem; border-radius:6px; padding:.65rem 1.15rem; }}
     a.pdf:hover {{ background:var(--accent-dark); }}
+    a.pdf::before {{ content:""; width:1.15em; height:1.15em; flex:none; background:currentColor;
+      -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E") center / contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E") center / contain no-repeat; }}
     a.pdf:focus-visible {{ outline:3px solid var(--accent); outline-offset:2px; }}
     footer {{ margin-top:2rem; color:var(--muted); font-size:.82rem; }}
   </style>
@@ -126,7 +128,7 @@ def main():
         title=html.escape(args.title),
         intro=html.escape(args.intro),
         pdf_link=(f'\n      <a class="pdf" href="{html.escape(args.pdf_name, quote=True)}" target="_blank" '
-                  'rel="noopener">📄 Ouvrir le sujet (PDF)</a>') if args.pdf else "",
+                  'rel="noopener">Ouvrir le sujet (PDF)</a>') if args.pdf else "",
         cards=cards_html(args.link),
     )
     with open(os.path.join(args.output, "index.html"), "w", encoding="utf-8") as f:
