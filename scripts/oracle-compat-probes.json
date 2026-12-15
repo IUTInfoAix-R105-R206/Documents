@@ -1027,6 +1027,16 @@
       "sql": "SELECT COUNT(*) FROM Theme START WITH idTPere IS NULL CONNECT BY NOCYCLE idTPere = PRIOR idT"
     },
     {
+      "id": "hier-nocycle-values",
+      "db": "airbase",
+      "sql": "SELECT LEVEL, villeArr FROM Vol START WITH villeDep = 'NICE' CONNECT BY NOCYCLE PRIOR villeArr = villeDep"
+    },
+    {
+      "id": "hier-dual-level",
+      "db": "airbase",
+      "sql": "SELECT LEVEL FROM DUAL CONNECT BY LEVEL <= 4"
+    },
+    {
       "id": "hier-in-subquery",
       "db": "questionnaire",
       "sql": "SELECT COUNT(*) FROM Traite WHERE idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idTPere = PRIOR idT)"
