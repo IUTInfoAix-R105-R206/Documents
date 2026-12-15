@@ -117,8 +117,6 @@ jobs:
           set -euo pipefail
           if [ "$DRY_RUN" = "1" ]; then MODE="dry-run (aucun push)"; else MODE="live"; fi
 
-          # clone <repo> <dest> : utilise $ORG et $TOKEN de l'organisation courante.
-          clone() { rm -rf "$2"; git clone "https://x-access-token:${TOKEN}@github.com/${ORG}/$1.git" "$2"; }
           publish() {  # <label> <make-target> <VAR=path>
             echo "### $1" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
@@ -126,31 +124,25 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           }
 
-          printf '## Publication des pages web TD\n\n- Mode : %s\n\n' "$MODE" >> "$GITHUB_STEP_SUMMARY"
+          printf '## Publication des pages web TD\n\n- Mode : %s\n' "$MODE" >> "$GITHUB_STEP_SUMMARY"
 
-          # ── R1.05 (org IUTInfoAix-R105) ──
-          ORG=IUTInfoAix-R105; TOKEN="$PUBLISH_TOKEN"
-          printf '\n### R1.05\n' >> "$GITHUB_STEP_SUMMARY"
-          clone TD6 /tmp/TD6; publish "TD6 (SQL)"     publish-web-td6         WEB_TD6_REPO=/tmp/TD6
-          clone TD7 /tmp/TD7; publish "TD7 (SQL)"     publish-web-td7         WEB_TD7_REPO=/tmp/TD7
-          clone TD1 /tmp/TD1; publish "TD1 (algèbre)" publish-web-td1-algebre WEB_TD1_ALGEBRE_REPO=/tmp/TD1
-          clone TD2 /tmp/TD2
-          publish "TD2 airbase"     publish-web-td2-airbase    WEB_TD2_REPO=/tmp/TD2
-          publish "TD2 immobilier"  publish-web-td2-immobilier WEB_TD2_REPO=/tmp/TD2
-          publish "TD2 (accueil)"   publish-web-td2-accueil    WEB_TD2_REPO=/tmp/TD2
-          clone TD3 /tmp/TD3; publish "TD3 (PDF)"     publish-web-td3         WEB_TD3_REPO=/tmp/TD3
-          clone TD4 /tmp/TD4; publish "TD4 (PDF)"     publish-web-td4         WEB_TD4_REPO=/tmp/TD4
-          clone TD5 /tmp/TD5; publish "TD5 (PDF)"     publish-web-td5         WEB_TD5_REPO=/tmp/TD5
-
-          # ── R2.06 (org IUTInfoAix-R206) : interactif TD1-6 ──
-          ORG=IUTInfoAix-R206; TOKEN="$PUBLISH_TOKEN_R206"
-          printf '\n### R2.06\n' >> "$GITHUB_STEP_SUMMARY"
-          clone TD1 /tmp/R206-TD1; publish "TD1 (SQL)"  publish-web-r206-td1 WEB_R206_TD1_REPO=/tmp/R206-TD1
-          clone TD2 /tmp/R206-TD2; publish "TD2 (SQL)"  publish-web-r206-td2 WEB_R206_TD2_REPO=/tmp/R206-TD2
-          clone TD3 /tmp/R206-TD3; publish "TD3 (SQL)"  publish-web-r206-td3 WEB_R206_TD3_REPO=/tmp/R206-TD3
-          clone TD4 /tmp/R206-TD4; publish "TD4 (SQL)"  publish-web-r206-td4 WEB_R206_TD4_REPO=/tmp/R206-TD4
-          clone TD5 /tmp/R206-TD5; publish "TD5 (SQL)"  publish-web-r206-td5 WEB_R206_TD5_REPO=/tmp/R206-TD5
-          clone TD6 /tmp/R206-TD6; publish "TD6 (SQL)"  publish-web-r206-td6 WEB_R206_TD6_REPO=/tmp/R206-TD6
+          # Pages et dépôts : catalogue du Makefile, dans l'ordre de publication (l'accueil
+          # du TD2 après ses deux exercices). Un dépôt n'est cloné qu'une fois (TD2).
+          make -s list-publish > "$RUNNER_TEMP/pages.txt"
+          current=""
+          while read -r org repo target var label <&3; do
+            case "$org" in
+              IUTInfoAix-R105) TOKEN="$PUBLISH_TOKEN" ;;
+              IUTInfoAix-R206) TOKEN="$PUBLISH_TOKEN_R206" ;;
+              *) echo "::error::Organisation inconnue dans le catalogue : $org"; exit 1 ;;
+            esac
+            if [ "$org" != "$current" ]; then
+              printf '\n## %s\n' "$org" >> "$GITHUB_STEP_SUMMARY"; current="$org"
+            fi
+            dest="/tmp/$org-$repo"
+            [ -d "$dest" ] || git clone "https://x-access-token:${TOKEN}@github.com/${org}/${repo}.git" "$dest"
+            publish "$repo · $label" "$target" "$var=$dest"
+          done 3< "$RUNNER_TEMP/pages.txt"
 
       # Étape à part, après les TD : un dépôt absent ou un jeton non autorisé donne un
       # avertissement et n'empêche ni les TD ni l'autre bac à sable d'être publiés.

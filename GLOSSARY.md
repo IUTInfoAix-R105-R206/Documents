@@ -45,3 +45,17 @@ Module : `js/evaluator.js`. Dans la page, il tourne dans l'exécutant (`serve-td
 limite de 6 s) et la feuille le reçoit par `engine-client.js` ; les vérificateurs et les tests
 Node l'appellent directement. Le verdict dit quelle **tolérance** il a appliquée (en algèbre,
 attributs dans un autre ordre) : le corrigé doit être exact sans tolérance.
+
+## Publication
+
+**Catalogue des TD** : la liste des pages publiées dans les dépôts étudiants, en tête du
+`Makefile` (`CATALOGUE`). Chaque entrée donne la page (nom des cibles), le sujet
+(`docs/<ressource>/tdN`), le dépôt (`organisation/dépôt`), la variable qui reçoit le chemin
+du clone, la nature de la page et la base. Les workflows lisent leurs listes dans le
+catalogue : vérification (`make -s list-web-tds`) et publication (`make -s list-publish`).
+_À éviter_ : recopier la liste des TD dans un workflow ou un script.
+
+**Nature d'une page** : *SQL* (appli SQL, cibles produites par le modèle `td-sql`),
+*algèbre* (appli d'algèbre), *accueil* (page d'accueil du TD2, avec une carte par exercice),
+*PDF* (page « PDF seul » des TD3 à TD5 de R1.05). À ne pas confondre avec la nature d'une
+question.

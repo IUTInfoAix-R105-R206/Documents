@@ -10,109 +10,48 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/r1.05/td7/td7-correction.sql'
-      - 'docs/r1.05/td6/td6-correction.sql'
-      - 'docs/shared/data/voyages/**'
-      - 'docs/shared/data/airbase/**'
-      - 'scripts/generate-web-td.py'
-      - 'scripts/verify-web-td.mjs'
-      - 'scripts/sql_quantifiers.py'
-      - 'scripts/test-sql-quantifiers.mjs'
-      - 'scripts/oracle_compat.py'
-      - 'scripts/test-oracle-compat.mjs'
-      - 'scripts/oracle_session.py'
-      - 'scripts/oracle-session-probes.json'
-      - 'scripts/test-oracle-session.mjs'
-      - 'scripts/session_questions.py'
-      - 'scripts/test-session-grading.mjs'
-      - 'scripts/test-autocomplete.mjs'
-      - 'scripts/test-statement.mjs'
-      - 'scripts/test-store.mjs'
-      - 'scripts/test-engine-client.mjs'
-      - 'scripts/test-sheet.mjs'
-      - 'scripts/test-evaluator.mjs'
-      - 'scripts/test-algebra.mjs'
-      - 'scripts/td_correction.py'
-      - 'scripts/sqlite_compat.py'
-      - 'scripts/webtd_canon.py'
-      - 'scripts/generate-web-td-algebra.py'
-      - 'scripts/algebra-run.mjs'
-      - 'scripts/verify-web-td-algebra.mjs'
-      - 'docs/r1.05/td1/td1-correction.md'
-      - 'docs/r1.05/td1/web-td.json'
-      - 'docs/r1.05/td2/td2-correction.md'
-      - 'docs/r1.05/td2/web-td-ex1.json'
-      - 'docs/r1.05/td2/web-td-ex2.json'
-      - 'docs/r1.05/td2/td2.md'
-      - 'docs/shared/data/airbase-td2/**'
-      - 'docs/shared/data/immobilier/**'
-      - 'docs/r2.06/**'
-      - 'docs/shared/data/gestion-pedagogique/**'
-      - 'docs/shared/data/questionnaire/**'
-      - 'templates/web-td/**'
-      - 'templates/bac-a-sable/**'
-      - 'docs/shared/data/cm2-etudiants/**'
-      - 'docs/shared/data/cm5-conventions/**'
-      - 'scripts/generate-bac-a-sable.py'
-      - 'scripts/test-bac-a-sable.mjs'
+      - 'docs/**'
+      - 'scripts/**'
+      - 'templates/**'
+      - 'Makefile'
       - '.github/workflows/web-td.yml'
   pull_request:
     branches: [main]
     paths:
-      - 'docs/r1.05/td7/td7-correction.sql'
-      - 'docs/r1.05/td6/td6-correction.sql'
-      - 'docs/shared/data/voyages/**'
-      - 'docs/shared/data/airbase/**'
-      - 'scripts/generate-web-td.py'
-      - 'scripts/verify-web-td.mjs'
-      - 'scripts/sql_quantifiers.py'
-      - 'scripts/test-sql-quantifiers.mjs'
-      - 'scripts/oracle_compat.py'
-      - 'scripts/test-oracle-compat.mjs'
-      - 'scripts/oracle_session.py'
-      - 'scripts/oracle-session-probes.json'
-      - 'scripts/test-oracle-session.mjs'
-      - 'scripts/session_questions.py'
-      - 'scripts/test-session-grading.mjs'
-      - 'scripts/test-autocomplete.mjs'
-      - 'scripts/test-statement.mjs'
-      - 'scripts/test-store.mjs'
-      - 'scripts/test-engine-client.mjs'
-      - 'scripts/test-sheet.mjs'
-      - 'scripts/test-evaluator.mjs'
-      - 'scripts/test-algebra.mjs'
-      - 'scripts/td_correction.py'
-      - 'scripts/sqlite_compat.py'
-      - 'scripts/webtd_canon.py'
-      - 'scripts/generate-web-td-algebra.py'
-      - 'scripts/algebra-run.mjs'
-      - 'scripts/verify-web-td-algebra.mjs'
-      - 'docs/r1.05/td1/td1-correction.md'
-      - 'docs/r1.05/td1/web-td.json'
-      - 'docs/r1.05/td2/td2-correction.md'
-      - 'docs/r1.05/td2/web-td-ex1.json'
-      - 'docs/r1.05/td2/web-td-ex2.json'
-      - 'docs/r1.05/td2/td2.md'
-      - 'docs/shared/data/airbase-td2/**'
-      - 'docs/shared/data/immobilier/**'
-      - 'docs/r2.06/**'
-      - 'docs/shared/data/gestion-pedagogique/**'
-      - 'docs/shared/data/questionnaire/**'
-      - 'templates/web-td/**'
-      - 'templates/bac-a-sable/**'
-      - 'docs/shared/data/cm2-etudiants/**'
-      - 'docs/shared/data/cm5-conventions/**'
-      - 'scripts/generate-bac-a-sable.py'
-      - 'scripts/test-bac-a-sable.mjs'
+      - 'docs/**'
+      - 'scripts/**'
+      - 'templates/**'
+      - 'Makefile'
       - '.github/workflows/web-td.yml'
 
 jobs:
+  # Les pages à vérifier viennent du catalogue du Makefile (pages SQL et algèbre).
+  catalogue:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.list.outputs.pages }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pages du catalogue
+        id: list
+        run: |
+          pages=$(make -s list-web-tds)
+          echo "$pages"
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+
+      - name: Chaque page publiée a sa cible de publication
+        run: |
+          make -s list-publish | while read -r org repo target var label; do
+            make -n "$target" "$var=/tmp/clone" > /dev/null || { echo "::error::$label : cible $target absente"; exit 1; }
+          done
+
   build-verify:
+    needs: catalogue
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        td: [td6, td7, td1-algebre, td2-airbase, td2-immobilier,
-             r206-td1, r206-td2, r206-td3, r206-td4, r206-td5, r206-td6]
+        td: ${{ fromJSON(needs.catalogue.outputs.pages) }}
 
     steps:
       - uses: actions/checkout@v7
