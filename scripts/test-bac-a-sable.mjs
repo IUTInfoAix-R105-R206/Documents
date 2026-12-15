@@ -112,6 +112,40 @@ check("DESC", ws.run("DESC Societe").pop().rows.length, 5);
 check("commentaire non fermé : expliqué", /commentaire/.test(ws.run("/* ouvert\nSELECT * FROM Societe;").pop()?.error));
 check("commentaire seul : rien à exécuter", /Aucune instruction/.test(ws.run("-- rien").pop()?.error));
 
+// ── Panneau des tables : vue invalide, grande table (une exécution commune, execute.js) ──
+ws.run("CREATE TABLE Tmp (a NUMBER);\nCREATE VIEW VTmp AS SELECT a FROM Tmp;\nDROP TABLE Tmp;");
+const vtmp = ws.tables().find((t) => t.name === "VTmp");
+check("vue invalide : ORA-04063 dans le panneau", [/ORA-04063/.test(vtmp.error), vtmp.count, vtmp.rows.length], [true, 0, 0]);
+check("vue invalide : ORA-04063 à la lecture", /ORA-04063/.test(ws.run("SELECT * FROM VTmp;").pop().error));
+ws.reset();
+ws.run("CREATE TABLE Big (n NUMBER);\nINSERT INTO Big WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r WHERE n < 100001) SELECT n FROM r;\nCOMMIT;");
+const big = ws.tables().find((t) => t.name === "Big");
+check("grande table : compte exact, 200 lignes montrées", [big.error ?? null, big.count, big.rows.length], [null, 100001, 200]);
+const flood = ws.run("SELECT * FROM Big;").pop();
+check("grande table : lecture entière interrompue", [/interrompue/i.test(flood.error), flood.interrupted], [true, true]);
+check("grande table : agrégat possible", value("SELECT COUNT(*) FROM Big;"), 100001);
+check("ROWNUM dans une modification : expliqué", /FETCH FIRST/.test(ws.run("DELETE FROM Etudiant WHERE ROWNUM < 2;").pop().error));
+check("ROWNUM : rien de modifié", value(COUNT), 6);
+ws.reset();
+// Une vue peut être sans fin ou très longue : le panneau ne la compte pas (COUNT(*) ne produit
+// qu'une ligne et échapperait aux garde-fous), il en lit au plus 201 lignes.
+ws.run("CREATE VIEW VLong AS WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r WHERE n < 300000) SELECT n FROM r;");
+const vlong = ws.tables().find((t) => t.name === "VLong");
+check("vue longue : 200 lignes, total non compté", [vlong.error ?? null, vlong.count, vlong.rows.length], [null, null, 200]);
+ws.run("CREATE VIEW VCourte AS SELECT nom FROM Etudiant;");
+check("vue courte : total exact", ws.tables().find((t) => t.name === "VCourte").count, 6);
+ws.reset();
+// ORA-04063 nomme la vue dont la lecture échoue, pas la première vue nommée par la requête.
+ws.run("CREATE TABLE T1 (a NUMBER);\nCREATE TABLE T2 (b NUMBER);\nCREATE VIEW VGood AS SELECT a FROM T1;\n" +
+  "CREATE VIEW VBad AS SELECT b FROM T2;\nCREATE VIEW VTop AS SELECT b FROM VBad;\nDROP TABLE T2;");
+const cross = ws.run("SELECT * FROM VGood g CROSS JOIN VBad b;").pop().error ?? "";
+check("ORA-04063 : vue fautive nommée", [/ORA-04063/.test(cross), /"VBAD"/.test(cross), /VGOOD/.test(cross)], [true, true, false]);
+const top = ws.run("SELECT * FROM VGood g CROSS JOIN VTop t;").pop().error ?? "";
+check("ORA-04063 : vue qui lit une vue invalide", [/"VTOP"/.test(top), /VGOOD/.test(top)], [true, false]);
+const both = ws.run("SELECT * FROM VBad b CROSS JOIN VTop t;").pop().error ?? "";
+check("ORA-04063 : deux vues fautives, message générique", [/ORA-04063/.test(both), /"VBAD"|"VTOP"/.test(both)], [true, false]);
+ws.reset();
+
 // ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
 const { connect } = await import(join(JS, "remote.js"));
 let workers = 0;

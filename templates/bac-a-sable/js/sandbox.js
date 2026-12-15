@@ -38,11 +38,13 @@ function tablesPanel(workspace, key, actions) {
         el("summary", {}, [
           el("span", { class: "table-head" }, [
             el("span", { text: t.name }),
-            el("span", { class: "table-count", text: (t.kind === "view" ? "vue, " : "") + plural(t.rows.length, "ligne") }),
+            el("span", { class: "table-count", text: (t.kind === "view" ? "vue, " : "") + (t.count === null ? `plus de ${t.rows.length} lignes` : plural(t.count, "ligne")) }),
           ]),
           columnsNode(t),
         ]),
-        t.error ? errorBox(t.error) : renderTable(t));
+        ...(t.error ? [errorBox(t.error)] : [renderTable(t)]),
+        ...(t.count === null || t.rows.length < t.count
+          ? [el("p", { class: "panel-note", text: `${t.rows.length} premières lignes` + (t.count === null ? "." : ` sur ${t.count}.`) })] : []));
       details.addEventListener("toggle", () => { if (details.open) open.add(t.name); else open.delete(t.name); });
       return details;
     }));

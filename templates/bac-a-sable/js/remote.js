@@ -22,7 +22,7 @@ export async function connect(spawn, config, limit) {
       current = reply;
       // Une simple lecture ne change rien ; une erreur, si : un CREATE refusé valide la transaction.
       // Une requête coupée par la session (trop de lignes) ne doit pas être relancée.
-      const kept = reply.steps.filter((s) => !s.error?.startsWith("Requête interrompue"));
+      const kept = reply.steps.filter((s) => !s.interrupted);
       if (sql && kept.some((s) => !s.rows)) {
         journal.push(kept.length === reply.steps.length ? text : kept.map((s) => `${s.sql}\n/`).join("\n"));
       }

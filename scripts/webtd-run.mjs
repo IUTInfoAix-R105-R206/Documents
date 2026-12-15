@@ -47,6 +47,7 @@ const webRoot = resolve(argVal("--web-root", resolve(here, "..", "templates", "w
 
 const { hashResult } = await import(resolve(webRoot, "js/canon.js"));
 const compat = await import(resolve(webRoot, "js/oracle-compat.js"));
+const { executeAll } = await import(resolve(webRoot, "js/execute.js"));
 const engine = await import(resolve(webRoot, "js/engine.js"));
 const { compileAlgebra, AlgebraError } = await import(resolve(webRoot, "js/algebra.js"));
 const initSqlJs = require(resolve(webRoot, "vendor/sqljs/sql-wasm.js"));
@@ -89,12 +90,7 @@ function runReversed(translated) {
     if (files.insert.trim()) db.run(files.insert);
     db.run(compat.ORACLE_SETUP_SQL);
     db.run("PRAGMA reverse_unordered_selects = ON");
-    let rows = [];
-    for (const stmt of db.iterateStatements(translated)) {
-      rows = [];
-      while (stmt.step()) rows.push(stmt.get().map(compat.hourOnly));
-    }
-    return rows;
+    return executeAll(db, translated, compat.hourOnly)?.rows ?? [];
   } finally {
     db.close();
   }
