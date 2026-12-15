@@ -768,7 +768,9 @@ class Checker extends Rewriter {
     // Ce qui peut suivre un alias : séparateur, fin de bloc ou mot-clé (FROM, WHERE, JOIN, ORDER…).
     const afterAlias = (m) => m >= n || this.isOp(m, ",") || this.isOp(m, ")") ||
       this.isOp(m, ";") || (this.t[m][0] === "id" && KEYWORDS.has(this.t[m][1].toUpperCase()));
-    const SET_OPS = ["UNION", "ALL", "INTERSECT", "MINUS", "EXCEPT"];
+    const SET_OPS = ["UNION", "INTERSECT", "MINUS", "EXCEPT"];
+    const setOpBefore = (m) => m > 0 && (this.isWord(m - 1, ...SET_OPS) ||
+      (m > 1 && this.isWord(m - 1, "ALL") && this.isWord(m - 2, "UNION")));
     const match = new Array(n).fill(-1);
     for (let m = 0, open = []; m < n; m++) {
       if (this.isOp(m, "(")) open.push(m);
@@ -792,8 +794,13 @@ class Checker extends Rewriter {
       if (quoted(m)) { role[m] = "rel"; global.rel.add(this.t[m][1]); }
       cols.forEach((c) => { role[c] = "col"; global.col.add(this.t[c][1]); });
     }
-    // Blocs : 0 = la requête entière ; une parenthèse suivie de SELECT ou WITH en ouvre un.
-    const blocks = [{ parent: -1, kind: "top", col: new Set(), rel: new Set(), exported: new Set() }];
+    // Blocs : 0 = la requête entière ; une parenthèse suivie de SELECT ou WITH en ouvre un, de
+    // même qu'une parenthèse autour d'une opération ensembliste dont la 1re branche est
+    // entre parenthèses (« IN ((SELECT …) UNION (SELECT …)) »). Seule la 1re branche d'une
+    // opération ensembliste nomme les colonnes (afterSet : une branche suivante a commencé).
+    const newBlock = (parent, kind) =>
+      ({ parent, kind, col: new Set(), rel: new Set(), exported: new Set(), afterSet: false });
+    const blocks = [newBlock(-1, "top")];
     const blockOf = new Array(n).fill(0);
     // Clause courante à chaque niveau de parenthèses : FROM/JOIN ouvrent une liste de relations,
     // que reprend une virgule après la condition d'une jointure (ON, USING). Les arguments
@@ -804,12 +811,11 @@ class Checker extends Rewriter {
     for (let m = 0; m < n; m++) {
       blockOf[m] = top().block;
       if (this.isOp(m, "(")) {
-        if (this.isWord(m + 1, "SELECT", "WITH")) {
+        if (this.isWord(m + 1, "SELECT", "WITH") || (this.isOp(m + 1, "(") && this.isWord(m + 2, "SELECT"))) {
           const close = match[m];
           const kind = cteBody.has(m) ? "cte" : top().clause === "from" ? "derived"
-            : (m === 0 || SET_OPS.some((w) => this.isWord(m - 1, w)) ||
-               (close >= 0 && SET_OPS.some((w) => this.isWord(close + 1, w)))) ? "branch" : "sub";
-          blocks.push({ parent: top().block, kind, col: new Set(), rel: new Set(), exported: new Set() });
+            : (!setOpBefore(m) && close >= 0 && this.isWord(close + 1, ...SET_OPS)) ? "branch" : "sub";
+          blocks.push(newBlock(top().block, kind));
           frames.push({ clause: "other", block: blocks.length - 1 });
         } else {
           const call = m > 0 && this.t[m - 1][0] === "id" && !KEYWORDS.has(this.t[m - 1][1].toUpperCase());
@@ -821,6 +827,7 @@ class Checker extends Rewriter {
       if (this.isWord(m, "FROM", "JOIN")) { set("from"); continue; }
       if (this.isWord(m, "ON", "USING")) { set("join"); continue; }
       if (this.isOp(m, ",") && top().clause === "join") { set("from"); continue; }
+      if (this.isWord(m, ...SET_OPS)) blocks[top().block].afterSet = true;
       if (this.isWord(m, "SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT",
         "START", "UNION", "INTERSECT", "MINUS", "EXCEPT", "FETCH", "OFFSET", "SET", "VALUES")) {
         set("other");
@@ -830,7 +837,9 @@ class Checker extends Rewriter {
       const inFrom = top().clause === "from";
       if (this.isOp(m + 1, ".") || inFrom) role[m] = "rel";
       if (m > 0 && (this.isWord(m - 1, "AS") || (operandEnd(m - 1) && afterAlias(m + 1)))) {
-        blocks[top().block][inFrom ? "rel" : "col"].add(this.t[m][1]);
+        const block = blocks[top().block];
+        if (inFrom) block.rel.add(this.t[m][1]);
+        else if (!block.afterSet) block.col.add(this.t[m][1]);
       }
     }
     // Colonnes exposées : une table dérivée ou une branche entre parenthèses d'une opération

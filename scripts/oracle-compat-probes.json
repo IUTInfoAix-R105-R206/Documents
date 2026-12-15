@@ -802,6 +802,36 @@
       "sql": "SELECT nomPil \"Nom\" FROM Pilote ORDER BY UPPER(\"Nom\")"
     },
     {
+      "id": "strict-ok-quoted-alias-union-branches",
+      "db": "airbase",
+      "sql": "(SELECT nomPil \"Nom\" FROM Pilote) UNION (SELECT nomAv FROM Avion) ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-ok-quoted-alias-union-all",
+      "db": "airbase",
+      "sql": "SELECT nomPil \"Nom\" FROM Pilote UNION ALL SELECT nomAv FROM Avion ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-quoted-alias-from-all-subquery",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil > ALL (SELECT numPil \"Num\" FROM Vol) ORDER BY \"Num\""
+    },
+    {
+      "id": "strict-quoted-alias-from-in-union",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol) UNION (SELECT numPil FROM Vol)) ORDER BY \"Num\""
+    },
+    {
+      "id": "strict-quoted-alias-second-branch",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote UNION SELECT nomAv \"Nom\" FROM Avion ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-quoted-alias-second-branch-parenthesized",
+      "db": "airbase",
+      "sql": "(SELECT nomPil FROM Pilote) UNION (SELECT nomAv \"Nom\" FROM Avion) ORDER BY \"Nom\""
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"
