@@ -7,6 +7,11 @@
 import { Rewriter, KEYWORDS } from "./oracle-compat.js";
 
 const SET_OPS = ["UNION", "INTERSECT", "MINUS", "EXCEPT"];
+// Clauses d'une requête SELECT, au premier niveau de ses parenthèses.
+const SELECT_CLAUSES = ["FROM", "WHERE", "GROUP", "HAVING", "ORDER", "FETCH", "OFFSET", "LIMIT", "WINDOW",
+  "CONNECT", "START"];
+// Mots qui terminent la condition ON d'une jointure du FROM.
+const AFTER_ON = ["JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL", "USING"];
 // Mots qui terminent une liste FROM ou une condition de jointure au même niveau.
 const OTHER_CLAUSES = ["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT", "START", "UNION",
   "INTERSECT", "MINUS", "EXCEPT", "FETCH", "OFFSET", "SET", "VALUES", "RETURNING"];
@@ -27,7 +32,19 @@ const OTHER_CLAUSES = ["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT",
 //   USING), call (arguments d'une fonction : le FROM d'EXTRACT ou de TRIM n'ouvre pas de
 //   clause), other ;
 // - ctes : [{ name, columns, body }] (positions : nom, colonnes listées, « ( » du corps) ;
-// - afterSetOp(k) : une branche suivante d'une opération ensembliste a commencé dans le bloc de k.
+// - afterSetOp(k) : une branche suivante d'une opération ensembliste a commencé dans le bloc de k ;
+// - selects : une requête SELECT par mot SELECT, dans l'ordre du texte : { k (le mot SELECT),
+//   end (« ) », « ; » ou opération ensembliste qui la termine, ou fin du texte), clauses
+//   (mot → position de sa 1re occurrence au premier niveau : FROM WHERE GROUP HAVING ORDER FETCH
+//   OFFSET LIMIT WINDOW CONNECT START ; GROUP et ORDER suivis de BY), first (1re clause ou end),
+//   region(nom, saut = 1) ([début, fin[ d'une clause, null si absente), items ([début, fin,
+//   alias] des éléments du SELECT, alias en majuscules ou null, hors de [début, fin[),
+//   from ([{ start, schema, table, open, after, alias }] : relations du FROM au premier
+//   niveau, après FROM, une virgule ou JOIN ; table et schema : positions du nom, null pour
+//   une table dérivée dont open est la « ( » ; after : position qui suit la relation ;
+//   alias : after si c'est un nom qui n'est pas un mot clé, null sinon), ons ([début, fin[ des
+//   conditions ON des jointures) } ;
+// - selectOf(k) : la requête SELECT la plus intérieure qui contient k (mot SELECT exclu), null.
 export function readQuery(source) {
   const rw = typeof source === "string" ? new Rewriter(source) : source;
   const t = rw.t;
@@ -121,6 +138,15 @@ export function readQuery(source) {
   }
   statements.forEach((s, i) => { s.end = i + 1 < statements.length ? statements[i + 1].start - 1 : n; });
 
+  const selects = [];
+  const selectAt = new Array(n).fill(null);
+  for (let k = 0; k < n; k++) {
+    if (!rw.isWord(k, "SELECT")) continue;
+    const sel = readSelect(rw, k);
+    selects.push(sel);
+    for (let m = k + 1; m < sel.end; m++) selectAt[m] = sel;
+  }
+
   return {
     tokens: t,
     statements,
@@ -131,5 +157,82 @@ export function readQuery(source) {
     clauseAt: (k) => clause[k],
     ctes,
     afterSetOp: (k) => afterSet[k],
+    selects,
+    selectOf: (k) => selectAt[k] ?? null,
   };
+}
+
+// Requête SELECT dont le mot SELECT est en k (voir selects ci-dessus).
+function readSelect(rw, k) {
+  const t = rw.t;
+  const isName = (m) => m >= 0 && m < t.length && (t[m][0] === "id" || t[m][0] === "qid");
+  let end = k + 1;
+  for (let depth = 0; end < t.length; end++) {
+    if (rw.isOp(end, "(")) depth++;
+    else if (rw.isOp(end, ")")) {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (rw.isOp(end, ";") || rw.isWord(end, ...SET_OPS))) break;
+  }
+  const clauses = {};
+  for (let m = k + 1, depth = 0; m < end; m++) {
+    if (rw.isOp(m, "(")) depth++;
+    else if (rw.isOp(m, ")")) depth--;
+    else if (depth === 0 && t[m][0] === "id") {
+      const up = t[m][1].toUpperCase();
+      if (SELECT_CLAUSES.includes(up) && !(up in clauses) && (!["GROUP", "ORDER"].includes(up) || rw.isWord(m + 1, "BY"))) {
+        clauses[up] = m;
+      }
+    }
+  }
+  const region = (name, skip = 1) => {
+    if (!(name in clauses)) return null;
+    const after = Object.values(clauses).filter((p) => p > clauses[name]);
+    return [clauses[name] + skip, after.length ? Math.min(...after) : end];
+  };
+  const first = Object.keys(clauses).length ? Math.min(...Object.values(clauses)) : end;
+
+  // Éléments du SELECT : [début, fin, alias], l'alias (et son AS) hors de [début, fin[.
+  let a = k + 1;
+  if (rw.isWord(a, "DISTINCT", "UNIQUE", "ALL")) a++;
+  const items = rw.splitTop(a, first).map(([s, e]) => {
+    let alias = null;
+    if (e - s >= 3 && rw.isWord(e - 2, "AS")) {
+      alias = t[e - 1][1].toUpperCase(); e -= 2;
+    } else if (e - s >= 2 && isName(e - 1) &&
+        !(t[e - 1][0] === "id" && KEYWORDS.has(t[e - 1][1].toUpperCase())) &&
+        !(t[e - 2][0] === "op" && t[e - 2][1] !== ")")) {
+      alias = t[e - 1][1].toUpperCase(); e -= 1;
+    }
+    return [s, e, alias];
+  });
+
+  // Relations du FROM et conditions ON, au premier niveau.
+  const from = [], ons = [];
+  const frm = region("FROM");
+  if (frm) {
+    for (let m = frm[0], depth = 0, on = null; m <= frm[1]; m++) {
+      const stop = m === frm[1] || (depth === 0 && (rw.isOp(m, ",") || rw.isWord(m, ...AFTER_ON)));
+      if (stop && on !== null) { ons.push([on, m]); on = null; }
+      if (m === frm[1]) break;
+      if (depth === 0 && rw.isWord(m, "ON")) on = m + 1;
+      if (depth === 0 && (m === frm[0] || rw.isOp(m - 1, ",") || rw.isWord(m - 1, "JOIN"))) {
+        const item = { start: m, schema: null, table: null, open: null, after: null, alias: null };
+        if (isName(m)) {
+          if (rw.isOp(m + 1, ".") && isName(m + 2)) { item.schema = m; item.table = m + 2; }
+          else item.table = m;
+          item.after = item.table + 1;
+        } else if (rw.isOp(m, "(")) {
+          item.open = m;
+          const close = rw.matchParen(m, frm[1]);
+          item.after = close === null ? frm[1] : close + 1;
+        }
+        if (item.after !== null && item.after < frm[1] && isName(item.after) &&
+            !(t[item.after][0] === "id" && KEYWORDS.has(t[item.after][1].toUpperCase()))) item.alias = item.after;
+        if (item.after !== null || item.open !== null) from.push(item);
+      }
+      depth += (rw.isOp(m, "(") ? 1 : 0) - (rw.isOp(m, ")") ? 1 : 0);
+    }
+  }
+  return { k, end, clauses, first, region, items, from, ons };
 }
