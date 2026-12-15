@@ -832,6 +832,26 @@
       "sql": "(SELECT nomPil FROM Pilote) UNION (SELECT nomAv \"Nom\" FROM Avion) ORDER BY \"Nom\""
     },
     {
+      "id": "strict-ok-quoted-alias-parenthesized-statement",
+      "db": "airbase",
+      "sql": "(SELECT nomPil \"Nom\" FROM Pilote) ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-ok-quoted-alias-double-parenthesized",
+      "db": "airbase",
+      "sql": "((SELECT nomPil \"Nom\" FROM Pilote)) ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-ok-quoted-alias-parenthesized-union",
+      "db": "airbase",
+      "sql": "(SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion) ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-quoted-alias-in-double-parenthesized",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol)) ORDER BY \"Num\""
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"

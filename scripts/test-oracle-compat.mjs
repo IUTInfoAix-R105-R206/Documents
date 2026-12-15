@@ -194,6 +194,16 @@ const CHECKS = [
   ["(SELECT nomPil FROM Pilote) UNION (SELECT nomAv \"Nom\" FROM Avion) ORDER BY \"Nom\"", "ORA-00904"],
   ["SELECT nomPil \"Nom\" FROM Pilote UNION ALL SELECT nomAv FROM Avion ORDER BY \"Nom\"", null],
   ["(SELECT nomPil \"Nom\" FROM Pilote) UNION ALL (SELECT nomAv FROM Avion) ORDER BY \"Nom\"", null],
+  // Instruction entière entre parenthèses ; plusieurs instructions séparées par « ; ».
+  // (Les noms restent communs à toutes les instructions du texte : le LDD d'une instruction
+  // définit des noms pour les suivantes.)
+  ["(SELECT nomPil \"Nom\" FROM Pilote) ORDER BY \"Nom\"", null],
+  ["((SELECT nomPil \"Nom\" FROM Pilote)) ORDER BY \"Nom\"", null],
+  ["(SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion) ORDER BY \"Nom\"", null],
+  ["SELECT * FROM ((SELECT nomPil \"Nom\" FROM Pilote)) ORDER BY \"Nom\"", null],
+  ["SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion; SELECT nomAv \"Av\" FROM Avion ORDER BY \"Av\"", null],
+  ["SELECT nomPil; (SELECT nomPil \"Nom\" FROM Pilote) ORDER BY \"Nom\"", null],
+  ["SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol)) ORDER BY \"Num\"", "ORA-00904"],
   ["SELECT \"Nom\" FROM (SELECT * FROM (SELECT nomPil \"Nom\" FROM Pilote))", null],
   ["SELECT D.\"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote) D WHERE EXISTS (SELECT 1 FROM Vol V WHERE D.\"Nom\" = 'X')", null],
   ["SELECT \"Nom\" FROM Pilote P JOIN (SELECT numPil, nomPil \"Nom\" FROM Pilote) D ON P.numPil = D.numPil", null],
