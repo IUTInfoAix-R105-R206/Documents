@@ -57,7 +57,6 @@ const QUERIES = [
   // Agrégats et sous-requêtes
   ["agrégat dans WHERE", "SELECT nomPil FROM Pilote WHERE salaire = MAX(salaire)"],
   ["agrégats imbriqués sans GROUP BY", "SELECT MAX(COUNT(*)) FROM Vol"],
-  ["agrégats imbriqués avec GROUP BY (non simulé)", "SELECT MAX(COUNT(*)) FROM Vol GROUP BY numPil"],
   ["sous-requête à plusieurs lignes (=)", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol)"],
   ["sous-requête à plusieurs lignes (SELECT)", "SELECT nomPil, (SELECT villeDep FROM Vol) FROM Pilote"],
   ["sous-requête à 2 colonnes (IN)", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil, numAv FROM Vol)"],

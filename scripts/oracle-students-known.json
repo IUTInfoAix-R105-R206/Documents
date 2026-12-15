@@ -271,18 +271,6 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "067d7e25a16b": {
-   "td": "r2.06/td2",
-   "q": "q20",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "codes"
-  },
-  "19d0cfb99271": {
-   "td": "r2.06/td2",
-   "q": "q20",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "1d0a7d543393": {
    "td": "r2.06/td2",
    "q": "q20",
@@ -295,12 +283,6 @@
    "famille": "F4 LIMIT / TOP",
    "ecart": "codes"
   },
-  "e2acce3d2008": {
-   "td": "r2.06/td2",
-   "q": "q20",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "codes"
-  },
   "f4704be11599": {
    "td": "r2.06/td2",
    "q": "q20",
@@ -311,18 +293,6 @@
    "td": "r2.06/td2",
    "q": "q21",
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "6ae12b1acfbb": {
-   "td": "r2.06/td2",
-   "q": "q21",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "codes"
-  },
-  "7ad0192fb4de": {
-   "td": "r2.06/td2",
-   "q": "q21",
-   "famille": "F2 agrégats imbriqués",
    "ecart": "codes"
   },
   "a070e13b7fd2": {
@@ -341,12 +311,6 @@
    "td": "r2.06/td2",
    "q": "q21",
    "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "dc10b4bee3c0": {
-   "td": "r2.06/td2",
-   "q": "q21",
-   "famille": "F2 agrégats imbriqués",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
   "61f123b6b5fa": {
@@ -539,12 +503,6 @@
    "td": "r2.06/td3",
    "q": "q23",
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "4a665343fc42": {
-   "td": "r2.06/td3",
-   "q": "q24",
-   "famille": "F2 agrégats imbriqués",
    "ecart": "codes"
   },
   "ea2c4ebc11a1": {
@@ -751,30 +709,6 @@
    "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
    "ecart": "codes"
   },
-  "9f6b8e6312cd": {
-   "td": "r2.06/td5",
-   "q": "q4",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "codes"
-  },
-  "2fe45e9f5242": {
-   "td": "r2.06/td5",
-   "q": "q5",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "c7cbfec015f4": {
-   "td": "r2.06/td5",
-   "q": "q5",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "e0d88d85a9d7": {
-   "td": "r2.06/td5",
-   "q": "q5",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "codes"
-  },
   "01bcb3ba129b": {
    "td": "r2.06/td5",
    "q": "q6",
@@ -804,18 +738,6 @@
    "q": "q6",
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "82868b0a8077": {
-   "td": "r2.06/td5",
-   "q": "q6",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "df640a1926b7": {
-   "td": "r2.06/td5",
-   "q": "q6",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "codes"
   },
   "17e6fbb60305": {
    "td": "r2.06/td5",
@@ -930,18 +852,6 @@
    "q": "q19",
    "famille": "F15 dictionnaire : erreurs masquées par « non simulées », TAB, s",
    "ecart": "session codes"
-  },
-  "90951eaa1178": {
-   "td": "r2.06/td6",
-   "q": "q2",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "session refusée par la page/résultat"
-  },
-  "bfa63a2e9285": {
-   "td": "r2.06/td6",
-   "q": "q3",
-   "famille": "F2 agrégats imbriqués",
-   "ecart": "session refusée par la page/résultat"
   },
   "64c60a681b67": {
    "td": "r2.06/td6",

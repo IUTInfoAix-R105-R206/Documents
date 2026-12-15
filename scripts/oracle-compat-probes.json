@@ -1630,6 +1630,126 @@
       "id": "ligne-de-null-union",
       "db": "voyages",
       "sql": "SELECT categorie FROM Client UNION SELECT NULL FROM DUAL"
+    },
+    {
+      "id": "nest-avg-count",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT AVG(COUNT(*)) FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt"
+    },
+    {
+      "id": "nest-max-count-distinct",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(DISTINCT numEt)) AS maxEt FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-expression",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT ROUND(AVG(AVG(moyCC) * 2 + AVG(moyTest)), 3) FROM Note GROUP BY code"
+    },
+    {
+      "id": "nest-with-simple",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(*)) + 1, COUNT(*), MIN(numProf), SUM(COUNT(*)), COUNT(DISTINCT numProf) FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-key-in-outer",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(numProf + COUNT(*)), MAX(E.numProf) FROM Enseigne E GROUP BY E.numProf"
+    },
+    {
+      "id": "nest-having-order-fetch",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(*)) m FROM Enseigne WHERE numEt > 0 GROUP BY numProf HAVING COUNT(*) > 1 ORDER BY m FETCH FIRST 1 ROWS ONLY"
+    },
+    {
+      "id": "nest-empty",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(*)), COUNT(*), SUM(COUNT(*)) FROM Enseigne WHERE numProf < 0 GROUP BY numProf"
+    },
+    {
+      "id": "nest-in-subquery",
+      "db": "voyages",
+      "sql": "SELECT categorie FROM Client GROUP BY categorie HAVING COUNT(*) = (SELECT MAX(COUNT(*)) FROM Client WHERE categorie IS NOT NULL GROUP BY categorie) AND categorie IS NOT NULL"
+    },
+    {
+      "id": "nest-union",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(*)) FROM Enseigne GROUP BY numProf UNION SELECT MIN(COUNT(*)) FROM Enseigne GROUP BY numEt ORDER BY 1"
+    },
+    {
+      "id": "nest-join",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(DISTINCT E.code)) FROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf GROUP BY P.numProf, nomProf"
+    },
+    {
+      "id": "nest-no-group",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(COUNT(DISTINCT numEt)) FROM Enseigne"
+    },
+    {
+      "id": "nest-bare-column",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT numProf, MAX(COUNT(DISTINCT numEt)) FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-too-deep",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(MAX(MAX(moyCC))) FROM Note GROUP BY code"
+    },
+    {
+      "id": "nest-in-having",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT numProf FROM Enseigne GROUP BY numProf HAVING COUNT(*) = MAX(COUNT(*))"
+    },
+    {
+      "id": "nest-simple-uncovered",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT SUM(numEt), MAX(COUNT(*)) FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-in-where",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT numProf FROM Enseigne WHERE COUNT(*) = MAX(COUNT(*)) GROUP BY numProf"
+    },
+    {
+      "id": "nest-window",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT DISTINCT AVG(COUNT(*)) OVER () AS moy FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt"
+    },
+    {
+      "id": "nest-distinct",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT COUNT(DISTINCT COUNT(*)), MAX(DISTINCT COUNT(*)) FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-in-order-by",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT COUNT(*), MIN(numProf) FROM Enseigne GROUP BY numProf ORDER BY MAX(COUNT(*))"
+    },
+    {
+      "id": "nest-in-order-by-bare",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT numProf FROM Enseigne GROUP BY numProf ORDER BY MAX(COUNT(*))"
+    },
+    {
+      "id": "nest-case",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(CASE WHEN numProf = 1 THEN COUNT(*) ELSE 0 END), MAX(CASE numProf WHEN 2 THEN COUNT(*) END) FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-cast-extract",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(CAST(numProf AS NUMBER) + COUNT(*)), MAX(EXTRACT(YEAR FROM DATE '2020-01-01') + COUNT(*)) FROM Enseigne GROUP BY numProf"
+    },
+    {
+      "id": "nest-correlated",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(E.numProf + COUNT(*) + (SELECT COUNT(*) FROM Professeur P WHERE P.numProf = E.numProf)) FROM Enseigne E GROUP BY E.numProf"
+    },
+    {
+      "id": "nest-order-by-key",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT MAX(numProf + COUNT(*)) FROM Enseigne GROUP BY numProf ORDER BY numProf"
     }
   ]
 }
