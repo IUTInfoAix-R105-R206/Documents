@@ -144,6 +144,30 @@ const CHECKS = [
   ["SELECT * FROM (SELECT adresse FROM Pilote) AS X", "ORA-03048"],
   ["SELECT COUNT(*) FROM Pilote WHERE nomPil = \"Martin\"", "ORA-00904"],
   ["SELECT \"numPil\" FROM Pilote", "ORA-00904"],
+  // Noms définis dans la requête même : valides avec leur casse exacte entre guillemets.
+  ["WITH \"ora-01427 #1\" AS (SELECT a FROM t WHERE a=2) SELECT (SELECT a FROM \"ora-01427 #1\") x FROM dual", null],
+  ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote WHERE adresse = 'LYON') SELECT \"Lyonnais\".nomPil FROM \"Lyonnais\"", null],
+  ["WITH T AS (SELECT 1 x FROM dual), \"Paris\" AS (SELECT 2 y FROM dual) SELECT y FROM \"Paris\"", null],
+  ["WITH \"Villes\"(\"Ville\", \"Nb\") AS (SELECT adresse, COUNT(*) FROM Pilote GROUP BY adresse) SELECT \"Ville\", \"Nb\" FROM \"Villes\"", null],
+  ["SELECT \"p\".nomPil FROM Pilote \"p\" WHERE \"p\".salaire > 5000", null],
+  ["SELECT \"p\".nomPil FROM Pilote \"p\" JOIN Vol \"v\" ON \"p\".numPil = \"v\".numPil", null],
+  ["SELECT \"Total\" FROM (SELECT COUNT(*) \"Total\" FROM Pilote)", null],
+  ["SELECT nomPil \"Nom\" FROM Pilote ORDER BY \"Nom\"", null],
+  ["SELECT CASE WHEN salaire > 5000 THEN 'oui' ELSE 'non' END \"Riche\" FROM Pilote ORDER BY \"Riche\"", null],
+  ["SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion ORDER BY \"Nom\"", null],
+  ["SELECT \"Nom\" FROM Pilote \"p\"", "ORA-00904"],
+  ["SELECT nomPil FROM Pilote WHERE adresse = \"Lyon\"", "ORA-00904"],
+  ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM \"lyonnais\"", "ORA-00904"],
+  // Chaque nom garde son rôle : relation (sous-requête du WITH, alias de table) ou colonne.
+  ["WITH X(\"a\") AS (SELECT 1 FROM dual) SELECT \"a\" FROM X", null],
+  ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT P.nomPil FROM Pilote P, \"Lyonnais\" L WHERE P.nomPil = L.nomPil", null],
+  ["SELECT \"a\" FROM t WHERE EXISTS (SELECT 1 FROM u \"a\" WHERE 1=1)", "ORA-00904"],
+  ["WITH \"a\" AS (SELECT 1 FROM dual) SELECT \"a\" FROM t", "ORA-00904"],
+  ["SELECT \"Nom\".x FROM (SELECT nomPil \"Nom\" FROM Pilote)", "ORA-00904"],
+  ["SELECT EXTRACT(YEAR FROM \"d\") FROM (SELECT DATE '2020-01-01' AS \"d\" FROM dual)", null],
+  ["SELECT TRIM(LEADING '0' FROM \"n\") FROM (SELECT '007' \"n\" FROM dual)", null],
+  ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u ON t.a=u.b, \"cte\"", null],
+  ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u USING (a), \"cte\"", null],
 ];
 
 // [fonction, ...arguments] (SYSDATE exclue : non déterministe).
