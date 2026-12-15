@@ -167,7 +167,7 @@ const CHECKS = [
   ["SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion ORDER BY \"Nom\"", null],
   ["SELECT \"Nom\" FROM Pilote \"p\"", "ORA-00904"],
   ["SELECT nomPil FROM Pilote WHERE adresse = \"Lyon\"", "ORA-00904"],
-  ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM \"lyonnais\"", "ORA-00904"],
+  ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM \"lyonnais\"", "ORA-00942"],
   // Chaque nom garde son rôle : relation (sous-requête du WITH, alias de table) ou colonne.
   ["WITH X(\"a\") AS (SELECT 1 FROM dual) SELECT \"a\" FROM X", null],
   ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT P.nomPil FROM Pilote P, \"Lyonnais\" L WHERE P.nomPil = L.nomPil", null],
@@ -195,8 +195,6 @@ const CHECKS = [
   ["SELECT nomPil \"Nom\" FROM Pilote UNION ALL SELECT nomAv FROM Avion ORDER BY \"Nom\"", null],
   ["(SELECT nomPil \"Nom\" FROM Pilote) UNION ALL (SELECT nomAv FROM Avion) ORDER BY \"Nom\"", null],
   // Instruction entière entre parenthèses ; plusieurs instructions séparées par « ; ».
-  // (Les noms restent communs à toutes les instructions du texte : le LDD d'une instruction
-  // définit des noms pour les suivantes.)
   ["(SELECT nomPil \"Nom\" FROM Pilote) ORDER BY \"Nom\"", null],
   ["((SELECT nomPil \"Nom\" FROM Pilote)) ORDER BY \"Nom\"", null],
   ["(SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion) ORDER BY \"Nom\"", null],
@@ -204,6 +202,28 @@ const CHECKS = [
   ["SELECT nomPil \"Nom\" FROM Pilote UNION SELECT nomAv FROM Avion; SELECT nomAv \"Av\" FROM Avion ORDER BY \"Av\"", null],
   ["SELECT nomPil; (SELECT nomPil \"Nom\" FROM Pilote) ORDER BY \"Nom\"", null],
   ["SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol)) ORDER BY \"Num\"", "ORA-00904"],
+  // Instructions isolées : un alias ou un WITH ne vaut que dans son instruction ; les noms
+  // créés par le LDD (table, vue, colonnes, contraintes) valent pour les instructions suivantes.
+  ["SELECT nomPil \"Nom\" FROM Pilote; SELECT \"Nom\" FROM Avion", "ORA-00904"],
+  ["WITH \"Ly\" AS (SELECT nomPil FROM Pilote) SELECT * FROM \"Ly\"; SELECT * FROM \"Ly\"", "ORA-00942"],
+  ["SELECT \"p\".nomPil FROM Pilote \"p\"; SELECT \"p\".nomPil FROM Pilote", "ORA-00904"],
+  ["SELECT \"Col\" FROM \"Tq\"; CREATE TABLE \"Tq\" (\"Col\" INTEGER)", "ORA-00942"],
+  ["CREATE VIEW \"Vue\" AS SELECT nomPil \"Nom\" FROM Pilote \"p\"; SELECT \"p\".nomPil FROM Pilote", "ORA-00904"],
+  ["CREATE TABLE \"Tq\" (\"Col\" INTEGER, b INTEGER); INSERT INTO \"Tq\" (\"Col\", b) VALUES (1, 2); SELECT \"Col\" FROM \"Tq\"", null],
+  ["CREATE TABLE \"Tq\" (\"Col\" INTEGER CONSTRAINT \"ck_col\" CHECK (\"Col\" > 0)); UPDATE \"Tq\" SET \"Col\" = 1", null],
+  ["CREATE TABLE \"Pa\" (id INTEGER PRIMARY KEY); CREATE TABLE \"En\" (id INTEGER, CONSTRAINT \"fk_pa\" FOREIGN KEY (id) REFERENCES \"Pa\" (id)); DELETE FROM \"En\"", null],
+  ["CREATE VIEW \"Vue\" AS SELECT nomPil \"Nom\" FROM Pilote; SELECT \"Nom\" FROM \"Vue\"", null],
+  ["CREATE OR REPLACE VIEW V (\"Nom\", \"Ad\") AS SELECT nomPil, adresse FROM Pilote; SELECT \"Nom\", \"Ad\" FROM V", null],
+  ["CREATE TABLE \"Copie\" AS SELECT nomPil \"Nom\" FROM Pilote; SELECT \"Nom\" FROM \"Copie\"", null],
+  ["CREATE TABLE \"Tq\" (a INTEGER); ALTER TABLE \"Tq\" ADD (\"Col\" INTEGER); SELECT \"Col\" FROM \"Tq\"", null],
+  ["CREATE TABLE \"Tq\" (a INTEGER); ALTER TABLE \"Tq\" ADD \"Col\" INTEGER; SELECT \"Col\" FROM \"Tq\"", null],
+  ["CREATE TABLE \"Tq\" (a INTEGER); ALTER TABLE \"Tq\" RENAME COLUMN a TO \"Col\"; SELECT \"Col\" FROM \"Tq\"", null],
+  ["CREATE TABLE T (a INTEGER); ALTER TABLE T RENAME TO \"Tq\"; SELECT a FROM \"Tq\"", null],
+  ["CREATE TABLE TQ (\"MiXeD\" INTEGER, b INTEGER); CREATE VIEW VQ AS SELECT numVol AS \"MiXeD\", numVol + 1 n FROM Vol; SELECT TQ.*, VQ.* FROM TQ, VQ", null],
+  ["CREATE TABLE \"Tq\" (a INTEGER CONSTRAINT \"ck_a\" CHECK (a > 0)); ALTER TABLE \"Tq\" DROP CONSTRAINT \"ck_a\"", null],
+  ["CREATE TABLE \"Tq\" (a INTEGER); ALTER TABLE \"Tq\" ADD CONSTRAINT \"ck_a\" CHECK (a > 0); ALTER TABLE \"Tq\" DROP CONSTRAINT \"ck_a\"", null],
+  ["CREATE TABLE \"Tq\" (\"Col\" INTEGER; SELECT \"Col\" FROM \"Tq\"", "ORA-"],
+  ["SELECT \"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote; SELECT 1 FROM dual", null],
   ["SELECT \"Nom\" FROM (SELECT * FROM (SELECT nomPil \"Nom\" FROM Pilote))", null],
   ["SELECT D.\"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote) D WHERE EXISTS (SELECT 1 FROM Vol V WHERE D.\"Nom\" = 'X')", null],
   ["SELECT \"Nom\" FROM Pilote P JOIN (SELECT numPil, nomPil \"Nom\" FROM Pilote) D ON P.numPil = D.numPil", null],
