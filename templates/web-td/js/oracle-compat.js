@@ -1174,50 +1174,53 @@ export function scalarHeader(name) {
 
 const unquoteId = (text) => (text.startsWith('"') ? text.slice(1, -1).replace(/""/g, '"') : text.toUpperCase());
 // Mots qui, avant un identifiant final, en font un opérande et non un alias : PRIOR nom.
-const PREFIX_WORDS = ["PRIOR", "NOT", "DISTINCT", "ALL", "UNIQUE", "CONNECT_BY_ROOT"];
+const PREFIX_WORDS = ["PRIOR", "CONNECT_BY_ROOT"];
+const JOIN_WORDS = ["JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS"];
 
 class Headers extends Checker {
-  // Premier « SELECT » de la dernière instruction, après le WITH et les parenthèses ouvrantes.
-  mainSelect() {
-    let start = 0;
-    for (let m = 0; m < this.t.length - 1; m++) if (this.isOp(m, ";")) start = m + 1;
-    let k = start;
-    // Après WITH : premier SELECT au premier niveau, ou parenthèse qui suit la liste des
-    // CTE (« WITH c AS (…) (SELECT …) ») ; le corps d'un CTE suit AS, sa liste de colonnes un nom.
+  constructor(sql, columnsOf) {
+    super(sql);
+    this.columnsOf = columnsOf;   // nom de table ou de vue → noms de ses colonnes, ou null
+    this.ctes = new Map();        // nom (majuscules) → () => en-têtes, ou null
+  }
+
+  // Requête qui commence au jeton k (WITH, parenthèses ouvrantes) : position de son SELECT.
+  // Les CTE rencontrés sont notés dans this.ctes.
+  queryStart(k) {
     if (this.isWord(k, "WITH")) {
-      for (let depth = 0, m = k + 1; ; m++) {
-        if (m >= this.t.length) return null;
-        if (depth === 0 && (this.isWord(m, "SELECT") || (this.isOp(m, "(") && this.isOp(m - 1, ")")))) { k = m; break; }
-        if (this.isOp(m, "(")) depth++;
-        else if (this.isOp(m, ")")) depth--;
+      k++;
+      if (this.isWord(k, "RECURSIVE")) k++;
+      for (;;) {
+        if (k >= this.t.length || !["id", "qid"].includes(this.t[k][0])) return null;
+        const name = unquoteId(this.t[k][1]);
+        let m = k + 1, list = null;
+        if (this.isOp(m, "(")) {
+          const close = this.matchParen(m, this.t.length);
+          if (close === null) return null;
+          list = this.splitTop(m + 1, close).map(([x, y]) => (y === x + 1 ? unquoteId(this.t[x][1]) : null));
+          m = close + 1;
+        }
+        if (!this.isWord(m, "AS") || !this.isOp(m + 1, "(")) return null;
+        const close = this.matchParen(m + 1, this.t.length);
+        if (close === null) return null;
+        const body = m + 2;
+        this.ctes.set(name, list && !list.includes(null) ? () => list : () => this.query(body));
+        k = close + 1;
+        if (!this.isOp(k, ",")) break;
+        k++;
       }
     }
     while (this.isOp(k, "(")) k++;
     return this.isWord(k, "SELECT") ? k : null;
   }
 
-  header(s, e) {
-    const t = this.t;
-    // Alias : « AS x », ou identifiant final après la fin d'une expression.
-    if (e - s >= 3 && this.isWord(e - 2, "AS") && ["id", "qid"].includes(t[e - 1][0])) return unquoteId(t[e - 1][1]);
-    if (e - s >= 2 && (t[e - 1][0] === "qid" || (t[e - 1][0] === "id" && !KEYWORDS.has(t[e - 1][1].toUpperCase()))) &&
-        !(t[e - 2][0] === "op" && t[e - 2][1] !== ")") &&
-        !(t[e - 2][0] === "id" && PREFIX_WORDS.includes(t[e - 2][1].toUpperCase()))) {
-      return unquoteId(t[e - 1][1]);
-    }
-    // Colonne seule, éventuellement qualifiée : a, t.a, "T"."a".
-    let plain = true;
-    for (let m = s; m < e; m++) {
-      const part = (m - s) % 2 === 0;
-      if (part ? !["id", "qid"].includes(t[m][0]) : !this.isOp(m, ".")) plain = false;
-    }
-    if (plain && (e - s) % 2 === 1) return unquoteId(t[e - 1][1]);
-    return this.src.slice(t[s][2], t[e - 1][3]).replace(/\s+/g, "").toUpperCase();
+  query(k) {
+    const at = this.queryStart(k);
+    return at === null ? null : this.select(at);
   }
 
-  headers(names) {
-    const k = this.mainSelect();
-    if (k === null) return null;
+  // Éléments du SELECT au jeton k : [[début, fin], …] et position de la fin de la liste.
+  items(k) {
     const end = this.blockEnd(k);
     const pos = this.clauses(k, end);
     const stop = Object.keys(pos).length ? Math.min(...Object.values(pos)) : end;
@@ -1226,30 +1229,150 @@ class Headers extends Checker {
     if (a >= stop) return null;
     const items = this.splitTop(a, stop);
     if (items.some(([s, e]) => s >= e)) return null;
-    const star = ([s, e]) => this.isOp(e - 1, "*") && (e - s === 1 || this.isOp(e - 2, "."));
-    const first = items.findIndex(star);
-    const last = items.length - 1 - [...items].reverse().findIndex(star);
-    const out = names.map((n) => scalarHeader(n).toUpperCase());
+    const from = "FROM" in pos ? this.region(pos, "FROM", end) : null;
+    return { items, from };
+  }
+
+  isStar([s, e]) {
+    return this.isOp(e - 1, "*") && (e - s === 1 || this.isOp(e - 2, "."));
+  }
+
+  // Sources du FROM : [{ names: [nom, alias…], headers: () => en-têtes | null }], ou null si
+  // la liste n'est pas lue avec certitude (NATURAL, USING : colonnes fusionnées).
+  sources([a, b]) {
+    const out = [];
+    let m = a;
+    while (m < b) {
+      while (m < b && (this.isOp(m, ",") || this.isWord(m, ...JOIN_WORDS))) m++;
+      if (m >= b) break;
+      if (this.isWord(m, "NATURAL", "USING", "LATERAL")) return null;
+      let headers, names = [];
+      if (this.isOp(m, "(")) {
+        const close = this.matchParen(m, b);
+        if (close === null) return null;
+        const inner = m + 1;
+        headers = () => this.query(inner);
+        m = close + 1;
+      } else if (["id", "qid"].includes(this.t[m][0])) {
+        while (this.isOp(m + 1, ".") && ["id", "qid"].includes(this.t[m + 2]?.[0])) m += 2;
+        const name = unquoteId(this.t[m][1]);
+        names.push(name);
+        const cte = this.ctes.get(name);
+        headers = cte ?? (() => this.columnsOf?.(name)?.map((c) => c.toUpperCase()) ?? null);
+        m++;
+      } else {
+        return null;
+      }
+      if (this.isWord(m, "AS")) m++;
+      if (m < b && ["id", "qid"].includes(this.t[m][0]) && !this.isWord(m, "ON", ...JOIN_WORDS, "NATURAL", "USING")) {
+        names.push(unquoteId(this.t[m][1]));
+        m++;
+      }
+      out.push({ names, headers });
+      // Condition de jointure : jusqu'à la source suivante.
+      if (this.isWord(m, "USING", "NATURAL")) return null;
+      if (this.isWord(m, "ON")) {
+        let depth = 0;
+        for (m++; m < b; m++) {
+          if (this.isOp(m, "(")) depth++;
+          else if (this.isOp(m, ")")) depth--;
+          else if (depth === 0 && (this.isOp(m, ",") || this.isWord(m, ...JOIN_WORDS, "NATURAL"))) break;
+        }
+      } else if (m < b && !this.isOp(m, ",") && !this.isWord(m, ...JOIN_WORDS, "NATURAL")) {
+        return null;
+      }
+    }
+    return out;
+  }
+
+  // En-têtes du SELECT au jeton k, * développés d'après le FROM ; null si une source est inconnue.
+  select(k) {
+    const list = this.items(k);
+    if (!list) return null;
+    let sources;
+    const out = [];
+    for (const item of list.items) {
+      if (!this.isStar(item)) { out.push(this.header(...item)); continue; }
+      sources ??= list.from ? this.sources(list.from) : null;
+      if (!sources) return null;
+      let picked = sources;
+      if (item[1] - item[0] > 1) {
+        const qual = unquoteId(this.t[item[1] - 3][1]);
+        picked = sources.filter((src) => src.names.includes(qual));
+        if (picked.length !== 1) return null;
+      }
+      for (const src of picked) {
+        const h = src.headers();
+        if (!h) return null;
+        out.push(...h);
+      }
+    }
+    return out;
+  }
+
+  header(s, e) {
+    const t = this.t;
+    // Alias : « AS x », ou identifiant final juste après la fin d'une expression (« ) »,
+    // nombre, chaîne, identifiant, END), jamais après un opérateur ou un mot comme IS,
+    // AND, COLLATE, PRIOR (a IS NULL, a BETWEEN 1 AND b, PRIOR nom : expressions).
+    if (e - s >= 3 && this.isWord(e - 2, "AS") && ["id", "qid"].includes(t[e - 1][0])) return unquoteId(t[e - 1][1]);
+    const last = t[e - 1], prev = e - s >= 2 ? t[e - 2] : null;
+    const word = (x) => x[1].toUpperCase();
+    if (prev && (last[0] === "qid" || (last[0] === "id" && !KEYWORDS.has(word(last)) && !["NULL", "TRUE", "FALSE"].includes(word(last)))) &&
+        ((prev[0] === "op" && prev[1] === ")") || ["num", "str", "qid"].includes(prev[0]) ||
+         (prev[0] === "id" && (word(prev) === "END" || (!KEYWORDS.has(word(prev)) && !PREFIX_WORDS.includes(word(prev))))))) {
+      return unquoteId(last[1]);
+    }
+    // Colonne seule, éventuellement qualifiée : a, t.a, "T"."a".
+    let plain = (e - s) % 2 === 1;
+    for (let m = s; m < e; m++) {
+      if ((m - s) % 2 === 0 ? !["id", "qid"].includes(t[m][0]) : !this.isOp(m, ".")) plain = false;
+    }
+    if (plain) return unquoteId(t[e - 1][1]);
+    return this.src.slice(t[s][2], t[e - 1][3]).replace(/\s+/g, "").toUpperCase();
+  }
+
+  headers(names) {
+    // Dernière instruction non vide.
+    let start = 0;
+    for (let m = 0; m < this.t.length - 1; m++) if (this.isOp(m, ";") && !this.isOp(m + 1, ";")) start = m + 1;
+    const k = this.queryStart(start);
+    if (k === null) return null;
+    const full = this.select(k);
+    if (full && full.length === names.length) return full;
+    // Sources inconnues : avant le premier * même position, après le dernier même
+    // position depuis la fin ; entre les deux, noms de SQLite.
+    const { items } = this.items(k) ?? {};
+    if (!items) return null;
+    const first = items.findIndex((it) => this.isStar(it));
+    const last = items.length - 1 - [...items].reverse().findIndex((it) => this.isStar(it));
     // Un * donne au moins une colonne.
     if (first < 0 ? items.length !== names.length : items.length > names.length) return null;
-    // Avant le premier * : même position ; après le dernier : même position depuis la fin.
+    const out = names.map((n) => scalarHeader(n).toUpperCase());
     const head = first < 0 ? items.length : first;
     for (let i = 0; i < head; i++) out[i] = this.header(...items[i]);
     if (first >= 0) {
-      for (let i = last + 1; i < items.length; i++) {
-        out[names.length - (items.length - i)] = this.header(...items[i]);
-      }
+      for (let i = last + 1; i < items.length; i++) out[names.length - (items.length - i)] = this.header(...items[i]);
     }
     return out;
   }
 }
 
-export function oracleHeaders(sql, names) {
+// columnsOf(nom) : colonnes d'une table ou d'une vue de la base (pour développer les *) ;
+// sqliteColumns(db) le tire de SQLite.
+export function oracleHeaders(sql, names, columnsOf = null) {
   try {
-    return new Headers(sql).headers(names) ?? names.map(scalarHeader);
+    return new Headers(sql, columnsOf).headers(names) ?? names.map(scalarHeader);
   } catch {
     return names.map(scalarHeader);
   }
+}
+
+export function sqliteColumns(db) {
+  return (name) => {
+    const res = db.exec(`PRAGMA table_info([${String(name).replace(/]/g, "")}])`);
+    return res.length ? res[0].values.map((r) => r[1]) : null;
+  };
 }
 
 // ORA_SINGLE(n) : 1 si la sous-requête a au plus une ligne, ORA-01427 sinon.

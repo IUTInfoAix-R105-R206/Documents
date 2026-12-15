@@ -67,6 +67,8 @@ check("en-têtes d'Oracle", (await engine.runQuery("SELECT NVL(villeDep, 'x'), n
 check("en-têtes d'Oracle : LEVEL, dernière instruction", (await engine.runQuery(
   "SELECT 1 FROM DUAL; SELECT LEVEL, numVol FROM Vol START WITH numVol = 1 CONNECT BY PRIOR numVol = numVol - 1")).cols,
 ["LEVEL", "NUMVOL"]);
+check("en-têtes d'Oracle : vue en ligne", (await engine.runQuery("SELECT x.*, v.* FROM (SELECT numVol + 1, villeDep v FROM Vol) x, Vol v")).cols,
+  ["NUMVOL+1", "V", "NUMVOL", "VILLEDEP"]);
 check("algèbre : en-têtes du SQL compilé", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).cols, ["numVol"]);
 check("algèbre : SQL exécuté tel quel", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).rows.length, 2);
 

@@ -12,7 +12,7 @@
 
 import {
   translateOracle, checkOracle, registerOracleFunctions, ORACLE_SETUP_SQL, hourOnly,
-  oracleHeaders,
+  oracleHeaders, sqliteColumns,
   scalarHeader,
 } from "./oracle-compat.js";
 import { explainError, explainStrict, schemaOf } from "./error-explain.js";
@@ -94,7 +94,7 @@ export function runQuery(sql, mode = "sql") {
     if (!last) return { cols: [], rows: [], empty: true };
     // En-têtes d'Oracle, tirés du texte de l'étudiant (pas du SQL traduit) ; voir
     // oracleHeaders. Le mode algèbre garde les noms du SQL compilé.
-    const cols = oracle ? oracleHeaders(original, last.cols) : last.cols.map(scalarHeader);
+    const cols = oracle ? oracleHeaders(original, last.cols, sqliteColumns(db)) : last.cols.map(scalarHeader);
     return { cols, rows: last.rows };
   } catch (e) {
     if (e.interrupted) return { error: e.message, interrupted: true };

@@ -371,6 +371,8 @@ const HEADERS = [
   ["SELECT a + 1, t.*, u.*, b * 2 FROM t, u", ["ORA_ADD(a, 1)", "x", "y", "z", "b * 2"], ["A+1", "X", "Y", "Z", "B*2"]],
   // Dernière instruction, WITH, parenthèses, union : premier SELECT.
   ["SELECT 1 FROM DUAL; SELECT nvl(a, 1) FROM t;", ["ORA_NVL(a, 1)"], ["NVL(A,1)"]],
+  // Sans schéma, * entre deux * : positions inconnues, noms de SQLite en majuscules.
+  ["SELECT t.*, a + 1, u.* FROM t, u", ["x", "ORA_ADD(a, 1)", "y"], ["X", "ORA_ADD(A, 1)", "Y"]],
   ["WITH c (x) AS (SELECT a FROM t) (SELECT x + 0 FROM c) UNION SELECT 1 FROM DUAL", ["ORA_ADD(x, 0)"], ["X+0"]],
   ["((SELECT a - 1 FROM t)) MINUS SELECT 2 FROM DUAL", ["ORA_SUB(a, 1)"], ["A-1"]],
   // Sous-requête scalaire : texte de l'étudiant, sans l'enveloppe ORA-01427.
@@ -381,8 +383,10 @@ const HEADERS = [
   ["SELECT a, b FROM t", ["a"], ["a"]],
   ["VALUES (1)", ["column1"], ["column1"]],
 ];
-HEADERS.forEach(([sql, names, want]) => {
-  const got = oracleHeaders(sql, names);
+const TABLES = { T: ["a", "b"], U: ["c"] };
+HEADERS.push(["SELECT t.*, a + 1, u.* FROM t, u", ["a", "b", "ORA_ADD(a, 1)", "c"], ["A", "B", "A+1", "C"], TABLES]);
+HEADERS.forEach(([sql, names, want, tables]) => {
+  const got = oracleHeaders(sql, names, tables && ((name) => tables[name] ?? null));
   if (JSON.stringify(got) === JSON.stringify(want)) ok++;
   else { ko++; console.log(`✗ en-têtes : ${sql}\n  obtenus ${JSON.stringify(got)}, attendus ${JSON.stringify(want)}`); }
 });

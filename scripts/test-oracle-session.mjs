@@ -139,6 +139,17 @@ const HEADERS = [
   ["SELECT DISTINCT a \"x\" FROM t", ["x"]],
   ["SELECT LEVEL, nom FROM t START WITH a = 1 CONNECT BY PRIOR a = numPil", ["LEVEL", "NOM"]],
   ["SELECT * FROM User_Tables", ["TABLE_NAME", "TABLESPACE_NAME"]],
+  // * développés d'après le FROM (tables, vues en ligne, CTE) ; NATURAL / USING : noms de SQLite.
+  ["SELECT t.*, a+1, t.* FROM t", ["A", "NUMPIL", "NOM", "D", "A+1", "A", "NUMPIL", "NOM", "D"]],
+  ["SELECT x.* FROM (SELECT a AS \"MiXeD\", a+1 FROM t) x", ["MiXeD", "A+1"]],
+  ["SELECT * FROM t x JOIN (SELECT a b, nvl(a,0) FROM t) y ON x.a = y.b", ["A", "NUMPIL", "NOM", "D", "B", "NVL(A,0)"]],
+  ["SELECT * FROM t NATURAL JOIN (SELECT a, 1 z FROM t)", ["A", "NUMPIL", "NOM", "D", "Z"]],
+  ["SELECT * FROM t JOIN t u USING (a)", ["A", "NUMPIL", "NOM", "D", "NUMPIL", "NOM", "D"]],
+  ["WITH c (x, y) AS (SELECT a, a FROM t), d AS (SELECT x + 1, c.* FROM c) SELECT d.*, c.* FROM d, c", ["X+1", "X", "Y", "X", "Y"]],
+  // Fin d'un opérande, pas un alias.
+  ["SELECT a IS NULL, a BETWEEN 1 AND numpil, nom COLLATE BINARY, a IS NOT NULL FROM t",
+    ["AISNULL", "ABETWEEN1ANDNUMPIL", "NOMCOLLATEBINARY", "AISNOTNULL"]],
+  ["SELECT NVL(a, 0) FROM t;;", ["NVL(A,0)"]],
 ];
 {
   const session = new Session(SQL);
