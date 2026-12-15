@@ -1544,7 +1544,7 @@ export class Session {
     if (!p.accept("SELECT")) return none;
     if (!p.accept("DISTINCT")) p.accept("ALL");
     const first = p.k;
-    p.k = Math.min(p.selectAt(select).clauses.FROM ?? p.end, p.end);   // FROM du premier niveau
+    p.k = Math.min(p.selectAt(select).clauses.FROM ?? p.end, p.end);   // FROM du SELECT, dans la sous-plage
     const items = p.splitTop(first, p.k);
     if (p.done() || items.length !== count) return none;
     const sources = [];                         // [nom dans la requête, table]
@@ -1581,7 +1581,7 @@ export class Session {
     const select = p.k;
     if (!p.accept("SELECT")) return null;
     const first = p.k;
-    p.k = Math.min(p.selectAt(select).clauses.FROM ?? p.end, p.end);   // FROM du premier niveau
+    p.k = Math.min(p.selectAt(select).clauses.FROM ?? p.end, p.end);   // FROM du SELECT, dans la sous-plage
     if (p.done()) return null;
     const last = p.k;
     const from = p.k;

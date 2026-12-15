@@ -182,7 +182,6 @@ export class Rewriter {
     return this.src.slice(this.t[a][3], this.t[b][2]);
   }
 
-  // Parenthèse ouvrante qui correspond à la fermante k.
   // Lecture du texte (query-reading.js), faite une fois : les contrôles et les réécritures
   // ne changent pas les jetons d'une instance.
   reading() {
@@ -194,6 +193,7 @@ export class Rewriter {
     return this.reading().selects.find((s) => s.k === k);
   }
 
+  // Parenthèse ouvrante qui correspond à la fermante k.
   openOf(k) {
     let depth = 0;
     for (let m = k; m >= 0; m--) {
