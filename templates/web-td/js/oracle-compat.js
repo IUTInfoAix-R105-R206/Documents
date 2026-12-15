@@ -1066,7 +1066,8 @@ export function rewriteHierarchical(sql) {
 // ── Requêtes entre parenthèses (membres ensemblistes, EXISTS, INSERT, CREATE … AS) ──
 // Oracle accepte un membre entre parenthèses (SELECT a FROM t UNION ALL (SELECT a FROM u),
 // (SELECT …) MINUS (SELECT …)), une instruction entière entre parenthèses et une requête
-// entre parenthèses superflues là où il en attend une : EXISTS ((SELECT …)), INSERT INTO t
+// entre parenthèses superflues là où il en attend une : EXISTS ((SELECT …)), WITH w AS
+// ((SELECT …)), INSERT INTO t
 // [(colonnes)] (SELECT …), CREATE VIEW v [(colonnes)] AS (SELECT …), de même CREATE TABLE ;
 // SQLite les refuse. Passe préalable, avant les quantificateurs et la hiérarchie qui doivent
 // voir des membres normaux : les parenthèses sont retirées quand le membre est un SELECT simple ;
@@ -1097,7 +1098,8 @@ class QueryMembers extends Rewriter {
 
   // « ( » en k ouvrant un membre : après UNION [ALL], INTERSECT, MINUS, EXCEPT ; avant l'un
   // d'eux en tête d'instruction ou juste après « ( » ; instruction entière ; parenthèses
-  // superflues sous EXISTS ou autour de la source d'un INSERT ou d'un CREATE … AS. Une
+  // superflues sous EXISTS, dans une définition de WITH, ou autour de la source d'un INSERT
+  // ou d'un CREATE … AS. Une
   // sous-requête (IN (SELECT …) UNION …, IN ((SELECT …), 2)) n'en est pas un.
   // Renvoie [a, b, m, simple] : contenu [a, b) sans parenthèses superflues, « ) » en m.
   member(k, j) {
@@ -1108,9 +1110,11 @@ class QueryMembers extends Rewriter {
     const afterSetOp = k > 0 && (this.isWord(k - 1, ...SET_OPS) ||
       (k > 1 && this.isWord(k - 1, "ALL") && this.isWord(k - 2, "UNION")));
     const beforeSetOp = (statement || this.isOp(k - 1, "(")) && this.isWord(m + 1, ...SET_OPS);
-    const underExists = k > 1 && this.isOp(k - 1, "(") && this.isWord(k - 2, "EXISTS") &&
+    // EXISTS ((SELECT …)) ; WITH w AS ((SELECT …)) : AS ( n'ouvre qu'une définition de WITH,
+    // la source d'un CREATE … AS ((…)) étant déjà traitée comme membre.
+    const doubled = k > 1 && this.isOp(k - 1, "(") && this.isWord(k - 2, "EXISTS", "AS") &&
       this.isOp(m + 1, ")");
-    if (!(statement || afterSetOp || beforeSetOp || underExists || this.isSource(k))) return null;
+    if (!(statement || afterSetOp || beforeSetOp || doubled || this.isSource(k))) return null;
     let a = k + 1, b = m;
     while (this.isOp(a, "(") && this.matchParen(a, b) === b - 1) { a++; b--; }
     let simple = this.isWord(a, "SELECT"), depth = 0;

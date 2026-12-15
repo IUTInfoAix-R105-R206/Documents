@@ -129,6 +129,7 @@ const FIXTURES = [
   "INSERT INTO t (a) SELECT a FROM u; INSERT INTO t (a, b) VALUES ((SELECT MAX(a) FROM u), 2)",
   "CREATE VIEW v AS (SELECT a FROM t); CREATE OR REPLACE VIEW w (x) AS (SELECT a FROM t ORDER BY a); CREATE TABLE z AS ((SELECT a FROM t))",
   "CREATE VIEW v AS (SELECT a FROM t) UNION (SELECT a FROM u); CREATE VIEW w AS WITH c AS (SELECT a FROM t) SELECT a FROM c WHERE a = ((SELECT MAX(a) FROM u))",
+  "WITH w AS ((SELECT a FROM t)), x (b) AS (((SELECT a FROM u ORDER BY a FETCH FIRST 1 ROWS ONLY))) SELECT a FROM w WHERE CAST((SELECT b FROM x) AS NUMBER) = a",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
