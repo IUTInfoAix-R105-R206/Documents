@@ -6,6 +6,7 @@ LDD/LMD (session-run.mjs, session-expect.mjs).
     python3 scripts/test-webtd-run.py
 """
 
+import datetime
 import importlib.util
 import os
 import sys
@@ -76,6 +77,47 @@ finally:
         del os.environ["NODE"]
     else:
         os.environ["NODE"] = saved
+
+# ── Algèbre : compilée par algebra.js, exécutée par engine.js comme dans la page ────────
+
+# Heure Oracle : TO_DATE('18:30', 'HH24:MI') donne le 1er du mois courant à 18:30.
+HOUR = datetime.date.today().strftime("%Y-%m-01 18:30:00")
+ALG_INSERT = (f"INSERT INTO T VALUES (1, 10, '{HOUR}'); INSERT INTO T VALUES (2, 10, NULL); "
+              "INSERT INTO T VALUES (3, 20, NULL);")
+ALGEBRA = [
+    "R1 := PROJECTION (T / b)",                                      # 0 doublons supprimés
+    "R1 := SELECTION (T / b = 10)\nR2 := PROJECTION (R1 / a)",      # 1 deux étapes
+    "R1 := PROJECTION (Inconnue / a)",                               # 2 erreur de compilation
+    "R1 := SELECTION (T / a = 1)\nR2 := PROJECTION (R1 / h)",       # 3 heure, comme dans la page
+]
+alg = webtd_js.run(SCHEMA, ALG_INSERT, ALGEBRA, mode="algebra", reverse=True, rows=True)
+a = alg["results"]
+sql_twin = webtd_js.run(SCHEMA, ALG_INSERT, ["SELECT DISTINCT b FROM T"])["results"][0]
+check(alg.get("catalog") == {"T": ["a", "b", "h"]}, f"catalogue du moteur, sans DUAL : {alg.get('catalog')}")
+check(a[0].get("ncols") == 1 and a[0].get("nrows") == 2, f"projection sans doublons : {a[0]}")
+check(a[0].get("hashSorted") == sql_twin["hashSorted"], "empreinte de l'algèbre = celle du SQL équivalent")
+check("SELECT" in a[0].get("translated", ""), f"SQL compilé renvoyé : {a[0].get('translated')}")
+check(sorted(a[1].get("rows", [])) == [[1], [2]] and a[1].get("reverseSorted") == a[1].get("hashSorted"),
+      f"expression en deux étapes, garde de déterminisme : {a[1]}")
+check(a[2].get("kind") == "algebra" and "Inconnue" in a[2].get("error", ""),
+      f"erreur de compilation signalée comme telle : {a[2]}")
+check(a[3].get("rows") == [["18:30"]], f"heure réduite à HH:MM comme dans la page : {a[3].get('rows')}")
+check("catalog" not in out, "pas de catalogue en mode SQL")
+
+# Générateur d'algèbre : un résultat par bloc, rangé par question.
+_spec_alg = importlib.util.spec_from_file_location("generate_web_td_algebra",
+                                                   os.path.join(HERE, "generate-web-td-algebra.py"))
+gwa = importlib.util.module_from_spec(_spec_alg)
+_spec_alg.loader.exec_module(gwa)
+cat, by_id = gwa.run_algebra(None, SCHEMA + " CREATE TABLE G (v NUMBER);",
+                             ALG_INSERT + " INSERT INTO G VALUES (1e10);",
+                             [{"id": "q1", "blocks": [ALGEBRA[0], ALGEBRA[2]]},
+                              {"id": "q2", "blocks": ["R1 := PROJECTION (G / v)"]}])
+check(set(cat) == {"G", "T"}, f"catalogue renvoyé au générateur : {cat}")
+check(by_id["q1"][0] == {"ncols": 1, "nrows": 2, "hashSorted": a[0]["hashSorted"], "stable": True},
+      f"bloc exécuté : {by_id['q1'][0]}")
+check(by_id["q1"][1]["kind"] == "algebra", f"bloc qui ne compile pas : {by_id['q1'][1]}")
+check("hors plage" in by_id["q2"][0].get("error", ""), f"valeur que le générateur refuse de publier : {by_id['q2']}")
 
 
 # ── process_question : contrôles du générateur sur les résultats du moteur ──────────────

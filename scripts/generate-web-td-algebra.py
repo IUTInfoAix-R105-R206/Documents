@@ -8,8 +8,10 @@ la correction.
 
 Étapes :
     1. Parse la correction .md (énoncés + blocs d'algèbre de référence).
-    2. Construit la base SQLite et, via scripts/algebra-run.mjs (Node), compile +
-       exécute + hashe chaque bloc de référence (source de vérité unique : algebra.js).
+    2. Compile, exécute et hashe chaque bloc de référence avec le moteur des pages
+       (webtd-run.mjs en mode algèbre, par webtd_js.py) : algebra.js, puis engine.js
+       comme dans le navigateur, et le catalogue des relations publié dans questions.json.
+       Node.js est choisi par la variable NODE (défaut : node).
     3. Émet le site (copie du template + data/ + questions.json avec mode:"algebra").
     4. Émet un sidecar de vérification (jamais publié) + audit anti-fuite.
     5. Signale toute correction qui ne compile/s'exécute pas (drop) ; un drop
@@ -21,11 +23,11 @@ import re
 import sys
 import json
 import argparse
-import subprocess
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sqlite_compat import filter_schema, filter_insert
-from webtd_site import GenError, emit_site, write_solutions
+import webtd_js
+from webtd_site import GenError, emit_site, question_entry, write_solutions
 
 RE_SECTION = re.compile(r'^##\s+(.*?)\s*$')
 RE_H1 = re.compile(r'^#\s+(.*?)\s*$')
@@ -193,14 +195,32 @@ def parse_md(path, section_marker="langage algébrique"):
     return intro, questions
 
 
-def run_algebra(node_bin, script, web_root, schema_sql, insert_sql, jobs):
-    payload = json.dumps({"schema": schema_sql, "insert": insert_sql, "questions": jobs})
-    proc = subprocess.run([node_bin, script, "--web-root", web_root],
-                          input=payload.encode("utf-8"),
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if proc.returncode != 0:
-        raise GenError(f"algebra-run.mjs a échoué :\n{proc.stderr.decode('utf-8', 'replace')}")
-    return json.loads(proc.stdout.decode("utf-8"))
+def run_algebra(web_root, schema_sql, insert_sql, jobs):
+    """Compile et exécute les blocs de chaque question avec le moteur des pages, en un seul
+    appel à Node (webtd-run.mjs, mode algèbre). Renvoie (catalogue, {id: [résultat par bloc]}) ;
+    un résultat est {ncols, nrows, hashSorted, stable} ou {error, kind}."""
+    texts = [text for job in jobs for text in job["blocks"]]
+    try:
+        out = webtd_js.run(schema_sql, insert_sql, texts, mode="algebra", reverse=True,
+                           web_root=web_root)
+    except webtd_js.RunnerError as e:
+        raise GenError(str(e))
+    results = iter(out["results"])
+    by_id = {}
+    for job in jobs:
+        blocks = []
+        for _ in job["blocks"]:
+            r = next(results)
+            if "error" in r:
+                blocks.append({"error": r["error"], "kind": r["kind"]})
+            elif "canonError" in r:
+                blocks.append({"error": r["canonError"], "kind": "sql"})
+            else:
+                blocks.append({"ncols": r["ncols"], "nrows": r["nrows"], "hashSorted": r["hashSorted"],
+                               # Garde de déterminisme : même empreinte, lignes dans l'ordre inverse.
+                               "stable": r["reverseSorted"] == r["hashSorted"]})
+        by_id[job["id"]] = blocks
+    return out["catalog"], by_id
 
 
 def main():
@@ -227,7 +247,6 @@ def main():
     ap.add_argument("--template-dir",
                     default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                          "templates", "web-td"))
-    ap.add_argument("--node", default="node")
     ap.add_argument("--pdf", default=None,
                     help="Chemin du PDF du sujet à copier dans le site (facultatif). "
                          "Ignoré avec un avertissement si le fichier est absent.")
@@ -235,7 +254,6 @@ def main():
                     help="Nom du PDF dans le site (défaut : sujet.pdf).")
     args = ap.parse_args()
 
-    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     db_name = args.db_name or os.path.basename(os.path.normpath(args.data_dir))
     manifest = json.load(open(args.manifest, encoding="utf-8")) if args.manifest and os.path.exists(args.manifest) else {}
     theory = set(str(x) for x in manifest.get("theoryQuestions", []))
@@ -261,11 +279,8 @@ def main():
             continue
         jobs.append({"id": "q" + q["num"], "blocks": [b["text"] for b in blocks]})
 
-    log(f"→ Compilation + exécution + hash via algebra-run.mjs ({len(jobs)} questions)")
-    run_script = os.path.join(repo_root, "scripts", "algebra-run.mjs")
-    out = run_algebra(args.node, run_script, args.template_dir, schema_sql, insert_sql, jobs)
-    catalog = out["catalog"]
-    by_id = {r["id"]: r for r in out["results"]}
+    log(f"→ Compilation + exécution + hash par le moteur des pages ({len(jobs)} questions)")
+    catalog, by_id = run_algebra(args.template_dir, schema_sql, insert_sql, jobs)
 
     # Assembler questions.json + solutions + rapport de drops.
     sections_map = {}
@@ -280,24 +295,20 @@ def main():
             sections_map[sec] = []
             order.append(sec)
         if q["num"] in theory:
-            sections_map[sec].append({"type": "question", "id": qid, "num": q["num"],
-                                      "statement": q["statement"], "expectedCols": None,
-                                      "expectedRows": None, "expectedLabel": "question de cours",
-                                      "orderSensitive": False, "hashesSorted": [], "hashOrdered": None,
-                                      "difficulty": None, "tags": [], "sameAs": None})
+            sections_map[sec].append(question_entry(q["num"], q["statement"], label="question de cours"))
             continue
         res = by_id.get(qid)
         ref_blocks = [b for b in q["blocks"] if b["kind"] in ("reference", "alternative")]
-        if not res or not res["blocks"]:
+        if not res:
             drops.append((q["num"], "aucun bloc de référence"))
             continue
-        ref = res["blocks"][0]
+        ref = res[0]
         if "error" in ref:
             drops.append((q["num"], ref["error"]))
             continue
         # Alternatives : même hash trié que la référence.
         hashes = [ref["hashSorted"]]
-        for k, alt in enumerate(res["blocks"][1:], start=1):
+        for k, alt in enumerate(res[1:], start=1):
             if "error" in alt:
                 drops.append((q["num"], f"variante {k+1} : {alt['error']}"))
                 continue
@@ -307,13 +318,9 @@ def main():
         if not ref.get("stable", True):
             drops.append((q["num"], "hash non déterministe"))
             continue
-        sections_map[sec].append({
-            "type": "question", "id": qid, "num": q["num"], "statement": q["statement"],
-            "expectedCols": ref["ncols"], "expectedRows": ref["nrows"],
-            "expectedLabel": expected_label(ref["ncols"], ref["nrows"]),
-            "orderSensitive": False, "hashesSorted": hashes, "hashOrdered": None,
-            "difficulty": None, "tags": [], "sameAs": None,
-        })
+        sections_map[sec].append(question_entry(
+            q["num"], q["statement"], cols=ref["ncols"], rows=ref["nrows"],
+            label=expected_label(ref["ncols"], ref["nrows"]), hashes_sorted=hashes))
         solutions.append({"id": qid, "num": q["num"], "blocks": ref_blocks,
                           "expectedCols": ref["ncols"], "expectedRows": ref["nrows"],
                           "hashesSorted": hashes})

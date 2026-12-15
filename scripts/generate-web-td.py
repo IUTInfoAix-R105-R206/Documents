@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import td_correction
 import webtd_js
 from sqlite_compat import filter_schema, filter_insert, oracle_times
-from webtd_site import GenError, emit_site, write_solutions
+from webtd_site import GenError, emit_site, question_entry, write_solutions
 
 RE_ORDER_BY = re.compile(r'\border\s+by\b', re.IGNORECASE)
 
@@ -156,21 +156,11 @@ def process_question(runs, q, allow_multiple):
                     f"Q{num} : variantes divergentes (hash trié différent) - "
                     f"utilisez --allow-multiple-hashes si intentionnel")
 
-    entry = {
-        "type": "question",
-        "id": qid,
-        "num": num,
-        "statement": q.get("description", ""),
-        "expectedCols": ref_ncols,
-        "expectedRows": ref_nrows,
-        "expectedLabel": expected_label(q),
-        "orderSensitive": order_sensitive,
-        "hashesSorted": hashes_sorted,
-        "hashOrdered": ref_ordered,
-        "difficulty": q.get("difficulty"),
-        "tags": q.get("tags", []),
-        "sameAs": ("q" + q["ref"]) if q.get("ref") else None,
-    }
+    entry = question_entry(
+        num, q.get("description", ""), cols=ref_ncols, rows=ref_nrows, label=expected_label(q),
+        order_sensitive=order_sensitive, hashes_sorted=hashes_sorted, hash_ordered=ref_ordered,
+        difficulty=q.get("difficulty"), tags=q.get("tags", []),
+        same_as=("q" + q["ref"]) if q.get("ref") else None)
     solution = {
         "id": qid,
         "num": num,
@@ -191,13 +181,7 @@ def theory_entry(q, note):
     """Item non évaluable (énoncé seul) : en-tête sans SQL, question de cours, ou
     requête Oracle non transposable en SQLite. expectedCols=None → app.js le rend
     via renderTheory (pas d'éditeur, pas d'auto-évaluation)."""
-    return {
-        "type": "question", "id": "q" + q["num"], "num": q["num"],
-        "statement": q.get("description", ""),
-        "expectedCols": None, "expectedRows": None, "expectedLabel": None,
-        "orderSensitive": False, "hashesSorted": [], "hashOrdered": None,
-        "difficulty": None, "tags": [], "sameAs": None, "theoryNote": note,
-    }
+    return question_entry(q["num"], q.get("description", ""), theory_note=note)
 
 
 def session_expectations(parsed, data_script):
@@ -218,11 +202,9 @@ def session_entry(q, e):
     `e` : son attendu. Renvoie (entrée publiée, solution du sidecar)."""
     if "error" in e:
         raise GenError(e["error"])
-    entry = theory_entry(q, None)
-    entry.pop("theoryNote")
+    entry = question_entry(q["num"], q.get("description", ""), label=expected_label(q) or None,
+                           difficulty=q.get("difficulty"), tags=q.get("tags", []))
     entry.update(
-        difficulty=q.get("difficulty"), tags=q.get("tags", []),
-        expectedLabel=expected_label(q) or None,
         session={"requires": ["q" + n for n in e["requires"]], "mode": e["mode"],
                  "probes": e["probes"], "states": e["states"]},
     )

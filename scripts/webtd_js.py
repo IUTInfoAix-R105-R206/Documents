@@ -18,13 +18,15 @@ class RunnerError(RuntimeError):
     """Le script Node n'a pas pu s'exécuter (Node absent, erreur JavaScript…)."""
 
 
-def run(schema, insert, queries=(), *, rowsets=(), reverse=False, rows=False, web_root=None):
-    """Exécute `queries` (syntaxe Oracle) sur une base créée depuis `schema` et `insert`, en un
-    seul appel à Node. Renvoie {"results": [...], "rowsets": [...]} : voir webtd-run.mjs."""
+def run(schema, insert, queries=(), *, mode="sql", rowsets=(), reverse=False, rows=False,
+        web_root=None):
+    """Exécute `queries` (syntaxe Oracle, ou algèbre relationnelle si mode="algebra") sur une
+    base créée depuis `schema` et `insert`, en un seul appel à Node. Renvoie
+    {"results": [...], "rowsets": [...]}, plus "catalog" en algèbre : voir webtd-run.mjs."""
     cmd = [os.environ.get("NODE", "node"), str(RUNNER)]
     if web_root:
         cmd += ["--web-root", str(web_root)]
-    job = {"schema": schema, "insert": insert, "queries": list(queries),
+    job = {"schema": schema, "insert": insert, "mode": mode, "queries": list(queries),
            "rowsets": [{"ncols": n, "rows": r} for n, r in rowsets],
            "reverse": reverse, "rows": rows}
     try:

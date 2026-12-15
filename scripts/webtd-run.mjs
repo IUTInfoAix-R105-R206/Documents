@@ -1,22 +1,30 @@
-// webtd-run.mjs - exécute des requêtes Oracle avec le moteur LIVRÉ des pages web, pour les
-// scripts Python (generate-web-td.py, verify-oracle-parity.py) : la simulation d'Oracle
-// n'existe qu'en JavaScript (docs/adr/0001-simulation-oracle-en-javascript.md).
+// webtd-run.mjs - exécute des requêtes Oracle ou des expressions d'algèbre avec le moteur
+// LIVRÉ des pages web, pour les scripts Python (generate-web-td.py, generate-web-td-algebra.py,
+// verify-oracle-parity.py) : la simulation d'Oracle n'existe qu'en JavaScript
+// (docs/adr/0001-simulation-oracle-en-javascript.md).
 //
 // Lit un travail JSON sur stdin, écrit le résultat JSON sur stdout.
 //
 // Travail :
 //   { schema, insert,            données SQLite (filtrées par sqlite_compat.py)
-//     queries: [sql, ...],       requêtes en syntaxe Oracle (sans point-virgule final)
+//     mode: "sql" | "algebra",   "sql" par défaut
+//     queries: [texte, ...],     requêtes en syntaxe Oracle (sans point-virgule final), ou
+//                                expressions d'algèbre relationnelle en mode "algebra"
 //     reverse: bool,             recalculer aussi avec PRAGMA reverse_unordered_selects
 //     rows: bool,                renvoyer les lignes (sinon : seulement formes et empreintes)
 //     rowsets: [{ncols, rows}] } lignes venues d'ailleurs (Oracle) à mettre sous la même forme
 // Résultat :
-//   { results: [ { error } | { translated, ncols, nrows, hashSorted, hashOrdered,
-//                              canonError?, reverseSorted?, reverseOrdered?, rows? } ],
-//     rowsets: [ { rows, hashSorted, hashOrdered } ] }
+//   { results: [ { error, kind? } | { translated, ncols, nrows, hashSorted, hashOrdered,
+//                                     canonError?, reverseSorted?, reverseOrdered?, rows? } ],
+//     rowsets: [ { rows, hashSorted, hashOrdered } ],
+//     catalog? }                 mode "algebra" : { Relation: [attributs] }, celui que la page
+//                                publie dans questions.json pour compiler l'algèbre
 //
 // Chaque requête passe par engine.js comme une saisie d'étudiant (contrôles stricts,
 // traduction, clés étrangères, heures réduites à HH:MM) ; les empreintes viennent de canon.js.
+// En algèbre, comme dans la page : algebra.js compile l'expression avec le catalogue, puis
+// engine.runQuery(sql, "algebra") l'exécute ; `translated` est alors le SQL compilé, et
+// `kind` dit si une erreur vient de la compilation ("algebra") ou de l'exécution ("sql").
 // canonError signale une valeur que le générateur refuse de publier (BLOB, nombre non fini
 // ou hors plage). Les fichiers JS et sql.js sont lus depuis --web-root (défaut :
 // templates/web-td), le répertoire copié dans les sites.
@@ -40,6 +48,7 @@ const webRoot = resolve(argVal("--web-root", resolve(here, "..", "templates", "w
 const { hashResult } = await import(resolve(webRoot, "js/canon.js"));
 const compat = await import(resolve(webRoot, "js/oracle-compat.js"));
 const engine = await import(resolve(webRoot, "js/engine.js"));
+const { compileAlgebra, AlgebraError } = await import(resolve(webRoot, "js/algebra.js"));
 const initSqlJs = require(resolve(webRoot, "vendor/sqljs/sql-wasm.js"));
 const SQL = await initSqlJs({ locateFile: () => resolve(webRoot, "vendor/sqljs/sql-wasm.wasm") });
 
@@ -51,6 +60,25 @@ const job = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 const files = { schema: job.schema, insert: job.insert || "" };
 globalThis.fetch = async (name) => ({ text: async () => files[name] });
 await engine.initEngine("schema", "insert", SQL);
+const algebra = job.mode === "algebra";
+
+// Catalogue des relations : celui du moteur, sans la table DUAL qu'il ajoute pour Oracle
+// (l'algèbre ne la connaît pas, et la complétion ne doit pas la proposer).
+const catalog = algebra
+  ? Object.fromEntries(Object.entries(engine.getSchema().columns).filter(([t]) => t !== "DUAL"))
+  : null;
+
+// Requête prête pour engine.runQuery : le texte Oracle, ou le SQL compilé de l'algèbre.
+function prepare(text) {
+  if (!algebra) return { sql: text, translated: compat.translateOracle(text) };
+  try {
+    const { sql } = compileAlgebra(text, catalog);
+    return { sql, translated: sql };
+  } catch (e) {
+    if (e instanceof AlgebraError) return { error: String(e.message || e), kind: "algebra" };
+    throw e;
+  }
+}
 
 // Garde de déterminisme : même requête, lignes non ordonnées produites dans l'ordre inverse.
 function runReversed(translated) {
@@ -73,11 +101,13 @@ function runReversed(translated) {
 }
 
 const results = [];
-for (const sql of job.queries || []) {
-  const r = engine.runQuery(sql, "sql");
-  if (r.error) { results.push({ error: r.error }); continue; }
+for (const text of job.queries || []) {
+  const p = prepare(text);
+  if (p.error) { results.push({ error: p.error, kind: p.kind }); continue; }
+  const r = engine.runQuery(p.sql, algebra ? "algebra" : "sql");
+  if (r.error) { results.push(algebra ? { error: r.error, kind: "sql" } : { error: r.error }); continue; }
   const ncols = r.cols.length;
-  const out = { translated: compat.translateOracle(sql), ncols, nrows: r.rows.length };
+  const out = { translated: p.translated, ncols, nrows: r.rows.length };
   const problem = canonProblem(r.rows);
   if (problem) out.canonError = problem;
   out.hashSorted = await hashResult(ncols, r.rows, false);
@@ -101,4 +131,4 @@ for (const { ncols, rows } of job.rowsets || []) {
   });
 }
 
-process.stdout.write(JSON.stringify({ results, rowsets }));
+process.stdout.write(JSON.stringify(algebra ? { results, rowsets, catalog } : { results, rowsets }));

@@ -29,6 +29,24 @@ ALLOWED_QUESTION_KEYS = {
     "difficulty", "tags", "sameAs", "theoryNote", "session",
 }
 
+def question_entry(num, statement, *, cols=None, rows=None, label=None, order_sensitive=False,
+                   hashes_sorted=(), hash_ordered=None, difficulty=None, tags=(), same_as=None,
+                   theory_note=None):
+    """Entrée d'une question dans questions.json, dans l'ordre des clés publié. Sans `cols`,
+    c'est une question de cours (rien d'attendu, pas d'auto-évaluation) ; `theory_note`, s'il
+    est donné, explique pourquoi elle n'est pas notée."""
+    entry = {
+        "type": "question", "id": "q" + num, "num": num, "statement": statement,
+        "expectedCols": cols, "expectedRows": rows, "expectedLabel": label,
+        "orderSensitive": order_sensitive, "hashesSorted": list(hashes_sorted),
+        "hashOrdered": hash_ordered, "difficulty": difficulty, "tags": list(tags),
+        "sameAs": same_as,
+    }
+    if theory_note is not None:
+        entry["theoryNote"] = theory_note
+    return entry
+
+
 # En dessous, un texte de corrigé n'est pas un marqueur fiable (« R1 = Pilote »).
 MIN_SECRET_LENGTH = 12
 
