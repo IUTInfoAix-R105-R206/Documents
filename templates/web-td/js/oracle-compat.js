@@ -1373,7 +1373,7 @@ class Hierarchy extends Checker {
         const ref = this.column(m + 1, b, names);
         if (ref === null) return null;
         out += `_p.${ref[1]}`;
-        if (!this.prior.includes(ref[1])) this.prior.push(ref[1]);
+        if (!this.prior.some((c) => c.toUpperCase() === ref[1].toUpperCase())) this.prior.push(ref[1]);
         m = ref[0];
         continue;
       }
