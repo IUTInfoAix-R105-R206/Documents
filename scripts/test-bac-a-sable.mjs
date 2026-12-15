@@ -145,6 +145,16 @@ check("ORA-04063 : vue qui lit une vue invalide", [/"VTOP"/.test(top), /VGOOD/.t
 const both = ws.run("SELECT * FROM VBad b CROSS JOIN VTop t;").pop().error ?? "";
 check("ORA-04063 : deux vues fautives, message générique", [/ORA-04063/.test(both), /"VBAD"|"VTOP"/.test(both)], [true, false]);
 ws.reset();
+// Les noms sont cherchés parmi les identifiants de la requête et des vues, jamais dans une
+// chaîne ou un commentaire.
+ws.run("CREATE TABLE T (a VARCHAR2(5));\nCREATE VIEW W AS SELECT a FROM T;\n" +
+  "CREATE VIEW V AS SELECT a FROM T WHERE a <> 'W';\nDROP TABLE T;");
+const viewError = (sql) => ws.run(sql).pop().error ?? "";
+check("ORA-04063 : table disparue citée dans une chaîne", /ORA-04063: view "W"/.test(viewError("SELECT * FROM W WHERE a = 'T';")), true);
+check("ORA-04063 : table disparue citée dans un commentaire", /ORA-04063: view "W"/.test(viewError("SELECT * FROM W -- lit T\n;")), true);
+check("ORA-04063 : autre vue citée dans une chaîne", /ORA-04063: view "W"/.test(viewError("SELECT * FROM W WHERE a = 'V';")), true);
+check("ORA-04063 : vue citée dans la chaîne d'une vue", /ORA-04063: view "V"/.test(viewError("SELECT * FROM V;")), true);
+ws.reset();
 
 // ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
 const { connect } = await import(join(JS, "remote.js"));
