@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""verify-oracle-session.py - Compare la session simulée (oracle_session.py) à Oracle,
-instruction par instruction.
+"""verify-oracle-session.py - Compare la session simulée des pages (oracle-session.js) à
+Oracle, instruction par instruction.
 
 Trois jeux de scénarios :
   - chaque corrigé (docs/r*/td*/*-correction.sql), joué en entier sur ses données ;
-  - chaque question LDD/LMD notée par les pages web (session_questions.py) : son point de
+  - chaque question LDD/LMD notée par les pages web (session-expect.mjs) : son point de
     départ (données, prérequis du corrigé), sa réponse, puis ses sondes de contraintes ;
   - les sondes de scripts/oracle-session-probes.json (LDD, LMD, transactions, refus).
 
 Après chaque instruction sont comparés : le code d'erreur ORA, le résultat (SELECT,
 DESCRIBE), puis, si elle peut modifier la base, le contenu de chaque table et le
-dictionnaire (tables, colonnes, contraintes, objets). Tout écart est bloquant.
+dictionnaire (tables, colonnes, contraintes, objets). Tout écart est bloquant. La session
+simulée est celle des pages, rejouée par scripts/session-run.mjs (via webtd_js.py).
 
 Usage : python3 scripts/verify-oracle-session.py [--only TEXTE]
 Connexion : mêmes variables que test-sql.py. Attention : vide le schéma Oracle utilisé.
@@ -28,11 +29,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from oracle_session import Session, split_script  # noqa: E402
-import session_questions  # noqa: E402
 import td_correction  # noqa: E402
-import webtd_canon as canon  # noqa: E402
-from oracle_compat import hour_only  # noqa: E402
+import webtd_js  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("verify_parity", SCRIPT_DIR / "verify-oracle-parity.py")
 parity = importlib.util.module_from_spec(spec)
@@ -51,23 +49,7 @@ DICTIONARY = {
     "objets": "SELECT object_name, object_type FROM user_objects WHERE object_name NOT LIKE 'BIN$%'",
 }
 RE_CODE = re.compile(r"^((?:ORA|SP2|PLS)-[0-9]+)")
-RE_QUERY = re.compile(r"^(?:SELECT\b|WITH\b|\()", re.IGNORECASE)
-RE_DESC = re.compile(r"^DESC(?:RIBE)?\s", re.IGNORECASE)
-RE_IGNORED = re.compile(r"^(?:PROMPT|REM|REMARK|SET|EXIT|QUIT|SHOW|COLUMN|SPOOL)\b", re.IGNORECASE)
-
-
-def mask(value, days):
-    """Valeurs qui diffèrent par nature : SYSDATE, noms de contraintes générés."""
-    if isinstance(value, str):
-        if value[:10] in days:
-            return "SYSDATE"
-        if re.match(r"^SYS_C[0-9]+$", value):
-            return "SYS_C*"
-    return value
-
-
-def signature(rows, days):
-    return sorted(canon.US.join(canon.canon_cell(mask(hour_only(v), days)) for v in row) for row in rows)
+US = "\x1f"
 
 
 def parse_describe(block):
@@ -90,92 +72,71 @@ def code(result):
     return m.group(1) if m else result["error"]
 
 
-def play(engine, data, script, days):
-    """Joue un scénario des deux côtés. Renvoie (écarts, nombre de comparaisons)."""
-    session = Session()
-    problems = [f"données : {r['error']}" for r in (session.run(data) if data else []) if "error" in r]
-    session.execute("COMMIT")
-
-    body, checks = [], []
-
-    def ask(sql, expected, label, describe=False):
-        body.append(f"PROMPT @@BEGIN {len(checks)}@@\n{sql}" + ("\n" if describe else "\n/\n")
-                    + f"PROMPT @@END {len(checks)}@@\n")
-        checks.append((expected, label, describe))
-
-    def ask_state(label):
-        for table in session.tables:
-            query = f"SELECT * FROM {table['name']}"
-            ask(query, session.execute(query), f"{label} → table {table['key']}")
-        for name, query in DICTIONARY.items():
-            ask(query, session.execute(query), f"{label} → dictionnaire, {name}")
-
-    ask_state("état initial")
-    for statement in split_script(script):
-        if RE_IGNORED.match(statement):
-            continue
-        label = f"« {' '.join(statement.split())[:90]} »"
-        result = session.execute(statement)
-        if RE_DESC.match(statement):
-            ask(statement, result, label, describe=True)
-            continue
-        ask(statement, result, label)
-        if not RE_QUERY.match(statement):
-            ask_state(label)
-    session.close()
-
+def run_oracle(engine, data, checks):
+    """Joue sous Oracle les instructions d'un scénario rejoué dans la session simulée.
+    Renvoie les résultats Oracle alignés sur `checks`, None quand la sortie manque."""
+    body = "".join(f"PROMPT @@BEGIN {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n")
+                   + f"PROMPT @@END {i}@@\n" for i, c in enumerate(checks))
     engine.cleanup_schema()
     engine._run(engine._sqlplus(), input="PURGE RECYCLEBIN;\nEXIT\n")
-    settings = parity.SQLPLUS_SETTINGS
-    text = (f"{data}\nCOMMIT;\n" if data else "") + settings + "".join(body) + "ROLLBACK;\nEXIT\n"
+    text = (f"{data}\nCOMMIT;\n" if data else "") + parity.SQLPLUS_SETTINGS + body + "ROLLBACK;\nEXIT\n"
     cmd = ["env", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8"] + engine._sqlplus()
     output = engine._run(cmd, input=text).stdout
     blocks = {int(m.group(1)): m.group(2) for m in parity.RE_BLOCK.finditer(output)}
+    return [None if i not in blocks else
+            parse_describe(blocks[i]) if c["describe"] else parity.parse_csv_block(blocks[i])
+            for i, c in enumerate(checks)]
 
-    for i, (ours, label, describe) in enumerate(checks):
-        if i not in blocks:
+
+def compare(checks, oracle, signatures):
+    """Écarts entre la session simulée et Oracle. signatures : lignes comparables (session,
+    Oracle) de chaque instruction acceptée des deux côtés."""
+    problems = []
+    for i, (c, theirs) in enumerate(zip(checks, oracle)):
+        ours, label = c["result"], c["label"]
+        if theirs is None:
             problems.append(f"{label} : sortie sqlplus absente")
             break
-        oracle = parse_describe(blocks[i]) if describe else parity.parse_csv_block(blocks[i])
-        if code(oracle) != code(ours):
-            problems.append(f"{label} : Oracle {oracle.get('error', 'accepte')[:110]}"
+        if code(theirs) != code(ours):
+            problems.append(f"{label} : Oracle {theirs.get('error', 'accepte')[:110]}"
                             f" | session {ours.get('error', 'accepte')[:110]}")
-        elif "error" not in oracle:
-            theirs, mine = signature(oracle["rows"], days), signature(ours.get("rows", []), days)
-            if theirs != mine:
-                only = [x.replace(canon.US, ",") for x in theirs if x not in mine][:3]
-                extra = [x.replace(canon.US, ",") for x in mine if x not in theirs][:3]
+        elif i in signatures:
+            mine, other = signatures[i]
+            if other != mine:
+                only = [x.replace(US, ",") for x in other if x not in mine][:3]
+                extra = [x.replace(US, ",") for x in mine if x not in other][:3]
                 problems.append(f"{label} : Oracle seul {only} | session seule {extra}")
-    return problems, len(checks)
+    return problems
 
 
 def scenarios():
-    for path in sorted(PROJECT_DIR.glob("docs/r*/td*/*-correction.sql")):
+    corrections = sorted(PROJECT_DIR.glob("docs/r*/td*/*-correction.sql"))
+    for path in corrections:
         data = path.parent / "data" / "oracle.sql"
         yield (f"corrigé {path.parent.parent.name}/{path.parent.name}",
                data.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"))
-    for path in sorted(PROJECT_DIR.glob("docs/r*/td*/*-correction.sql")):
+    for path in corrections:
         data = (path.parent / "data" / "oracle.sql").read_text(encoding="utf-8")
         parsed = td_correction.parse_sql(path)
-        for num, question in session_questions.questions_by_num(parsed).items():
-            if not session_questions.is_session_question(question):
-                continue
-            e = session_questions.expected(parsed, data, num)
+        questions = [item for section in parsed["sections"] for item in section["items"]
+                     if item["type"] == "question"]
+        for num, e in webtd_js.session("expected", data=data, questions=questions)["sessions"].items():
+            name = f"question {path.parent.parent.name}/{path.parent.name} Q{num}"
+            if "error" in e:
+                raise SystemExit(f"{name} : {e['error']}")
             # Prérequis rejoués dans la partie comparée : leurs erreurs voulues aussi.
             start = "".join(f"{script}\nCOMMIT;\n" for script in e["prefix"])
             probes = "".join(f"\nSAVEPOINT ora__probe;\n{p};\nROLLBACK TO ora__probe;" for p in e["probes"])
-            name = f"question {path.parent.parent.name}/{path.parent.name} Q{num}"
             for i, script in enumerate(e["variants"]):
                 label = f" v{i + 1}" if len(e["variants"]) > 1 else ""
                 if e["mode"] == "state":
                     yield f"{name}{label}", data, start + script + probes
                     continue
                 # Réponse entière (résultat noté), puis, en mode « views », l'état noté :
-                # les seules instructions de vue, suivies des sondes.
+                # les seules instructions de vue (graded), suivies des sondes.
                 yield f"{name}{label}", data, start + script
                 if e["mode"] == "views":
-                    graded = session_questions.graded_script(script, "views")
-                    yield f"{name}{label} (vues notées)", data, start + graded + probes
+                    yield f"{name}{label} (vues notées)", data, start + e["graded"][i] + probes
     probes = json.loads((SCRIPT_DIR / "oracle-session-probes.json").read_text(encoding="utf-8"))
     for probe in probes["scenarios"]:
         data = ""
@@ -192,15 +153,23 @@ def main():
     days = {str(today + datetime.timedelta(days=n)) for n in (-1, 0, 1)}
     engine = parity.test_sql.OracleEngine()
 
+    chosen = [(name, data, script) for name, data, script in scenarios() if args.only in name]
+    plays = webtd_js.session("play", dictionary=DICTIONARY,
+                             scenarios=[{"data": data, "script": script} for _, data, script in chosen])["plays"]
     played = compared = failed = 0
-    for name, data, script in scenarios():
-        if args.only not in name:
-            continue
-        problems, n = play(engine, data, script, days)
+    for (name, data, _), run in zip(chosen, plays):
+        checks = run["checks"]
+        oracle = run_oracle(engine, data, checks)
+        both = [i for i, (c, o) in enumerate(zip(checks, oracle))
+                if o is not None and "error" not in o and code(o) == code(c["result"])]
+        sets = [rows for i in both for rows in (checks[i]["result"].get("rows", []), oracle[i]["rows"])]
+        signed = webtd_js.session("signatures", days=sorted(days), sets=sets)["signatures"]
+        signatures = {i: (signed[2 * k], signed[2 * k + 1]) for k, i in enumerate(both)}
+        problems = run["problems"] + compare(checks, oracle, signatures)
         played += 1
-        compared += n
+        compared += len(checks)
         failed += len(problems)
-        print(f"{'✗' if problems else '✓'} {name} ({n} comparaisons)")
+        print(f"{'✗' if problems else '✓'} {name} ({len(checks)} comparaisons)", flush=True)
         for problem in problems[:25]:
             print(f"    {problem}")
         if len(problems) > 25:

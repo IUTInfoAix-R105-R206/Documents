@@ -35,3 +35,20 @@ def run(schema, insert, queries=(), *, rowsets=(), reverse=False, rows=False, we
     if proc.returncode != 0:
         raise RunnerError(f"webtd-run.mjs a échoué : {proc.stderr.strip()[-2000:]}")
     return json.loads(proc.stdout)
+
+
+SESSION_RUNNER = Path(__file__).resolve().with_name("session-run.mjs")
+
+
+def session(op, **job):
+    """Opération de la session Oracle simulée (session-run.mjs) : "expected", "play" ou
+    "signatures". Renvoie le résultat JSON décodé."""
+    cmd = [os.environ.get("NODE", "node"), str(SESSION_RUNNER)]
+    try:
+        proc = subprocess.run(cmd, input=json.dumps({"op": op, **job}, ensure_ascii=False),
+                              capture_output=True, text=True, encoding="utf-8")
+    except OSError as e:
+        raise RunnerError(f"{cmd[0]} introuvable ({e}) : Node.js ≥ 18 est nécessaire") from e
+    if proc.returncode != 0:
+        raise RunnerError(f"session-run.mjs a échoué : {proc.stderr.strip()[-2000:]}")
+    return json.loads(proc.stdout)

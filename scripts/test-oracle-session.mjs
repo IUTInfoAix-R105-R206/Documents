@@ -1,17 +1,18 @@
-// test-oracle-session.mjs - prouve que la session Oracle JS
-// (templates/web-td/js/oracle-session.js, sous sql.js) se comporte exactement comme son
-// jumeau Python (scripts/oracle_session.py, sous le SQLite de Python) :
-//   1. même découpage des scripts ;
-//   2. après chaque instruction, même résultat ou même message d'erreur, mêmes tables,
-//      même dictionnaire de données ;
-// sur tous les corrigés, leurs données, les sondes de oracle-session-probes.json et des
-// cas construits, refus explicites compris.
-// La conformité à Oracle lui-même est vérifiée à part (scripts/verify-oracle-session.py).
+// test-oracle-session.mjs - teste la session Oracle simulée des pages
+// (templates/web-td/js/oracle-session.js, sous sql.js) : après chaque instruction, résultat
+// ou message d'erreur, tables et dictionnaire de données, puis état canonique et sondes en fin
+// de scénario, comparés à des valeurs attendues (scripts/oracle-session-expected.json : une
+// empreinte par étape). Scénarios : tous les corrigés, leurs données, les sondes de
+// oracle-session-probes.json et des cas construits, refus explicites compris.
+// Valeurs relevées avec l'ancien jumeau Python (oracle_session.py) ; la conformité à Oracle
+// lui-même est vérifiée à part (scripts/verify-oracle-session.py). Après une modification
+// voulue, réécrire les valeurs attendues et relire les étapes signalées :
+//   node scripts/test-oracle-session.mjs --update
 //   node scripts/test-oracle-session.mjs
 import { Session, splitScript, DICTIONARY } from "../templates/web-td/js/oracle-session.js";
 import { canonCell } from "../templates/web-td/js/canon.js";
-import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -64,75 +65,60 @@ for (const probe of JSON.parse(read("scripts/oracle-session-probes.json")).scena
 }
 CASES.forEach((script, i) => jobs.push({ name: `cas construit ${i + 1}`, data: "", script }));
 
-const PYTHON = `
-import json, sys
-from oracle_session import Session, split_script, DICTIONARY
-from webtd_canon import canon_cell
-cells = lambda rows: [[canon_cell(v) for v in row] for row in rows]
-out = []
-for job in json.load(sys.stdin):
-    session, steps = Session(), []
-    for statement in split_script(job["data"]) + ["COMMIT"] + split_script(job["script"]):
-        r = session.execute(statement)
-        step = [statement, r.get("error"), cells(r["rows"]) if "rows" in r else None, r.get("cols"),
-                {t: cells(rows) for t, rows in session.state().items()}]
-        if statement.lstrip()[:6].upper() not in ("INSERT", "SELECT"):
-            step.append([cells(session.execute(f"SELECT * FROM {name}")["rows"]) for name, _ in DICTIONARY])
-        steps.append(step)
-    # État canonique (notation des pages web) et sondes, en fin de scénario.
-    probes = ["UPDATE " + t["name"] + " SET " + t["cols"][0]["key"] + " = " + v for t in session.tables for v in ("NULL", "'ZZZ'", "-1")]
-    steps.append(["canonique", session.canonical_state(), session.probe(probes)])
-    session.close()
-    out.append(steps)
-json.dump(out, sys.stdout)
-`;
-const python = JSON.parse(execFileSync("python3", ["-c", PYTHON], {
-  cwd: join(ROOT, "scripts"), input: JSON.stringify(jobs), encoding: "utf8", maxBuffer: 1 << 30,
-}));
-
 const cells = (rows) => rows.map((row) => row.map(canonCell));
-// Les deux moitiés ne s'exécutent pas à la même seconde : l'heure de SYSDATE est masquée.
+// SYSDATE change à chaque exécution : son heure est masquée.
 const CLOCK = new RegExp(`${new Date().getFullYear()}-[0-9]{2}-[0-9]{2} [0-9:]{8}`, "g");
 // L'ordre des clés d'un objet ne compte pas.
 const stable = (value) => JSON.stringify(value, (key, v) =>
   (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+const digest = (step) => createHash("sha256").update(stable(step).replace(CLOCK, "SYSDATE")).digest("hex").slice(0, 16);
 
-let pass = 0;
-let fail = 0;
-jobs.forEach((job, j) => {
-  const statements = [...splitScript(job.data), "COMMIT", ...splitScript(job.script)];
-  const expected = python[j];
-  if (stable(statements) !== stable(expected.slice(0, -1).map((step) => step[0]))) {
-    fail++;
-    console.log(`  ✗ ${job.name} : découpage différent`);
-    return;
-  }
+// Étapes d'un scénario : [instruction, erreur, lignes, colonnes, tables (, dictionnaire)],
+// puis [« canonique », état canonique, issues des sondes].
+function steps(job) {
   const session = new Session(SQL);
-  for (const [i, statement] of statements.entries()) {
+  const out = [];
+  for (const statement of [...splitScript(job.data), "COMMIT", ...splitScript(job.script)]) {
     const r = session.execute(statement);
     const step = [statement, r.error ?? null, r.rows ? cells(r.rows) : null, r.cols ?? null,
       Object.fromEntries(Object.entries(session.state()).map(([t, rows]) => [t, cells(rows)]))];
     if (!["INSERT", "SELECT"].includes(statement.trimStart().slice(0, 6).toUpperCase())) {
       step.push(DICTIONARY.map(([name]) => cells(session.execute(`SELECT * FROM ${name}`).rows)));
     }
-    if (stable(step).replace(CLOCK, "SYSDATE") === stable(expected[i]).replace(CLOCK, "SYSDATE")) {
-      pass++;
-    } else {
-      fail++;
-      const part = step.findIndex((v, k) => stable(v) !== stable(expected[i][k]));
-      // (champs : 0 instruction, 1 erreur, 2 lignes, 3 colonnes, 4 tables, 5 dictionnaire)
-      console.log(`  ✗ ${job.name}, « ${statement.replace(/\s+/g, " ").slice(0, 80)} » (champ ${part})`);
-      console.log(`      JS     : ${stable(step[part]).slice(0, 300)}`);
-      console.log(`      Python : ${stable(expected[i][part]).slice(0, 300)}`);
-      break;                                    // la suite du scénario en découle
-    }
+    out.push(step);
   }
   const probes = session.tables.flatMap((t) => ["NULL", "'ZZZ'", "-1"].map((v) => `UPDATE ${t.name} SET ${t.cols[0].key} = ${v}`));
-  const last = ["canonique", session.canonicalState(), session.probe(probes)];
-  if (stable(last) === stable(expected[expected.length - 1])) pass++;
-  else { fail++; console.log(`  ✗ ${job.name} : état canonique ou sondes différents`); }
+  out.push(["canonique", session.canonicalState(), session.probe(probes)]);
   session.close();
-});
+  return out;
+}
 
-console.log(`${pass}/${pass + fail} OK - session Oracle (JS == Python) : ${jobs.length} scénarios`);
+const EXPECTED = join(ROOT, "scripts/oracle-session-expected.json");
+const actual = Object.fromEntries(jobs.map((job) => [job.name, steps(job)]));
+if (process.argv.includes("--update")) {
+  const hashes = Object.fromEntries(Object.entries(actual).map(([name, list]) => [name, list.map(digest)]));
+  writeFileSync(EXPECTED, JSON.stringify(hashes, null, 1) + "\n");
+  console.log(`Valeurs attendues réécrites : ${EXPECTED}`);
+  process.exit(0);
+}
+const expected = JSON.parse(readFileSync(EXPECTED, "utf8"));
+
+let pass = 0;
+let fail = 0;
+for (const job of jobs) {
+  const want = expected[job.name];
+  if (!want) { fail++; console.log(`  ✗ ${job.name} : scénario sans valeurs attendues (--update)`); continue; }
+  const list = actual[job.name];
+  const at = list.findIndex((step, i) => digest(step) !== want[i]);
+  if (at < 0 && list.length === want.length) { pass += list.length; continue; }
+  fail++;
+  pass += Math.max(at, 0);
+  if (at < 0) { console.log(`  ✗ ${job.name} : ${list.length} étapes, ${want.length} attendues`); continue; }
+  // (champs : 0 instruction, 1 erreur, 2 lignes, 3 colonnes, 4 tables, 5 dictionnaire)
+  const step = list[at];
+  console.log(`  ✗ ${job.name}, étape ${at + 1} « ${String(step[0]).replace(/\s+/g, " ").slice(0, 80)} » différente`);
+  console.log(`      obtenue : ${stable(step.slice(1)).slice(0, 400)}`);
+}
+
+console.log(`${pass}/${pass + fail} OK - session Oracle simulée : ${jobs.length} scénarios`);
 process.exit(fail === 0 ? 0 : 1);

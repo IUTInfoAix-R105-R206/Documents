@@ -478,7 +478,7 @@ verify-oracle-scripts-docker: ## Exécute les corrigés tels quels via un conten
 	ORACLE_DOCKER_CONTAINER=$$CONTAINER \
 	$(PYTHON) scripts/verify-oracle-scripts.py $(if $(TD),--td $(TD))
 
-# Session simulée (LDD, LMD, transactions, dictionnaire) : scripts/oracle_session.py.
+# Session simulée (LDD, LMD, transactions, dictionnaire) : templates/web-td/js/oracle-session.js.
 verify-oracle-session-local: ## Compare la session LDD/LMD simulée à Oracle, instruction par instruction
 	@if [ -z "$$ORACLE_DOCKER_CONTAINER" ]; then \
 		command -v sqlplus > /dev/null 2>&1 || { echo "Erreur : sqlplus n'est pas installé."; exit 1; }; \

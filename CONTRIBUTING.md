@@ -242,11 +242,12 @@ Les vérifications sont exécutées dans cet ordre :
 > colonnes et de lignes. Les pages web simulent Oracle avec SQLite : une
 > construction Oracle mal traduite (ex. `dateDep + duree`, qui vaut `2008`
 > sous SQLite) y passe inaperçue alors qu'elle fausse le résultat attendu
-> publié. La parité compare les empreintes canoniques (`webtd_canon`) des deux
-> résultats. Une divergence se corrige dans la couche de traduction
-> (`scripts/oracle_compat.py` et son jumeau `templates/web-td/js/oracle-compat.js`,
-> dont la parité est vérifiée par `node scripts/test-oracle-compat.mjs`), jamais
-> en réécrivant le corrigé en SQLite. Les divergences connues, en attente de
+> publié. La parité compare les empreintes canoniques (`canon.js`) des deux
+> résultats, la version web étant exécutée par le code même des pages
+> (`scripts/webtd-run.mjs`). Une divergence se corrige dans la couche de traduction
+> (`templates/web-td/js/oracle-compat.js`, seule implémentation : voir
+> `docs/adr/0001-simulation-oracle-en-javascript.md` ; tests sans Oracle :
+> `node scripts/test-oracle-compat.mjs`), jamais en réécrivant le corrigé en SQLite. Les divergences connues, en attente de
 > correction, sont listées dans `scripts/oracle-parity-known.json`.
 >
 > La couche de compatibilité a sa propre spécification exécutable :
@@ -257,7 +258,7 @@ Les vérifications sont exécutées dans cet ordre :
 > La version web applique aussi les **contrôles stricts** d'Oracle (colonne hors
 > `GROUP BY`, alias de table avec `AS`, guillemets doubles…). Si la parité signale une
 > requête « refusée à tort par la version web », le contrôle est trop strict : corrigez
-> `check_oracle` (et son jumeau `checkOracle`), jamais la requête.
+> `checkOracle` (`oracle-compat.js`), jamais la requête.
 
 ### Voir les résultats
 

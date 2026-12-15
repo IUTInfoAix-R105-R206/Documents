@@ -78,7 +78,7 @@ jobs:
         if: matrix.td == 'r206-td2'
         run: node scripts/test-canon.mjs
 
-      - name: Parité de la session Oracle LDD/LMD (Python == JS)
+      - name: Session Oracle LDD/LMD (valeurs attendues)
         if: matrix.td == 'r206-td2'
         run: node scripts/test-oracle-session.mjs
 

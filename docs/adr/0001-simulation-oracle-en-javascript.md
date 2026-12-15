@@ -52,7 +52,7 @@ ou un cas aux tests JS.
 ## Mise en œuvre
 
 En deux étapes : d'abord les requêtes (générateur, `verify-oracle-parity`, tests de la couche
-de compatibilité, des quantificateurs et des empreintes), puis la session LDD/LMD
-(`oracle_session.py`, `session_questions.py`, `verify-oracle-session`). Entre les deux,
-`oracle_compat.py`, `sql_quantifiers.py` et `webtd_canon.py` ne servent plus qu'à la session
-Python et disparaissent avec elle.
+de compatibilité, des quantificateurs et des empreintes : `webtd-run.mjs`), puis la session
+LDD/LMD (`session-run.mjs`, `session-expect.mjs`, `verify-oracle-session`), avec la
+suppression des cinq modules Python. À chaque étape, les 11 sites générés sont restés
+identiques octet pour octet et les contrôles Oracle ont donné les mêmes verdicts.
