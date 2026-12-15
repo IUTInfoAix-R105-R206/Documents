@@ -384,6 +384,11 @@
       "sql": "SELECT idV FROM Voyage WHERE idV >= ALL ((SELECT idV FROM Planning ORDER BY idV DESC FETCH FIRST 3 ROWS ONLY) UNION ALL (SELECT idV FROM Reservation WHERE nbPers > 2))"
     },
     {
+      "id": "set-members-quantifier-cte-name",
+      "db": "voyages",
+      "sql": "WITH Q_ AS (SELECT idV FROM Reservation), q_1 AS (SELECT idV FROM Planning) SELECT idV FROM Voyage WHERE idV >= ALL ((SELECT idV FROM Q_ MINUS SELECT idV FROM q_1) UNION ALL (SELECT * FROM q_))"
+    },
+    {
       "id": "set-member-hierarchical",
       "db": "gestion-pedagogique",
       "sql": "SELECT code FROM MODULE WHERE code LIKE 'Z%' UNION ALL (SELECT code FROM MODULE START WITH codePere IS NULL CONNECT BY codePere = PRIOR code) ORDER BY 1 FETCH FIRST 2 ROWS ONLY"
