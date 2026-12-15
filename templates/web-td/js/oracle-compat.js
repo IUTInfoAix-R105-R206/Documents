@@ -183,6 +183,17 @@ export class Rewriter {
   }
 
   // Parenthèse ouvrante qui correspond à la fermante k.
+  // Lecture du texte (query-reading.js), faite une fois : les contrôles et les réécritures
+  // ne changent pas les jetons d'une instance.
+  reading() {
+    return (this.queryReading ??= readQuery(this));
+  }
+
+  // Requête SELECT dont le mot SELECT est en k.
+  selectAt(k) {
+    return this.reading().selects.find((s) => s.k === k);
+  }
+
   openOf(k) {
     let depth = 0;
     for (let m = k; m >= 0; m--) {
@@ -630,16 +641,6 @@ const ORA_00979 = (name, where) => `ORA-00979: "${name}": must appear in the GRO
   `aggregate function - ${where}`;
 
 class Checker extends Rewriter {
-  // Lecture du texte (query-reading.js), faite une fois : les jetons ne changent pas.
-  reading() {
-    return (this.queryReading ??= readQuery(this));
-  }
-
-  // Requête SELECT dont le mot SELECT est en k.
-  selectAt(k) {
-    return this.reading().selects.find((s) => s.k === k);
-  }
-
   norm(a, b) {
     let s = "";
     for (let m = a; m < b; m++) s += this.t[m][0] === "str" ? this.t[m][1] : this.t[m][1].toUpperCase();
@@ -1647,16 +1648,9 @@ class Scalar extends Rewriter {
       a = m;
     }
     if (this.word(a) !== "SELECT") return false;
-    let depth = 0, from = b;
-    for (let m = a + 1; m < b; m++) {
-      if (this.isOp(m, "(")) depth++;
-      else if (this.isOp(m, ")")) depth--;
-      else if (depth === 0) {
-        const w = this.word(m);
-        if (["GROUP", "UNION", "INTERSECT", "MINUS", "EXCEPT", "CONNECT"].includes(w)) return false;
-        if (w === "FROM" && from === b) from = m;
-      }
-    }
+    const sel = this.selectAt(a);
+    if (sel.end < b || "GROUP" in sel.clauses || "CONNECT" in sel.clauses) return false;
+    const from = sel.clauses.FROM ?? b;
     // Un agrégat dans la liste du SELECT, hors sous-requête.
     const nested = [];
     for (let m = a + 1; m < from; m++) {
@@ -1686,14 +1680,8 @@ class Scalar extends Rewriter {
   // Nombre de colonnes du SELECT d'une sous-requête simple (a .. b), 1 si inconnu.
   columns(a, b) {
     if (this.word(a) !== "SELECT") return 1;
-    let depth = 0, n = 1;
-    for (let m = a + 1; m < b; m++) {
-      if (this.isOp(m, "(")) depth++;
-      else if (this.isOp(m, ")")) depth--;
-      else if (depth === 0 && this.word(m) === "FROM") break;
-      else if (depth === 0 && this.isOp(m, ",")) n++;
-    }
-    return n;
+    const sel = this.selectAt(a);
+    return this.splitTop(a + 1, sel.clauses.FROM ?? sel.end).length;
   }
 
   rewrite() {
