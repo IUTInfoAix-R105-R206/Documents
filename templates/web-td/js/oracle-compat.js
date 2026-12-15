@@ -2871,7 +2871,8 @@ export function registerOracleFunctions(db) {
   db.run("PRAGMA case_sensitive_like = ON");
 }
 
-// Fonctions + table DUAL : à appeler après le chargement des données.
+// Fonctions + table DUAL : à appeler sur une base vide, avant d'y charger les données (elles
+// peuvent appeler ORA_TO_DATE). Page (engine.js), session et générateur (webtd-run.mjs).
 export function setupOracle(db) {
   registerOracleFunctions(db);
   db.run(ORACLE_SETUP_SQL);

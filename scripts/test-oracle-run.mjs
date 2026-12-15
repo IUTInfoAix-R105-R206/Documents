@@ -1,0 +1,133 @@
+// test-oracle-run.mjs - teste l'exécution d'une instruction comme Oracle (js/oracle-run.js),
+// seule suite d'étapes de la page TD (engine.js) et de la session (oracle-session.js) :
+//   1. lignes : chaque requête de scripts/oracle-run-expected.json est exécutée par la page
+//      (engine.runQuery, données SQLite filtrées comme par le générateur) et par la session
+//      (données data/oracle.sql) ; ses lignes sont comparées, par les empreintes de canon.js,
+//      à celles qu'a rendues Oracle 23ai (gvenzl/oracle-free:23.26.4, valeurs relevées une fois
+//      par run_oracle_batch de verify-oracle-parity.py, heures seules réduites à HH:MM comme
+//      dans la page). Une erreur attendue est un code ORA ;
+//   2. ordre des étapes de runOracle : contrôle strict avant toute réécriture de l'appelant,
+//      traduction rendue, explication de l'appelant, interruption jamais expliquée.
+//
+//   node scripts/test-oracle-run.mjs
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import * as engine from "../templates/web-td/js/engine.js";
+import { runOracle } from "../templates/web-td/js/oracle-run.js";
+import { Session } from "../templates/web-td/js/oracle-session.js";
+import { setupOracle, hourOnly, translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { hashResult } from "../templates/web-td/js/canon.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
+const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
+
+const GREEN = "\x1b[32m", RED = "\x1b[31m", NC = "\x1b[0m";
+let ok = 0, ko = 0;
+function check(cond, msg) {
+  if (cond) ok++;
+  else { ko++; console.log(`${RED}✗${NC} ${msg}`); }
+}
+
+// Données de la page : schema.sql et insert.sql filtrés par sqlite_compat.py, comme le générateur.
+function pageData(db) {
+  return JSON.parse(execFileSync("python3", ["-c", `
+import importlib.util, json, sys
+sys.path.insert(0, 'scripts')
+spec = importlib.util.spec_from_file_location('gwt', 'scripts/generate-web-td.py')
+gwt = importlib.util.module_from_spec(spec); spec.loader.exec_module(gwt)
+print(json.dumps(gwt.load_data(sys.argv[1])))
+`, join("docs/shared/data", db)], { cwd: ROOT, encoding: "utf8" }));
+}
+
+const ordered = (sql) => /\bORDER\s+BY\b/i.test(sql);
+const same = async (sql, rows, expected) =>
+  await hashResult(expected[0]?.length ?? rows[0]?.length ?? 0, rows, ordered(sql)) ===
+  await hashResult(expected[0]?.length ?? rows[0]?.length ?? 0, expected, ordered(sql));
+const code = (error) => /^(ORA-\d+)/.exec(error ?? "")?.[1] ?? null;
+
+// ── 1. Lignes, comparées à Oracle ───────────────────────────────────────────
+
+const { cases } = JSON.parse(readFileSync(join(ROOT, "scripts/oracle-run-expected.json"), "utf8"));
+for (const db of [...new Set(cases.map((c) => c.db))]) {
+  const [schema, insert] = pageData(db);
+  const files = { schema, insert };
+  globalThis.fetch = async (name) => ({ text: async () => files[name] });
+  await engine.initEngine("schema", "insert", SQL);
+  const oracleData = readFileSync(join(ROOT, "docs/shared/data", db, "oracle.sql"), "utf8");
+
+  for (const c of cases.filter((x) => x.db === db)) {
+    const page = engine.runQuery(c.sql);
+    const session = new Session(SQL);
+    session.run(oracleData);
+    const [inSession] = session.run(c.sql);
+    session.close();
+    for (const [where, r] of [["page", page], ["session", inSession]]) {
+      if (c.error) {
+        check(code(r.error) === c.error, `${c.id} (${where}) : ${c.error} attendue, obtenu ${r.error ?? "des lignes"}`);
+        continue;
+      }
+      if (r.error) { check(false, `${c.id} (${where}) : ${r.error}`); continue; }
+      const rows = r.rows.map((row) => row.map(hourOnly));
+      check(await same(c.sql, rows, c.rows),
+        `${c.id} (${where}) : lignes différentes d'Oracle\n  obtenu : ${JSON.stringify(rows.slice(0, 5))}` +
+        `\n  Oracle : ${JSON.stringify(c.rows.slice(0, 5))}`);
+    }
+  }
+}
+
+// ── 2. Étapes de runOracle ──────────────────────────────────────────────────
+
+function fresh() {
+  const db = new SQL.Database();
+  db.run("CREATE TABLE T (a INTEGER, b VARCHAR(10)); INSERT INTO T VALUES (1, 'x'), (2, NULL), (3, 'y');");
+  setupOracle(db);
+  return db;
+}
+
+{
+  const db = fresh();
+  const r = runOracle(db, "SELECT a, NVL(b, '-') FROM T ORDER BY a");
+  check(JSON.stringify(r.cols) === JSON.stringify(["A", "NVL(B,'-')"]), `en-têtes d'Oracle : ${r.cols}`);
+  check(JSON.stringify(r.rows) === JSON.stringify([[1, "x"], [2, "-"], [3, "y"]]), `lignes : ${JSON.stringify(r.rows)}`);
+  check(r.translated === translateOracle("SELECT a, NVL(b, '-') FROM T ORDER BY a"), `SQL traduit rendu : ${r.translated}`);
+
+  // Contrôle strict : refus expliqué, avant la réécriture de l'appelant.
+  let prepared = 0;
+  const strict = runOracle(db, "SELECT a, COUNT(*) FROM T", { prepare: (s) => { prepared++; return s; } });
+  check(code(strict.error) === "ORA-00937" && prepared === 0, `refus strict avant prepare : ${strict.error}, prepare ×${prepared}`);
+
+  // Réécriture de l'appelant : exécutée, mais en-têtes et explications lisent le texte d'origine.
+  const rewritten = runOracle(db, "SELECT a FROM T WHERE a = 1", { prepare: () => "SELECT a FROM T WHERE a = 2" });
+  check(JSON.stringify(rewritten.rows) === "[[2]]" && rewritten.cols[0] === "A", `prepare : ${JSON.stringify(rewritten)}`);
+
+  // Erreur de SQLite : explication de l'appelant, sinon celle d'error-explain.js.
+  const mine = runOracle(db, "SELECT c FROM T", { explain: (m) => `mienne : ${m}` });
+  check(mine.error?.startsWith("mienne : ") && /no such column/.test(mine.error), `explain de l'appelant : ${mine.error}`);
+  const theirs = runOracle(db, "SELECT c FROM T");
+  check(code(theirs.error) === "ORA-00904", `explication par défaut : ${theirs.error}`);
+
+  // Connus de l'appelant (session) : "Tq" créé entre guillemets est admis.
+  db.run('CREATE TABLE "Tq" (x INTEGER)');
+  check(runOracle(db, 'SELECT * FROM "Tq"', { known: new Set(['"Tq"']) }).error === undefined, "known transmis à checkOracle");
+
+  // Texte sans instruction : aucun résultat.
+  const empty = runOracle(db, "-- rien");
+  check(empty.empty === true && empty.rows.length === 0, `texte vide : ${JSON.stringify(empty)}`);
+
+  // Interruption : message des garde-fous, jamais expliqué.
+  const loop = runOracle(db, "WITH RECURSIVE n(i) AS (SELECT 1 FROM DUAL UNION ALL SELECT i + 1 FROM n) SELECT i FROM n",
+    { explain: () => "expliquée" });
+  check(loop.interrupted === true && loop.error !== "expliquée", `interruption : ${JSON.stringify(loop).slice(0, 120)}`);
+
+  // Cellules transformées (heures seules de la page).
+  const mapped = runOracle(db, "SELECT a FROM T WHERE a = 1", { map: (v) => v * 10 });
+  check(JSON.stringify(mapped.rows) === "[[10]]", `map : ${JSON.stringify(mapped.rows)}`);
+  db.close();
+}
+
+console.log(ko ? `${RED}${ko} échec(s)${NC}, ${ok} réussite(s)` : `${GREEN}✓ ${ok} vérifications${NC}`);
+process.exit(ko ? 1 : 0);
