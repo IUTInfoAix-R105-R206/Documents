@@ -178,6 +178,27 @@ const CHECKS = [
   ["SELECT TRIM(LEADING '0' FROM \"n\") FROM (SELECT '007' \"n\" FROM dual)", null],
   ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u ON t.a=u.b, \"cte\"", null],
   ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u USING (a), \"cte\"", null],
+  // Portée : un alias de colonne ne vaut que dans son bloc ; une table dérivée ou une
+  // sous-requête du WITH expose ses colonnes ; un alias de table vaut aussi dans les
+  // sous-requêtes corrélées.
+  ["SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil \"Num\" FROM Vol) ORDER BY \"Num\"", "ORA-00904"],
+  ["SELECT nomPil \"Nom\" FROM Pilote P WHERE EXISTS (SELECT 1 FROM Vol V WHERE \"Nom\" = 'X')", "ORA-00904"],
+  ["SELECT \"a\".nomPil FROM Pilote WHERE EXISTS (SELECT 1 FROM Vol \"a\")", "ORA-00904"],
+  ["SELECT (SELECT COUNT(*) \"Nb\" FROM Vol) FROM Pilote ORDER BY \"Nb\"", "ORA-00904"],
+  ["SELECT (SELECT COUNT(*) FROM Vol) \"Nb\" FROM Pilote ORDER BY \"Nb\"", null],
+  ["SELECT nomPil \"Nom\" FROM Pilote ORDER BY UPPER(\"Nom\")", null],
+  ["(SELECT nomPil \"Nom\" FROM Pilote) UNION (SELECT nomAv FROM Avion) ORDER BY \"Nom\"", null],
+  ["SELECT nomPil FROM Pilote WHERE numPil > ALL (SELECT numPil \"Num\" FROM Vol) ORDER BY \"Num\"", "ORA-00904"],
+  ["SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol) UNION (SELECT numPil FROM Vol)) ORDER BY \"Num\"", "ORA-00904"],
+  ["SELECT nomPil FROM Pilote UNION SELECT nomAv \"Nom\" FROM Avion ORDER BY \"Nom\"", "ORA-00904"],
+  ["(SELECT nomPil FROM Pilote) UNION (SELECT nomAv \"Nom\" FROM Avion) ORDER BY \"Nom\"", "ORA-00904"],
+  ["SELECT nomPil \"Nom\" FROM Pilote UNION ALL SELECT nomAv FROM Avion ORDER BY \"Nom\"", null],
+  ["(SELECT nomPil \"Nom\" FROM Pilote) UNION ALL (SELECT nomAv FROM Avion) ORDER BY \"Nom\"", null],
+  ["SELECT \"Nom\" FROM (SELECT * FROM (SELECT nomPil \"Nom\" FROM Pilote))", null],
+  ["SELECT D.\"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote) D WHERE EXISTS (SELECT 1 FROM Vol V WHERE D.\"Nom\" = 'X')", null],
+  ["SELECT \"Nom\" FROM Pilote P JOIN (SELECT numPil, nomPil \"Nom\" FROM Pilote) D ON P.numPil = D.numPil", null],
+  ["WITH C AS (SELECT nomPil \"Nom\" FROM Pilote) SELECT nomPil FROM Pilote WHERE nomPil IN (SELECT \"Nom\" FROM C)", null],
+  ["SELECT P.nomPil FROM Pilote \"p2\", Pilote P WHERE EXISTS (SELECT 1 FROM Vol V WHERE V.numPil = \"p2\".numPil)", null],
 ];
 
 // [fonction, ...arguments] (SYSDATE exclue : non déterministe).

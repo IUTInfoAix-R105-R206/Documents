@@ -762,6 +762,76 @@
       "sql": "WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote WHERE adresse = 'LYON') SELECT P.nomPil, L.nomPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil, \"Lyonnais\" L WHERE V.numVol = 1"
     },
     {
+      "id": "strict-quoted-alias-from-in-subquery",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil \"Num\" FROM Vol) ORDER BY \"Num\""
+    },
+    {
+      "id": "strict-quoted-alias-into-subquery",
+      "db": "airbase",
+      "sql": "SELECT nomPil \"Nom\" FROM Pilote P WHERE EXISTS (SELECT 1 FROM Vol V WHERE \"Nom\" = 'X')"
+    },
+    {
+      "id": "strict-quoted-table-alias-from-subquery",
+      "db": "airbase",
+      "sql": "SELECT \"a\".nomPil FROM Pilote WHERE EXISTS (SELECT 1 FROM Vol \"a\")"
+    },
+    {
+      "id": "strict-ok-quoted-alias-nested-derived",
+      "db": "airbase",
+      "sql": "SELECT \"Nom\" FROM (SELECT * FROM (SELECT nomPil \"Nom\" FROM Pilote))"
+    },
+    {
+      "id": "strict-ok-quoted-derived-correlated",
+      "db": "airbase",
+      "sql": "SELECT D.\"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote) D WHERE EXISTS (SELECT 1 FROM Vol V WHERE V.numPil = 100 AND D.\"Nom\" <> 'X')"
+    },
+    {
+      "id": "strict-ok-quoted-derived-join",
+      "db": "airbase",
+      "sql": "SELECT \"Nom\" FROM Pilote P JOIN (SELECT numPil, nomPil \"Nom\" FROM Pilote) D ON P.numPil = D.numPil"
+    },
+    {
+      "id": "strict-ok-quoted-table-alias-correlated",
+      "db": "airbase",
+      "sql": "SELECT P.nomPil FROM Pilote \"p2\", Pilote P WHERE P.numPil = \"p2\".numPil AND EXISTS (SELECT 1 FROM Vol V WHERE V.numPil = \"p2\".numPil)"
+    },
+    {
+      "id": "strict-ok-quoted-alias-order-by-call",
+      "db": "airbase",
+      "sql": "SELECT nomPil \"Nom\" FROM Pilote ORDER BY UPPER(\"Nom\")"
+    },
+    {
+      "id": "strict-ok-quoted-alias-union-branches",
+      "db": "airbase",
+      "sql": "(SELECT nomPil \"Nom\" FROM Pilote) UNION (SELECT nomAv FROM Avion) ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-ok-quoted-alias-union-all",
+      "db": "airbase",
+      "sql": "SELECT nomPil \"Nom\" FROM Pilote UNION ALL SELECT nomAv FROM Avion ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-quoted-alias-from-all-subquery",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil > ALL (SELECT numPil \"Num\" FROM Vol) ORDER BY \"Num\""
+    },
+    {
+      "id": "strict-quoted-alias-from-in-union",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol) UNION (SELECT numPil FROM Vol)) ORDER BY \"Num\""
+    },
+    {
+      "id": "strict-quoted-alias-second-branch",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote UNION SELECT nomAv \"Nom\" FROM Avion ORDER BY \"Nom\""
+    },
+    {
+      "id": "strict-quoted-alias-second-branch-parenthesized",
+      "db": "airbase",
+      "sql": "(SELECT nomPil FROM Pilote) UNION (SELECT nomAv \"Nom\" FROM Avion) ORDER BY \"Nom\""
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"
