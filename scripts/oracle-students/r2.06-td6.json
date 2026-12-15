@@ -1,0 +1,1283 @@
+{
+ "td": "r2.06/td6",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "sans liste de colonnes, noms hérités, INNER JOIN et DISTINCT",
+   "sql": "CREATE VIEW Q1 AS\nSELECT DISTINCT P.numProf, P.nomProf, P.prenomProf\nFROM Professeur P\nINNER JOIN Enseigne E ON P.numProf = E.numProf\nINNER JOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE Et.anneeEt = 2;\nSELECT * FROM Q1;"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "OR REPLACE, liste de colonnes, sous-requête IN",
+   "sql": "CREATE OR REPLACE VIEW Q1 (numProf, nomProf, prenomProf) AS\nSELECT numProf, nomProf, prenomProf\nFROM Professeur\nWHERE numProf IN (SELECT E.numProf FROM Enseigne E, Etudiant Et WHERE E.numEt = Et.numEt AND Et.anneeEt = 2);"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "DROP VIEW puis CREATE (le DROP échoue si la vue n'existe pas, ORA-00942, la suite passe), minuscules",
+   "sql": "DROP VIEW Q1;\nCREATE VIEW Q1 AS\nSELECT DISTINCT p.numprof, p.nomprof, p.prenomprof\nFROM professeur p, enseigne e, etudiant et\nWHERE p.numprof = e.numprof AND e.numet = et.numet AND et.anneeet = 2;\nSELECT * FROM Q1;"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "alias de colonnes dans le SELECT, EXISTS corrélé",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT P.numProf AS numProf, P.nomProf AS nomProf, P.prenomProf AS prenomProf\nFROM Professeur P\nWHERE EXISTS (SELECT 1 FROM Enseigne E INNER JOIN Etudiant Et ON E.numEt = Et.numEt\n              WHERE E.numProf = P.numProf AND Et.anneeEt = 2);"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "ORDER BY dans la vue (accepté par Oracle)",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT DISTINCT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2\nORDER BY nomProf;"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "liste de colonnes aux noms différents, NATURAL JOIN avec sous-requête",
+   "sql": "CREATE VIEW Q1 (num, nom, prenom) AS\nSELECT DISTINCT P.numProf, P.nomProf, P.prenomProf\nFROM Professeur P NATURAL JOIN Enseigne E\nWHERE E.numEt IN (SELECT numEt FROM Etudiant WHERE anneeEt = 2);\nSELECT num, nom FROM Q1;"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "oubli du DISTINCT : doublons",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT P.numProf, P.nomProf, P.prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE Et.anneeEt = 2;"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "colonnes en double sans alias (ORA-00957)",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT DISTINCT P.numProf, E.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2;"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "colonne ambiguë numProf (ORA-00918)",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT DISTINCT numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2;"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "liste de colonnes de mauvaise arité (ORA-01730)",
+   "sql": "CREATE OR REPLACE VIEW Q1 (numProf, nomProf) AS\nSELECT DISTINCT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2;"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "mauvaise année (1 au lieu de 2)",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT DISTINCT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 1;"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "AS devant un alias de table (ORA-00933)",
+   "sql": "CREATE OR REPLACE VIEW Q1 AS\nSELECT DISTINCT P.numProf, nomProf, prenomProf\nFROM Professeur AS P JOIN Enseigne AS E ON P.numProf = E.numProf\nJOIN Etudiant AS Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2;"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "COUNT(*) AS alias, sans liste de colonnes, requête de contrôle",
+   "sql": "CREATE VIEW Q2 AS\nSELECT groupeEt, COUNT(*) AS nbEtudiants\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt;\nSELECT AVG(nbEtudiants) FROM Q2;"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "liste de colonnes, COUNT(numEt)",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT groupeEt, COUNT(numEt)\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt;\nSELECT AVG(nbEtudiants) AS moyenne FROM Q2;"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "DROP puis CREATE, minuscules",
+   "sql": "DROP VIEW q2;\ncreate view q2 (groupeet, nbetudiants) as\nselect groupeet, count(*) from etudiant where anneeet = 2 group by groupeet;\nselect avg(nbetudiants) from q2;"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "liste de colonnes et alias différents dans le SELECT, HAVING neutre",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT E.groupeEt AS g, COUNT(*) AS nb\nFROM Etudiant E\nWHERE E.anneeEt = 2\nGROUP BY E.groupeEt\nHAVING COUNT(*) > 0;"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "ORDER BY dans la vue (accepté par Oracle)",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT groupeEt, COUNT(*)\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt\nORDER BY groupeEt;"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "COUNT(*) sans alias (ORA-00998)",
+   "sql": "CREATE OR REPLACE VIEW Q2 AS\nSELECT groupeEt, COUNT(*)\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt;"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "oubli du GROUP BY (ORA-00937)",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT groupeEt, COUNT(*)\nFROM Etudiant\nWHERE anneeEt = 2;"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "AVG(COUNT(*)) dans la vue : une seule colonne, pas le schéma demandé",
+   "sql": "CREATE OR REPLACE VIEW Q2 AS\nSELECT AVG(COUNT(*)) AS moyenne\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt;"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "oubli du filtre sur la seconde année",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT groupeEt, COUNT(*)\nFROM Etudiant\nGROUP BY groupeEt;"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "trois colonnes pour une liste de deux (ORA-01730)",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT anneeEt, groupeEt, COUNT(*)\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY anneeEt, groupeEt;"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "WHERE placé après GROUP BY (ORA-00933)",
+   "sql": "CREATE OR REPLACE VIEW Q2 (groupeEt, nbEtudiants) AS\nSELECT groupeEt, COUNT(*)\nFROM Etudiant\nGROUP BY groupeEt\nWHERE anneeEt = 2;"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "COUNT(DISTINCT numEt) avec alias, requête de contrôle",
+   "sql": "CREATE VIEW Q3 AS\nSELECT numProf, COUNT(DISTINCT numEt) AS nbEtudiants\nFROM Enseigne\nGROUP BY numProf;\nSELECT MAX(nbEtudiants) FROM Q3;"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "liste de colonnes",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT numProf, COUNT(DISTINCT numEt)\nFROM Enseigne\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "DROP VIEW puis CREATE, casse mélangée",
+   "sql": "DROP VIEW Q3;\nCreate View Q3 (NumProf, NbEtudiants) As\nSelect NumProf, Count(Distinct NumEt) From Enseigne Group By NumProf;\nSelect Max(NbEtudiants) From Q3;"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "jointure avec Professeur (même résultat, tout numProf d'Enseigne existe)",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT P.numProf, COUNT(DISTINCT E.numEt)\nFROM Professeur P INNER JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "sous-requête dans le FROM",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT numProf, COUNT(*)\nFROM (SELECT DISTINCT numProf, numEt FROM Enseigne)\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "COUNT(*) au lieu de COUNT(DISTINCT numEt) : compte les lignes (modules x étudiants)",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT numProf, COUNT(*)\nFROM Enseigne\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "COUNT(numEt) sans DISTINCT",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT numProf, COUNT(numEt)\nFROM Enseigne\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "expression sans alias (ORA-00998)",
+   "sql": "CREATE OR REPLACE VIEW Q3 AS\nSELECT numProf, COUNT(DISTINCT numEt)\nFROM Enseigne\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "MAX imbriqué dans la vue : une colonne, pas le schéma demandé",
+   "sql": "CREATE OR REPLACE VIEW Q3 AS\nSELECT MAX(COUNT(DISTINCT numEt)) AS maxEt\nFROM Enseigne\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "parenthèse manquante (ORA-00907)",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT numProf, COUNT(DISTINCT numEt\nFROM Enseigne\nGROUP BY numProf;"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "groupement sur le module au lieu du professeur",
+   "sql": "CREATE OR REPLACE VIEW Q3 (numProf, nbEtudiants) AS\nSELECT code, COUNT(DISTINCT numEt)\nFROM Enseigne\nGROUP BY code;"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "SUM avec alias, sans liste de colonnes, requête de contrôle",
+   "sql": "CREATE VIEW Q4 AS\nSELECT discipline, SUM(heureCMPrev) AS total\nFROM Module\nGROUP BY discipline;\nSELECT code, libelle, 100 * heureCMPrev / total AS pourcentage\nFROM Module M INNER JOIN Q4 ON M.discipline = Q4.discipline\nWHERE heureCMPrev IS NOT NULL;"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "liste de colonnes",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT discipline, SUM(heureCMPrev)\nFROM Module\nGROUP BY discipline;"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "DROP puis CREATE, minuscules, colonnes préfixées",
+   "sql": "DROP VIEW Q4;\ncreate view q4 (discipline, total) as\nselect m.discipline, sum(m.heurecmprev) from module m group by m.discipline;\nselect * from q4;"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "alias avec AS et HAVING neutre",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT discipline AS discipline, SUM(heureCMPrev) AS total\nFROM Module\nGROUP BY discipline\nHAVING SUM(heureCMPrev) IS NOT NULL OR discipline IS NULL;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "discipline NULL écartée par WHERE : la vue perd la ligne NULL demandée",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT discipline, SUM(heureCMPrev)\nFROM Module\nWHERE discipline IS NOT NULL\nGROUP BY discipline;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "SUM sans alias (ORA-00998)",
+   "sql": "CREATE OR REPLACE VIEW Q4 AS\nSELECT discipline, SUM(heureCMPrev)\nFROM Module\nGROUP BY discipline;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "oubli du GROUP BY (ORA-00937)",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT discipline, SUM(heureCMPrev)\nFROM Module;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "somme des heures de TP au lieu de CM",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT discipline, SUM(heureTPPrev)\nFROM Module\nGROUP BY discipline;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "CM + TP : mauvais total (et NULL absorbant)",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT discipline, SUM(heureCMPrev + heureTPPrev)\nFROM Module\nGROUP BY discipline;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "groupement par module au lieu de discipline",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT code, SUM(heureCMPrev)\nFROM Module\nGROUP BY code;"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "AS devant un alias de table (ORA-00933)",
+   "sql": "CREATE OR REPLACE VIEW Q4 (discipline, total) AS\nSELECT M.discipline, SUM(M.heureCMPrev)\nFROM Module AS M\nGROUP BY M.discipline;"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "deux vues avec alias dans le SELECT, requête de contrôle",
+   "sql": "CREATE VIEW Q51 AS\nSELECT code, COUNT(DISTINCT numProf) AS nbProfs FROM Enseigne GROUP BY code;\nCREATE VIEW Q52 AS\nSELECT code, MAX(moyTest) AS moyMax FROM Note GROUP BY code;\nSELECT Q51.code, nbProfs, moyMax FROM Q51 INNER JOIN Q52 ON Q51.code = Q52.code;"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "listes de colonnes, OR REPLACE",
+   "sql": "CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS\nSELECT code, COUNT(DISTINCT numProf) FROM Enseigne GROUP BY code;\nCREATE OR REPLACE VIEW Q52 (code, moyMax) AS\nSELECT code, MAX(moyTest) FROM Note GROUP BY code;"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "DROP des vues puis création, minuscules",
+   "sql": "DROP VIEW Q51;\nDROP VIEW Q52;\ncreate view q51 (code, nbprofs) as select code, count(distinct numprof) from enseigne group by code;\ncreate view q52 (code, moymax) as select code, max(moytest) from note group by code;"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "COUNT via sous-requête FROM, HAVING neutre sur Q52",
+   "sql": "CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS\nSELECT code, COUNT(*) FROM (SELECT DISTINCT code, numProf FROM Enseigne) GROUP BY code;\nCREATE OR REPLACE VIEW Q52 (code, moyMax) AS\nSELECT code, MAX(moyTest) FROM Note GROUP BY code HAVING MAX(moyTest) IS NOT NULL;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "COUNT(numProf) sans DISTINCT",
+   "sql": "CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS\nSELECT code, COUNT(numProf) FROM Enseigne GROUP BY code;\nCREATE OR REPLACE VIEW Q52 (code, moyMax) AS\nSELECT code, MAX(moyTest) FROM Note GROUP BY code;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "MAX(moyCC) au lieu de moyTest",
+   "sql": "CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS\nSELECT code, COUNT(DISTINCT numProf) FROM Enseigne GROUP BY code;\nCREATE OR REPLACE VIEW Q52 (code, moyMax) AS\nSELECT code, MAX(moyCC) FROM Note GROUP BY code;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "seulement une des deux vues créée",
+   "sql": "CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS\nSELECT code, COUNT(DISTINCT numProf) FROM Enseigne GROUP BY code;\nSELECT * FROM Q51;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "noms de vues incorrects Q5_1 / Q5_2",
+   "sql": "CREATE OR REPLACE VIEW Q5_1 (code, nbProfs) AS\nSELECT code, COUNT(DISTINCT numProf) FROM Enseigne GROUP BY code;\nCREATE OR REPLACE VIEW Q5_2 (code, moyMax) AS\nSELECT code, MAX(moyTest) FROM Note GROUP BY code;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "expressions sans alias (ORA-00998) dans les deux vues",
+   "sql": "CREATE OR REPLACE VIEW Q51 AS\nSELECT code, COUNT(DISTINCT numProf) FROM Enseigne GROUP BY code;\nCREATE OR REPLACE VIEW Q52 AS\nSELECT code, MAX(moyTest) FROM Note GROUP BY code;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "une seule vue Q5 jointe au lieu de deux",
+   "sql": "CREATE OR REPLACE VIEW Q5 (code, nbProfs, moyMax) AS\nSELECT E.code, COUNT(DISTINCT E.numProf), MAX(N.moyTest)\nFROM Enseigne E INNER JOIN Note N ON E.code = N.code\nGROUP BY E.code;"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "point-virgule oublié entre les deux CREATE VIEW (ORA-00933)",
+   "sql": "CREATE OR REPLACE VIEW Q51 (code, nbProfs) AS\nSELECT code, COUNT(DISTINCT numProf) FROM Enseigne GROUP BY code\nCREATE OR REPLACE VIEW Q52 (code, moyMax) AS\nSELECT code, MAX(moyTest) FROM Note GROUP BY code;"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "alias dans le SELECT, requête de contrôle en produit cartésien",
+   "sql": "CREATE VIEW Q6 AS\nSELECT MIN(moyTest) AS moyMin, MAX(moyTest) AS moyMax\nFROM Note\nWHERE code = 'ACSI';\nSELECT numEt, moyTest - moyMin, moyTest - moyMax FROM Note, Q6 WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "liste de colonnes",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(moyTest), MAX(moyTest) FROM Note WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "filtre par le libellé du module via jointure",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(N.moyTest), MAX(N.moyTest)\nFROM Note N INNER JOIN Module M ON N.code = M.code\nWHERE M.libelle = 'CONCEPTION DE SI';"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "sous-requête dans le FROM",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(moyTest), MAX(moyTest) FROM (SELECT moyTest FROM Note WHERE code = 'ACSI');"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "DROP puis CREATE, minuscules, CROSS JOIN de contrôle",
+   "sql": "DROP VIEW Q6;\ncreate view q6 (moymin, moymax) as select min(moytest), max(moytest) from note where code = 'ACSI';\nselect numet, moytest - moymin, moytest - moymax from note cross join q6 where code = 'ACSI';"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "'acsi' en minuscules : aucune ligne, moyMin et moyMax NULL",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(moyTest), MAX(moyTest) FROM Note WHERE code = 'acsi';"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "guillemets doubles autour de la chaîne (ORA-00904)",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(moyTest), MAX(moyTest) FROM Note WHERE code = \"ACSI\";"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "AVG au lieu de MAX",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(moyTest), AVG(moyTest) FROM Note WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "moyCC au lieu de moyTest",
+   "sql": "CREATE OR REPLACE VIEW Q6 (moyMin, moyMax) AS\nSELECT MIN(moyCC), MAX(moyCC) FROM Note WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "deux vues séparées pour le min et le max",
+   "sql": "CREATE OR REPLACE VIEW Q6min AS SELECT MIN(moyTest) AS moyMin FROM Note WHERE code = 'ACSI';\nCREATE OR REPLACE VIEW Q6max AS SELECT MAX(moyTest) AS moyMax FROM Note WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "expressions sans alias (ORA-00998)",
+   "sql": "CREATE OR REPLACE VIEW Q6 AS\nSELECT MIN(moyTest), MAX(moyTest) FROM Note WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "IN + WITH CHECK OPTION, insertion valide puis invalide",
+   "sql": "CREATE VIEW Q7 AS\nSELECT * FROM Module\nWHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS')\nWITH CHECK OPTION;\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('DRO', 'DROIT', 30, NULL, 10, NULL, 'GESTION', 80, 20, 3, 'EGO');\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('COM', 'COMMUNICATION ECRITE', 20, NULL, 40, NULL, 'COMMUNICATION', 70, 30, 3, 'EGO');"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "colonnes listées explicitement, OR de comparaisons, UPDATE invalide de test",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefCC, coefTest, resp, codePere\nFROM Module\nWHERE discipline = 'GESTION' OR discipline = 'INFORMATIQUE' OR discipline = 'MATHS'\nWITH CHECK OPTION;\nUPDATE Q7 SET discipline = 'COMMUNICATION' WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "DROP puis CREATE, WITH CHECK OPTION CONSTRAINT nommée, UPDATE vers NULL de test",
+   "sql": "DROP VIEW Q7;\nCREATE VIEW Q7 AS\nSELECT * FROM Module\nWHERE discipline IN ('INFORMATIQUE', 'GESTION', 'MATHS')\nWITH CHECK OPTION CONSTRAINT ck_q7;\nUPDATE Q7 SET discipline = NULL WHERE code = 'PINFO1';"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "minuscules, UPDATE valide puis invalide",
+   "sql": "create or replace view q7 as\nselect * from module where discipline in ('INFORMATIQUE','GESTION','MATHS') with check option;\nupdate q7 set libelle = 'INFO 1' where code = 'PINFO1';\nupdate q7 set discipline = 'DROIT' where code = 'PINFO1';"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "alias de table et M.*, comptage de contrôle",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT M.* FROM Module M\nWHERE M.discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS')\nWITH CHECK OPTION;\nSELECT COUNT(*) FROM Q7;"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "oubli de WITH CHECK OPTION : l'insertion invalide passe",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT * FROM Module\nWHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS');\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('COM', 'COMMUNICATION ECRITE', 20, NULL, 40, NULL, 'COMMUNICATION', 70, 30, 3, 'EGO');"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "WITH READ ONLY : toute insertion est refusée (ORA-42399)",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT * FROM Module\nWHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS')\nWITH READ ONLY;\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('DRO', 'DROIT', 30, NULL, 10, NULL, 'GESTION', 80, 20, 3, 'EGO');"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "disciplines en casse mixte : le CHECK de la table refuse tout",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT * FROM Module\nWHERE discipline IN ('Gestion', 'Informatique', 'Maths')\nWITH CHECK OPTION;\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('DRO', 'DROIT', 30, NULL, 10, NULL, 'GESTION', 80, 20, 3, 'EGO');"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "WITH CHECK OPTION placé avant le WHERE (ORA-00933)",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT * FROM Module\nWITH CHECK OPTION\nWHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS');"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "projection partielle : la vue ne comporte pas tous les attributs, INSERT de test en échec (ORA-00904)",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT code, libelle, discipline FROM Module\nWHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS')\nWITH CHECK OPTION;\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('DRO', 'DROIT', 30, NULL, 10, NULL, 'GESTION', 80, 20, 3, 'EGO');"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "vue avec DISTINCT : non modifiable (ORA-01732 à l'insertion)",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\nSELECT DISTINCT * FROM Module\nWHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS')\nWITH CHECK OPTION;\nINSERT INTO Q7 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('DRO', 'DROIT', 30, NULL, 10, NULL, 'GESTION', 80, 20, 3, 'EGO');"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "SELECT entre parenthèses puis WITH CHECK OPTION",
+   "sql": "CREATE OR REPLACE VIEW Q7 AS\n(SELECT * FROM Module WHERE discipline IN ('GESTION', 'INFORMATIQUE', 'MATHS'))\nWITH CHECK OPTION;"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "IN corrélé avec WITH CHECK OPTION, UPDATE de test",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT * FROM Module M\nWHERE resp IN (SELECT numProf FROM Enseigne E WHERE E.code = M.code)\nWITH CHECK OPTION;\nUPDATE Q8 SET resp = 2 WHERE code = 'ACSI';"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "IN sur couple (code, resp), insertion invalide",
+   "sql": "CREATE VIEW Q8 AS\nSELECT * FROM Module\nWHERE (code, resp) IN (SELECT code, numProf FROM Enseigne)\nWITH CHECK OPTION;\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "EXISTS corrélé, insertion invalide",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT * FROM Module M\nWHERE EXISTS (SELECT 1 FROM Enseigne E WHERE E.code = M.code AND E.numProf = M.resp)\nWITH CHECK OPTION;\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "DROP puis CREATE, minuscules, CHECK OPTION nommée",
+   "sql": "DROP VIEW Q8;\ncreate view q8 as\nselect * from module m where m.resp in (select e.numprof from enseigne e where e.code = m.code)\nwith check option constraint ck_q8;\nselect * from q8;"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "colonnes listées avec alias de table",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT M.code, M.libelle, M.heureCMPrev, M.heureCMReal, M.heureTPPrev, M.heureTPReal, M.discipline, M.coefCC, M.coefTest, M.resp, M.codePere\nFROM Module M\nWHERE M.resp IN (SELECT E.numProf FROM Enseigne E WHERE E.code = M.code)\nWITH CHECK OPTION;"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "sous-requête non corrélée : un prof qui enseigne n'importe quoi suffit",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT * FROM Module\nWHERE resp IN (SELECT numProf FROM Enseigne)\nWITH CHECK OPTION;\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "oubli de WITH CHECK OPTION",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT * FROM Module M\nWHERE resp IN (SELECT numProf FROM Enseigne E WHERE E.code = M.code);\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "jointure avec DISTINCT : vue non modifiable (ORA-01732)",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT DISTINCT M.* FROM Module M INNER JOIN Enseigne E ON M.code = E.code AND M.resp = E.numProf\nWITH CHECK OPTION;\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "jointure sans DISTINCT : doublons, insertion refusée (Module non préservé par la clé)",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT M.code, M.libelle, M.heureCMPrev, M.heureCMReal, M.heureTPPrev, M.heureTPReal, M.discipline, M.coefCC, M.coefTest, M.resp, M.codePere\nFROM Module M INNER JOIN Enseigne E ON M.code = E.code AND M.resp = E.numProf\nWITH CHECK OPTION;\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "condition resp IS NOT NULL seulement",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT * FROM Module WHERE resp IS NOT NULL\nWITH CHECK OPTION;\nINSERT INTO Q8 (code, libelle, heureCMPrev, heureCMReal, heureTPPrev, heureTPReal, discipline, coefTest, coefCC, resp, codePere) VALUES ('EDD', 'ENTREPOTS DE DONNEES', 20, NULL, 40, NULL, 'INFORMATIQUE', 40, 60, 1, 'OMGL2');"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "alias M invisible à deux niveaux d'imbrication (ORA-00904)",
+   "sql": "CREATE OR REPLACE VIEW Q8 AS\nSELECT * FROM Module M\nWHERE resp IN (SELECT numProf FROM Professeur P WHERE P.numProf IN (SELECT numProf FROM Enseigne E WHERE E.code = M.code))\nWITH CHECK OPTION;"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "CONNECT BY dans IN, jointure",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt, Et.prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "START WITH sur le code OMGL2, jointure à l'ancienne",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et, Note N\nWHERE Et.numEt = N.numEt\nAND N.code IN (SELECT code FROM Module START WITH code = 'OMGL2' CONNECT BY codePere = PRIOR code)"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "CTE récursive",
+   "sql": "WITH Sous (code) AS (\n  SELECT code FROM Module WHERE libelle = 'PRINCIPES DES BD'\n  UNION ALL\n  SELECT M.code FROM Module M INNER JOIN Sous S ON M.codePere = S.code\n)\nSELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code IN (SELECT code FROM Sous)"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "semi-jointure : IN sur Etudiant, sans DISTINCT",
+   "sql": "SELECT numEt, nomEt, prenomEt\nFROM Etudiant\nWHERE numEt IN (SELECT numEt FROM Note\n                WHERE code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere))"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "EXISTS corrélé avec CONNECT BY",
+   "sql": "SELECT Et.numEt, Et.nomEt, Et.prenomEt\nFROM Etudiant Et\nWHERE EXISTS (SELECT 1 FROM Note N\n              WHERE N.numEt = Et.numEt\n              AND N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere))"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "minuscules, CONNECT BY NOCYCLE",
+   "sql": "select distinct e.numet, e.nomet, e.prenomet\nfrom etudiant e join note n on n.numet = e.numet\nwhere n.code in (select code from module start with libelle = 'PRINCIPES DES BD' connect by nocycle prior code = codepere)"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "seulement les sous-modules directs (codePere = 'OMGL2'), pas la descendance complète",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nINNER JOIN Module M ON N.code = M.code\nWHERE M.codePere = 'OMGL2'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "CONNECT BY sans PRIOR",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY code = codePere)"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "sens de parcours inversé : on remonte vers les ancêtres",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY code = PRIOR codePere)"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "libellé en casse mixte : aucun module trouvé",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'Principes des BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "WITH RECURSIVE (syntaxe PostgreSQL)",
+   "sql": "WITH RECURSIVE Sous(code) AS (\n  SELECT code FROM Module WHERE libelle = 'PRINCIPES DES BD'\n  UNION ALL\n  SELECT M.code FROM Module M JOIN Sous S ON M.codePere = S.code\n)\nSELECT DISTINCT numEt, nomEt, prenomEt FROM Etudiant JOIN Note USING (numEt) WHERE code IN (SELECT code FROM Sous)"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "colonne ambiguë numEt (ORA-00918)",
+   "sql": "SELECT DISTINCT numEt, nomEt, prenomEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "INNER JOIN, alias de colonne AS",
+   "sql": "SELECT M.libelle, P.libelle AS libellePere\nFROM Module M INNER JOIN Module P ON M.codePere = P.code"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "jointure à l'ancienne",
+   "sql": "SELECT M.libelle, Pere.libelle\nFROM Module M, Module Pere\nWHERE M.codePere = Pere.code"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "JOIN ... ON sans INNER, alias de colonnes",
+   "sql": "SELECT fils.libelle AS libelle, pere.libelle AS libellePere\nFROM Module fils JOIN Module pere ON pere.code = fils.codePere"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "minuscules",
+   "sql": "select m1.libelle, m2.libelle from module m1, module m2 where m1.codepere = m2.code"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "ORDER BY ajouté",
+   "sql": "SELECT M.libelle, P.libelle AS libellePere\nFROM Module M INNER JOIN Module P ON P.code = M.codePere\nORDER BY M.libelle"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "LEFT JOIN : garde la racine PPNINFO (31 lignes)",
+   "sql": "SELECT M.libelle, P.libelle AS libellePere\nFROM Module M LEFT OUTER JOIN Module P ON M.codePere = P.code"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "sous-requête scalaire dans le SELECT : ligne supplémentaire avec père NULL",
+   "sql": "SELECT libelle, (SELECT P.libelle FROM Module P WHERE P.code = M.codePere) AS libellePere\nFROM Module M"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "produit cartésien : oubli de la condition de jointure",
+   "sql": "SELECT M.libelle, P.libelle\nFROM Module M, Module P"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "libelle non qualifié, ambiguë (ORA-00918)",
+   "sql": "SELECT libelle, libelle\nFROM Module M INNER JOIN Module P ON M.codePere = P.code"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "AS devant un alias de table (ORA-00933)",
+   "sql": "SELECT M.libelle, P.libelle\nFROM Module AS M INNER JOIN Module AS P ON M.code = P.codePere"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "condition inversée M.code = P.codePere : fils et père échangés",
+   "sql": "SELECT M.libelle, P.libelle AS libellePere\nFROM Module M INNER JOIN Module P ON M.code = P.codePere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "jointure + sous-requête MAX, DISTINCT",
+   "sql": "SELECT DISTINCT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2\nAND N.moyTest > (SELECT MAX(N2.moyTest) FROM Etudiant E2 INNER JOIN Note N2 ON E2.numEt = N2.numEt WHERE N2.code = 'ACSI' AND E2.anneeEt = 2 AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "HAVING MAX avec libellé du module",
+   "sql": "SELECT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt INNER JOIN Module M ON N.code = M.code\nWHERE M.libelle = 'CONCEPTION DE SI' AND Et.anneeEt = 2\nGROUP BY Et.groupeEt\nHAVING MAX(N.moyTest) > (SELECT MAX(N2.moyTest) FROM Etudiant E2 JOIN Note N2 ON E2.numEt = N2.numEt JOIN Module M2 ON M2.code = N2.code WHERE M2.libelle = 'CONCEPTION DE SI' AND E2.anneeEt = 2 AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "CTE puis comparaison",
+   "sql": "WITH T AS (\n  SELECT Et.groupeEt, N.moyTest FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\n  WHERE N.code = 'ACSI' AND Et.anneeEt = 2\n)\nSELECT groupeEt FROM T\nGROUP BY groupeEt\nHAVING MAX(moyTest) > (SELECT MAX(moyTest) FROM T WHERE groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "jointures à l'ancienne",
+   "sql": "SELECT DISTINCT E.groupeEt\nFROM Etudiant E, Note N\nWHERE E.numEt = N.numEt AND N.code = 'ACSI' AND E.anneeEt = 2\nAND N.moyTest > (SELECT MAX(N2.moyTest) FROM Etudiant E2, Note N2 WHERE E2.numEt = N2.numEt AND N2.code = 'ACSI' AND E2.anneeEt = 2 AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "> ALL : juste seulement si aucune moyTest NULL dans le groupe 3 (piège NULL)",
+   "sql": "SELECT DISTINCT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2\nAND N.moyTest > ALL (SELECT N2.moyTest FROM Etudiant E2 INNER JOIN Note N2 ON E2.numEt = N2.numEt WHERE N2.code = 'ACSI' AND E2.anneeEt = 2 AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "> ALL avec NULL non filtrés dans l'ensemble (peut tout éliminer)",
+   "sql": "SELECT DISTINCT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2\nAND N.moyTest > ALL (SELECT moyTest FROM Note WHERE code = 'ACSI' AND numEt IN (SELECT numEt FROM Etudiant WHERE anneeEt = 2 AND groupeEt = 3))"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "oubli du DISTINCT : un groupe par étudiant",
+   "sql": "SELECT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2\nAND N.moyTest > (SELECT MAX(N2.moyTest) FROM Etudiant E2 INNER JOIN Note N2 ON E2.numEt = N2.numEt WHERE N2.code = 'ACSI' AND E2.anneeEt = 2 AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "sous-requête sans le filtre de seconde année",
+   "sql": "SELECT DISTINCT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2\nAND N.moyTest > (SELECT MAX(N2.moyTest) FROM Etudiant E2 INNER JOIN Note N2 ON E2.numEt = N2.numEt WHERE N2.code = 'ACSI' AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "MAX dans le WHERE (ORA-00934)",
+   "sql": "SELECT groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2 AND MAX(N.moyTest) > 12\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "mauvais module (BD) et groupe 3 figé",
+   "sql": "SELECT DISTINCT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'BD' AND Et.anneeEt = 2 AND Et.groupeEt = 3"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "sous-requête mono-ligne mais plusieurs lignes (ORA-01427)",
+   "sql": "SELECT DISTINCT Et.groupeEt\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE N.code = 'ACSI' AND Et.anneeEt = 2\nAND N.moyTest > (SELECT N2.moyTest FROM Etudiant E2 INNER JOIN Note N2 ON E2.numEt = N2.numEt WHERE N2.code = 'ACSI' AND E2.anneeEt = 2 AND E2.groupeEt = 3)"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "standard",
+   "sql": "SELECT column_name FROM user_tab_columns WHERE table_name = 'PROFESSEUR'"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "casse mixte du dictionnaire",
+   "sql": "SELECT Column_Name FROM User_Tab_Columns WHERE Table_Name = 'PROFESSEUR'"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "UPPER sur le nom saisi en minuscules",
+   "sql": "SELECT column_name FROM user_tab_columns WHERE table_name = UPPER('professeur')"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "LIKE",
+   "sql": "SELECT column_name FROM USER_TAB_COLUMNS WHERE table_name LIKE 'PROFESSEUR'"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "ORDER BY column_id (ordre de définition)",
+   "sql": "SELECT column_name FROM user_tab_columns WHERE table_name = 'PROFESSEUR' ORDER BY column_id"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "alias de table qualifié",
+   "sql": "SELECT utc.column_name FROM user_tab_columns utc WHERE utc.table_name = 'PROFESSEUR'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "nom de table en minuscules : aucun résultat",
+   "sql": "SELECT column_name FROM user_tab_columns WHERE table_name = 'professeur'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "nom de table en casse mixte : aucun résultat",
+   "sql": "SELECT column_name FROM user_tab_columns WHERE table_name = 'Professeur'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "information_schema (PostgreSQL) : ORA-00942",
+   "sql": "SELECT column_name FROM information_schema.columns WHERE table_name = 'professeur'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "DESCRIBE en SQL : pas une requête",
+   "sql": "DESCRIBE Professeur"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "colonne inexistante col_name (ORA-00904)",
+   "sql": "SELECT col_name FROM user_tab_columns WHERE table_name = 'PROFESSEUR'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "guillemets doubles autour du nom (ORA-00904)",
+   "sql": "SELECT column_name FROM user_tab_columns WHERE table_name = \"PROFESSEUR\""
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "standard",
+   "sql": "SELECT table_name FROM user_tables"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "casse mixte",
+   "sql": "SELECT Table_Name FROM User_Tables"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "user_objects avec type TABLE",
+   "sql": "SELECT object_name FROM user_objects WHERE object_type = 'TABLE'"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "exclusion de la corbeille, ORDER BY",
+   "sql": "SELECT table_name FROM user_tables WHERE table_name NOT LIKE 'BIN$%' ORDER BY table_name"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "vue TAB filtrée",
+   "sql": "SELECT tname FROM tab WHERE tabtype = 'TABLE'"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "minuscules et alias",
+   "sql": "select t.table_name from user_tables t"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "type 'table' en minuscules : aucun résultat",
+   "sql": "SELECT object_name FROM user_objects WHERE object_type = 'table'"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "sqlite_master (SQLite) : ORA-00942",
+   "sql": "SELECT name FROM sqlite_master WHERE type = 'table'"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "SHOW TABLES (MySQL)",
+   "sql": "SHOW TABLES"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "information_schema.tables (ORA-00942)",
+   "sql": "SELECT table_name FROM information_schema.tables"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "colonne inexistante name dans user_tables (ORA-00904)",
+   "sql": "SELECT name FROM user_tables"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "standard",
+   "sql": "SELECT constraint_name FROM user_constraints"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "casse mixte, DISTINCT",
+   "sql": "SELECT DISTINCT Constraint_Name FROM User_Constraints"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "ORDER BY",
+   "sql": "SELECT constraint_name FROM user_constraints ORDER BY constraint_name"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "exclusion de la corbeille",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_name NOT LIKE 'BIN$%'"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "alias de table",
+   "sql": "SELECT uc.constraint_name FROM user_constraints uc"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "UNIQUE (synonyme Oracle de DISTINCT)",
+   "sql": "SELECT UNIQUE constraint_name FROM user_constraints ORDER BY 1 DESC"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "deux colonnes (constraint_type en plus)",
+   "sql": "SELECT constraint_name, constraint_type FROM user_constraints"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "user_constraint (faute de nom, ORA-00942)",
+   "sql": "SELECT constraint_name FROM user_constraint"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "information_schema.table_constraints (ORA-00942)",
+   "sql": "SELECT constraint_name FROM information_schema.table_constraints"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "constraint_type = 'p' en minuscule : aucun résultat",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type = 'p'"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "IN avec sous-requête",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'VARCHAR2' AND data_length >= 20)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT c.constraint_name FROM user_constraints c\nWHERE EXISTS (SELECT 1 FROM user_tab_columns t WHERE t.table_name = c.table_name AND t.data_type = 'VARCHAR2' AND t.data_length >= 20)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "jointure avec DISTINCT",
+   "sql": "SELECT DISTINCT c.constraint_name\nFROM user_constraints c INNER JOIN user_tab_columns t ON c.table_name = t.table_name\nWHERE t.data_type = 'VARCHAR2' AND t.data_length >= 20"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "> 19 au lieu de >= 20",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'VARCHAR2' AND data_length > 19)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "comparaison avec la chaîne '20' (conversion implicite)",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'VARCHAR2' AND data_length >= '20')"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "minuscules, = ANY",
+   "sql": "select constraint_name from user_constraints\nwhere table_name = any (select table_name from user_tab_columns where data_type = 'VARCHAR2' and data_length >= 20)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "jointure sans DISTINCT : doublons",
+   "sql": "SELECT c.constraint_name\nFROM user_constraints c INNER JOIN user_tab_columns t ON c.table_name = t.table_name\nWHERE t.data_type = 'VARCHAR2' AND t.data_length >= 20"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "> 20 strict : exclut les colonnes de 20",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'VARCHAR2' AND data_length > 20)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "data_type = 'VARCHAR' : Oracle dit VARCHAR2, aucun résultat",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'VARCHAR' AND data_length >= 20)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "'varchar2' minuscules : aucun résultat",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'varchar2' AND data_length >= 20)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "colonne data_lenght (faute, ORA-00904)",
+   "sql": "SELECT constraint_name FROM user_constraints\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'VARCHAR2' AND data_lenght >= 20)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "table_name ambiguë dans la jointure (ORA-00918)",
+   "sql": "SELECT constraint_name, table_name\nFROM user_constraints c INNER JOIN user_tab_columns t ON c.table_name = t.table_name\nWHERE data_type = 'VARCHAR2' AND data_length >= 20"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "jointure sur table_name et column_name, DISTINCT",
+   "sql": "SELECT DISTINCT ucc.constraint_name, ucc.column_name\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE utc.data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "sans DISTINCT, jointure à l'ancienne",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name\nFROM user_cons_columns ucc, user_tab_columns utc\nWHERE ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name AND utc.data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "USING avec colonnes non qualifiées",
+   "sql": "SELECT constraint_name, column_name\nFROM user_cons_columns JOIN user_tab_columns USING (table_name, column_name)\nWHERE data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "IN sur un couple",
+   "sql": "SELECT constraint_name, column_name FROM user_cons_columns\nWHERE (table_name, column_name) IN (SELECT table_name, column_name FROM user_tab_columns WHERE data_type = 'NUMBER')"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "EXISTS corrélé, minuscules",
+   "sql": "select c.constraint_name, c.column_name from user_cons_columns c\nwhere exists (select 1 from user_tab_columns t where t.table_name = c.table_name and t.column_name = c.column_name and t.data_type = 'NUMBER')"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "NATURAL JOIN (colonnes communes table_name et column_name ; dépend des autres colonnes communes)",
+   "sql": "SELECT DISTINCT constraint_name, column_name\nFROM user_cons_columns NATURAL JOIN user_tab_columns\nWHERE data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "jointure sur column_name seulement : faux appariements entre tables",
+   "sql": "SELECT DISTINCT ucc.constraint_name, ucc.column_name\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc ON ucc.column_name = utc.column_name\nWHERE utc.data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "USING avec colonne qualifiée (ORA-25154)",
+   "sql": "SELECT DISTINCT ucc.constraint_name, ucc.column_name\nFROM user_cons_columns ucc JOIN user_tab_columns utc USING (table_name, column_name)\nWHERE utc.data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "column_name ambiguë (ORA-00918)",
+   "sql": "SELECT DISTINCT constraint_name, column_name\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE data_type = 'NUMBER'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "'number' en minuscules : aucun résultat",
+   "sql": "SELECT DISTINCT ucc.constraint_name, ucc.column_name\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE utc.data_type = 'number'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "data_type = 'INTEGER' (Oracle renvoie NUMBER)",
+   "sql": "SELECT DISTINCT ucc.constraint_name, ucc.column_name\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE utc.data_type = 'INTEGER'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "column_name absent de user_constraints (ORA-00904)",
+   "sql": "SELECT constraint_name, column_name\nFROM user_constraints c INNER JOIN user_tab_columns t ON c.table_name = t.table_name\nWHERE t.data_type = 'NUMBER'"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "jointure + IN",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE ucc.table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "EXISTS, jointure à l'ancienne",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc, user_tab_columns utc\nWHERE ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nAND EXISTS (SELECT 1 FROM user_tab_columns x WHERE x.table_name = ucc.table_name AND x.data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "USING sans qualification des colonnes jointes",
+   "sql": "SELECT constraint_name, column_name, data_type\nFROM user_cons_columns JOIN user_tab_columns USING (table_name, column_name)\nWHERE table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "DISTINCT dans la sous-requête, ORDER BY",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc\nJOIN user_tab_columns utc ON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE ucc.table_name IN (SELECT DISTINCT table_name FROM user_tab_columns WHERE data_type = 'NUMBER')\nORDER BY ucc.constraint_name"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "minuscules",
+   "sql": "select c.constraint_name, c.column_name, t.data_type\nfrom user_cons_columns c join user_tab_columns t on c.table_name = t.table_name and c.column_name = t.column_name\nwhere c.table_name in (select table_name from user_tab_columns where data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "filtre NUMBER sur la colonne jointe : perd les colonnes VARCHAR2 des tables concernées",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE utc.data_type = 'NUMBER'"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "jointure seulement sur column_name",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc ON ucc.column_name = utc.column_name\nWHERE ucc.table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "column_name ambiguë (ORA-00918)",
+   "sql": "SELECT constraint_name, column_name, data_type\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE ucc.table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "table_name = table_name ambigu (ORA-00918)",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc, user_tab_columns utc\nWHERE table_name = table_name AND data_type = 'NUMBER'"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "jointure via user_constraints sur la table seule : produit colonne x contrainte",
+   "sql": "SELECT c.constraint_name, ucc.column_name, utc.data_type\nFROM user_constraints c\nJOIN user_cons_columns ucc ON c.constraint_name = ucc.constraint_name\nJOIN user_tab_columns utc ON utc.table_name = c.table_name\nWHERE c.table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'NUMBER')"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "data_type en minuscules 'number'",
+   "sql": "SELECT ucc.constraint_name, ucc.column_name, utc.data_type\nFROM user_cons_columns ucc INNER JOIN user_tab_columns utc\nON ucc.table_name = utc.table_name AND ucc.column_name = utc.column_name\nWHERE ucc.table_name IN (SELECT table_name FROM user_tab_columns WHERE data_type = 'number')"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "standard",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type = 'P'"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "casse mixte",
+   "sql": "SELECT Constraint_Name FROM User_Constraints WHERE Constraint_Type = 'P'"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "IN ('P')",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type IN ('P')"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "ORDER BY et exclusion BIN$",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type = 'P' AND constraint_name NOT LIKE 'BIN$%' ORDER BY constraint_name"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "par le préfixe du nom des contraintes du cours (PK%)",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_name LIKE 'PK%'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "'PRIMARY KEY' au lieu de 'P' : aucun résultat",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type = 'PRIMARY KEY'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "'p' en minuscule : aucun résultat",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type = 'p'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "guillemets doubles (ORA-00904)",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE constraint_type = \"P\""
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "colonne inexistante type (ORA-00904)",
+   "sql": "SELECT constraint_name FROM user_constraints WHERE type = 'P'"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "auto-jointure avec <",
+   "sql": "SELECT u1.column_name, u1.table_name AS relation1, u2.table_name AS relation2\nFROM user_tab_columns u1 INNER JOIN user_tab_columns u2\nON u1.column_name = u2.column_name AND u1.table_name < u2.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "jointure à l'ancienne",
+   "sql": "SELECT a.column_name, a.table_name, b.table_name\nFROM user_tab_columns a, user_tab_columns b\nWHERE a.column_name = b.column_name AND a.table_name < b.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "avec > à la place de <",
+   "sql": "SELECT a.column_name, a.table_name AS t1, b.table_name AS t2\nFROM user_tab_columns a JOIN user_tab_columns b ON a.column_name = b.column_name\nWHERE a.table_name > b.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "minuscules, ORDER BY",
+   "sql": "select u1.column_name, u1.table_name, u2.table_name\nfrom user_tab_columns u1 join user_tab_columns u2 on u1.column_name = u2.column_name and u1.table_name < u2.table_name\norder by 1"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "condition d'ordre dans le WHERE",
+   "sql": "SELECT u1.column_name, u1.table_name, u2.table_name\nFROM user_tab_columns u1 JOIN user_tab_columns u2 ON u1.column_name = u2.column_name\nWHERE u1.table_name < u2.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "<> : chaque paire en double (symétrique)",
+   "sql": "SELECT u1.column_name, u1.table_name AS relation1, u2.table_name AS relation2\nFROM user_tab_columns u1 INNER JOIN user_tab_columns u2\nON u1.column_name = u2.column_name AND u1.table_name <> u2.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "!= : paires en double",
+   "sql": "SELECT u1.column_name, u1.table_name, u2.table_name\nFROM user_tab_columns u1, user_tab_columns u2\nWHERE u1.column_name = u2.column_name AND u1.table_name != u2.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "oubli de la condition sur table_name : paires avec la même table",
+   "sql": "SELECT u1.column_name, u1.table_name, u2.table_name\nFROM user_tab_columns u1 INNER JOIN user_tab_columns u2 ON u1.column_name = u2.column_name"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "GROUP BY / HAVING : table_name non agrégé (ORA-00979)",
+   "sql": "SELECT column_name, table_name FROM user_tab_columns\nGROUP BY column_name HAVING COUNT(*) > 1"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "GROUP BY avec MIN/MAX table : pas une ligne par paire",
+   "sql": "SELECT column_name, MIN(table_name), MAX(table_name)\nFROM user_tab_columns GROUP BY column_name HAVING COUNT(*) > 1"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "column_name ambiguë (ORA-00918)",
+   "sql": "SELECT column_name, u1.table_name, u2.table_name\nFROM user_tab_columns u1 INNER JOIN user_tab_columns u2\nON u1.column_name = u2.column_name AND u1.table_name < u2.table_name"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "AS devant les alias de table (ORA-00933)",
+   "sql": "SELECT u1.column_name, u1.table_name, u2.table_name\nFROM user_tab_columns AS u1 INNER JOIN user_tab_columns AS u2\nON u1.column_name = u2.column_name AND u1.table_name < u2.table_name"
+  }
+ ]
+}

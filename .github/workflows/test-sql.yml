@@ -17,6 +17,9 @@ on:
       - 'scripts/verify-oracle-parity.py'
       - 'scripts/verify-oracle-scripts.py'
       - 'scripts/verify-oracle-session.py'
+      - 'scripts/verify-oracle-students.py'
+      - 'scripts/oracle-students/**'
+      - 'scripts/oracle-students-known.json'
       - 'scripts/oracle-session-probes.json'
       - 'scripts/oracle-scripts-expected.json'
       - 'scripts/oracle-parity-known.json'
@@ -46,6 +49,9 @@ on:
       - 'scripts/verify-oracle-parity.py'
       - 'scripts/verify-oracle-scripts.py'
       - 'scripts/verify-oracle-session.py'
+      - 'scripts/verify-oracle-students.py'
+      - 'scripts/oracle-students/**'
+      - 'scripts/oracle-students-known.json'
       - 'scripts/oracle-session-probes.json'
       - 'scripts/oracle-scripts-expected.json'
       - 'scripts/oracle-parity-known.json'
@@ -228,6 +234,19 @@ jobs:
           ORACLE_SID: FREEPDB1
           ORACLE_DOCKER_CONTAINER: oracle-test
         run: make verify-oracle-session-local
+
+      # Réponses d'étudiants (justes autrement écrites, erreurs courantes) jouées sous Oracle et
+      # dans la page : même acceptation, même code, même résultat. Bloquant ; corpus :
+      # scripts/oracle-students/, écarts tolérés : scripts/oracle-students-known.json.
+      - name: Oracle / page - réponses d'étudiants
+        if: ${{ !cancelled() }}
+        timeout-minutes: 40
+        env:
+          ORACLE_USER: testuser
+          ORACLE_PASS: test
+          ORACLE_SID: FREEPDB1
+          ORACLE_DOCKER_CONTAINER: oracle-test
+        run: make verify-oracle-students-local
 
       - name: Upload Oracle results
         uses: actions/upload-artifact@v7

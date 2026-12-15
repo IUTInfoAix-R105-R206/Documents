@@ -1,0 +1,1643 @@
+{
+ "td": "r2.06/td1",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "JOIN ON, alias qualifiés",
+   "sql": "SELECT DISTINCT P.dateDep, V.villeArr, P.tarif FROM Voyage V JOIN Planning P ON V.idV = P.idV WHERE V.paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "NATURAL JOIN (seule colonne commune idV), minuscules",
+   "sql": "select distinct dateDep, villeArr, tarif from voyage natural join planning where paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "JOIN USING",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage JOIN Planning USING (idV) WHERE paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "liste FROM + WHERE, sans DISTINCT (PK idV,dateDep)",
+   "sql": "SELECT P.dateDep, V.villeArr, P.tarif FROM Voyage V, Planning P WHERE P.idV = V.idV AND V.paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "sous-requête dans le FROM",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Planning P INNER JOIN (SELECT idV, villeArr FROM Voyage WHERE paysArr = 'MAROC') V ON P.idV = V.idV"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "IN sur la jointure, avec ORDER BY",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage INNER JOIN Planning ON Voyage.idV = Planning.idV WHERE Voyage.idV IN (SELECT idV FROM Voyage WHERE paysArr = 'MAROC') ORDER BY dateDep"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "oubli de la condition de jointure",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage V, Planning P WHERE paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "pays en casse mixte",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage V JOIN Planning P ON V.idV = P.idV WHERE paysArr = 'Maroc'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "colonne ambiguë idV dans la condition",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage, Planning WHERE idV = idV AND paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "guillemets doubles autour de la chaîne",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage V JOIN Planning P ON V.idV = P.idV WHERE paysArr = \"MAROC\""
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "AS devant un alias de table",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage AS V INNER JOIN Planning AS P ON V.idV = P.idV WHERE paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "colonne mal orthographiée",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarrif FROM Voyage V JOIN Planning P ON V.idV = P.idV WHERE paysArr = 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "LIMIT (MySQL)",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif FROM Voyage V JOIN Planning P ON V.idV = P.idV WHERE paysArr = 'MAROC' LIMIT 29"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "point-virgule au milieu",
+   "sql": "SELECT DISTINCT dateDep, villeArr, tarif; FROM Voyage V JOIN Planning P ON V.idV = P.idV WHERE paysArr = 'MAROC'"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "AND de deux <>",
+   "sql": "SELECT DISTINCT V.dateDep, V.villeArr, V.paysArr FROM Voyage V, Reservation R, Client C WHERE V.idV = R.idV AND R.numCl = C.numCl AND C.ville <> 'PARIS' AND C.ville <> 'MARSEILLE'"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "IN sous-requête, dateDep pris de Reservation",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE R.numCl IN (SELECT numCl FROM Client WHERE ville NOT IN ('PARIS','MARSEILLE'))"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Reservation R INNER JOIN Voyage V ON V.idV = R.idV WHERE EXISTS (SELECT 1 FROM Client C WHERE C.numCl = R.numCl AND C.ville NOT IN ('PARIS', 'MARSEILLE'))"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "NOT (A OR B)",
+   "sql": "select distinct r.dateDep, v.villeArr, v.paysArr from client c inner join reservation r on c.numCl = r.numCl inner join voyage v on v.idV = r.idV where not (c.ville = 'PARIS' or c.ville = 'MARSEILLE')"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "!= et JOIN USING",
+   "sql": "SELECT DISTINCT dateDep, villeArr, paysArr FROM Client JOIN Reservation USING (numCl) JOIN Voyage USING (idV) WHERE ville != 'PARIS' AND ville != 'MARSEILLE'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "OR au lieu de AND : tout passe",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Voyage V, Reservation R, Client C WHERE V.idV = R.idV AND R.numCl = C.numCl AND (ville <> 'PARIS' OR ville <> 'MARSEILLE')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "casse des villes : aucune exclusion",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Voyage V, Reservation R, Client C WHERE V.idV = R.idV AND R.numCl = C.numCl AND ville NOT IN ('Paris', 'Marseille')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "dateDep ambiguë (Reservation et Planning)",
+   "sql": "SELECT DISTINCT dateDep, villeArr, paysArr FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep JOIN Client C ON C.numCl = R.numCl WHERE ville NOT IN ('PARIS', 'MARSEILLE')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "NOT IN sans parenthèses",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Voyage V, Reservation R, Client C WHERE V.idV = R.idV AND R.numCl = C.numCl AND ville NOT IN 'PARIS', 'MARSEILLE'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "jointure Client-Voyage manquante : produit cartésien",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Voyage V, Reservation R, Client C WHERE V.idV = R.idV AND ville NOT IN ('PARIS', 'MARSEILLE')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "mot clé mal écrit",
+   "sql": "SELECT DISTINCT dateDep, villeArr, paysArr FROM Voyage V INNER JION Reservation R ON V.idV = R.idV INNER JOIN Client C ON R.numCl = C.numCl WHERE ville NOT IN ('PARIS', 'MARSEILLE')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "parenthèse fermante manquante",
+   "sql": "SELECT DISTINCT R.dateDep, V.villeArr, V.paysArr FROM Voyage V, Reservation R, Client C WHERE V.idV = R.idV AND R.numCl = C.numCl AND ville NOT IN ('PARIS', 'MARSEILLE'"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "NVL(prix,0)=0, jointures JOIN",
+   "sql": "SELECT DISTINCT O.libelle FROM OptionV O JOIN Carac Ca ON O.code = Ca.code JOIN Reservation R ON R.idV = Ca.idV JOIN Client C ON C.numCl = R.numCl WHERE C.nom = 'BARBIER' AND C.prenom = 'NICOLAS' AND NVL(Ca.prix, 0) = 0"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "COALESCE, liste FROM",
+   "sql": "select distinct libelle from OptionV o, Carac c, Reservation r, Client cl where o.code = c.code and c.idV = r.idV and r.numCl = cl.numCl and cl.nom = 'BARBIER' and cl.prenom = 'NICOLAS' and coalesce(c.prix, 0) = 0"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "IN imbriqués, numCl en dur 2101",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE (prix = 0 OR prix IS NULL) AND idV IN (SELECT idV FROM Reservation WHERE numCl = 2101))"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT libelle FROM OptionV O WHERE EXISTS (SELECT * FROM Carac Ca, Reservation R, Client C WHERE Ca.code = O.code AND R.idV = Ca.idV AND C.numCl = R.numCl AND C.nom = 'BARBIER' AND C.prenom = 'NICOLAS' AND (Ca.prix IS NULL OR Ca.prix = 0))"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "UNION de deux cas (prix 0 / prix NULL)",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE prix = 0 AND idV IN (SELECT idV FROM Reservation WHERE numCl = (SELECT numCl FROM Client WHERE nom='BARBIER' AND prenom='NICOLAS')) UNION SELECT code FROM Carac WHERE prix IS NULL AND idV IN (SELECT idV FROM Reservation WHERE numCl = (SELECT numCl FROM Client WHERE nom='BARBIER' AND prenom='NICOLAS')))"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "JOIN USING enchaînés",
+   "sql": "SELECT DISTINCT libelle FROM Client JOIN Reservation USING (numCl) JOIN Carac USING (idV) JOIN OptionV USING (code) WHERE nom = 'BARBIER' AND prenom = 'NICOLAS' AND (prix IS NULL OR prix = 0)"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "oubli des prix NULL : lignes manquantes",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O, Carac Ca, Reservation R, Client C WHERE O.code = Ca.code AND Ca.idV = R.idV AND R.numCl = C.numCl AND nom = 'BARBIER' AND prenom = 'NICOLAS' AND prix = 0"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "prix = NULL",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O, Carac Ca, Reservation R, Client C WHERE O.code = Ca.code AND Ca.idV = R.idV AND R.numCl = C.numCl AND nom = 'BARBIER' AND prenom = 'NICOLAS' AND (prix = 0 OR prix = NULL)"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT libelle FROM OptionV WHERE code = (SELECT code FROM Carac WHERE (prix = 0 OR prix IS NULL) AND idV IN (SELECT idV FROM Reservation WHERE numCl = 2101))"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "colonne code ambiguë",
+   "sql": "SELECT DISTINCT libelle FROM OptionV, Carac WHERE code = code AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "prénom en casse mixte",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O, Carac Ca, Reservation R, Client C WHERE O.code = Ca.code AND Ca.idV = R.idV AND R.numCl = C.numCl AND nom = 'Barbier' AND prenom = 'Nicolas' AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "IFNULL (MySQL)",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O, Carac Ca, Reservation R, Client C WHERE O.code = Ca.code AND Ca.idV = R.idV AND R.numCl = C.numCl AND nom = 'BARBIER' AND prenom = 'NICOLAS' AND IFNULL(prix, 0) = 0"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "nom de table inexistant Option",
+   "sql": "SELECT DISTINCT libelle FROM Option O JOIN Carac Ca ON O.code = Ca.code JOIN Reservation R ON Ca.idV = R.idV JOIN Client C ON R.numCl = C.numCl WHERE nom = 'BARBIER' AND prenom = 'NICOLAS' AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "liste FROM, villeDep = ville",
+   "sql": "SELECT DISTINCT C.nom, C.prenom, C.ville FROM Client C, Reservation R, Voyage V WHERE C.numCl = R.numCl AND R.idV = V.idV AND V.villeDep = C.ville AND V.villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "JOIN ON avec condition de ville dans le ON",
+   "sql": "SELECT DISTINCT nom, prenom, ville FROM Client JOIN Reservation USING (numCl) JOIN Voyage ON Voyage.idV = Reservation.idV AND villeDep = ville WHERE villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT nom, prenom, ville FROM Client C WHERE EXISTS (SELECT * FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE R.numCl = C.numCl AND V.villeDep = C.ville AND V.villeArr = 'ISTANBUL')"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "IN sur couple (numCl, ville)",
+   "sql": "select nom, prenom, ville from client where (numCl, ville) in (select r.numCl, v.villeDep from reservation r, voyage v where r.idV = v.idV and v.villeArr = 'ISTANBUL')"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "ordre des colonnes différent dans le WHERE, sans DISTINCT",
+   "sql": "SELECT c.nom, c.prenom, c.ville FROM Voyage v INNER JOIN Reservation r ON r.idV = v.idV INNER JOIN Client c ON c.numCl = r.numCl WHERE v.villeArr = 'ISTANBUL' AND c.ville = v.villeDep"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "oubli de villeDep = ville",
+   "sql": "SELECT DISTINCT nom, prenom, ville FROM Client C, Reservation R, Voyage V WHERE C.numCl = R.numCl AND R.idV = V.idV AND villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "ville de départ comparée à 'PARIS' en dur",
+   "sql": "SELECT DISTINCT nom, prenom, ville FROM Client C, Reservation R, Voyage V WHERE C.numCl = R.numCl AND R.idV = V.idV AND villeDep = 'PARIS' AND villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "villeArr minuscule/accent : aucune ligne",
+   "sql": "SELECT DISTINCT nom, prenom, ville FROM Client C, Reservation R, Voyage V WHERE C.numCl = R.numCl AND R.idV = V.idV AND villeDep = ville AND villeArr = 'Istanbul'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "numCl ambigu dans SELECT",
+   "sql": "SELECT DISTINCT numCl, nom, prenom, ville FROM Client C, Reservation R, Voyage V WHERE C.numCl = R.numCl AND R.idV = V.idV AND villeDep = ville AND villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "AS devant alias de table",
+   "sql": "SELECT DISTINCT nom, prenom, ville FROM Client AS C, Reservation AS R, Voyage AS V WHERE C.numCl = R.numCl AND R.idV = V.idV AND villeDep = ville AND villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "IN sur couple avec une seule colonne dans la sous-requête",
+   "sql": "SELECT nom, prenom, ville FROM Client WHERE (numCl, ville) IN (SELECT numCl FROM Reservation WHERE idV IN (SELECT idV FROM Voyage WHERE villeArr = 'ISTANBUL'))"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT nom, prenom, ville FROM Client WHERE numCl = (SELECT numCl FROM Reservation WHERE idV IN (SELECT idV FROM Voyage WHERE villeArr = 'ISTANBUL'))"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "virgule oubliée dans le SELECT",
+   "sql": "SELECT DISTINCT nom prenom, ville FROM Client C, Reservation R, Voyage V WHERE C.numCl = R.numCl AND R.idV = V.idV AND villeDep = ville AND villeArr = 'ISTANBUL'"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "IN",
+   "sql": "SELECT DISTINCT villeDep FROM Voyage WHERE villeDep IN (SELECT ville FROM Client)"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT DISTINCT V.villeDep FROM Voyage V WHERE EXISTS (SELECT 1 FROM Client C WHERE C.ville = V.villeDep)"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "INTERSECT avec DISTINCT et minuscules",
+   "sql": "select distinct villeDep from voyage intersect select distinct ville from client"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "jointure DISTINCT",
+   "sql": "SELECT DISTINCT villeDep FROM Voyage V JOIN Client C ON V.villeDep = C.ville"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "jointure USING impossible -> liste FROM",
+   "sql": "SELECT DISTINCT V.villeDep FROM Voyage V, Client C WHERE V.villeDep = C.ville ORDER BY 1"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "INTERSECT avec deux colonnes d'un côté",
+   "sql": "SELECT villeDep, hotel FROM Voyage INTERSECT SELECT ville FROM Client"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "UNION au lieu d'INTERSECT",
+   "sql": "SELECT villeDep FROM Voyage UNION SELECT ville FROM Client"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "MINUS au lieu d'INTERSECT",
+   "sql": "SELECT villeDep FROM Voyage MINUS SELECT ville FROM Client"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "villeArr au lieu de villeDep",
+   "sql": "SELECT villeArr FROM Voyage INTERSECT SELECT ville FROM Client"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "jointure sans DISTINCT (doublons)",
+   "sql": "SELECT villeDep FROM Voyage V, Client C WHERE V.villeDep = C.ville"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "ville ambiguë ? non : colonne inexistante villeClient",
+   "sql": "SELECT villeDep FROM Voyage INTERSECT SELECT villeClient FROM Client"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "point-virgule avant INTERSECT",
+   "sql": "SELECT villeDep FROM Voyage; INTERSECT SELECT ville FROM Client"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "INTERSECT sans second SELECT",
+   "sql": "SELECT villeDep FROM Voyage INTERSECT Client"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "INTERSECT sur jointure",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON C.code = O.code WHERE C.idV = 354 INTERSECT SELECT libelle FROM OptionV O JOIN Carac C ON C.code = O.code WHERE C.idV = 952"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "deux IN",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE idV = 354) AND code IN (SELECT code FROM Carac WHERE idV = 952)"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "auto-jointure de Carac",
+   "sql": "SELECT DISTINCT O.libelle FROM OptionV O, Carac C1, Carac C2 WHERE O.code = C1.code AND O.code = C2.code AND C1.idV = 354 AND C2.idV = 952"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "GROUP BY HAVING COUNT(DISTINCT idV) = 2",
+   "sql": "SELECT libelle FROM OptionV O INNER JOIN Carac C ON O.code = C.code WHERE C.idV IN (354, 952) GROUP BY libelle HAVING COUNT(DISTINCT C.idV) = 2"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "EXISTS double",
+   "sql": "SELECT libelle FROM OptionV O WHERE EXISTS (SELECT * FROM Carac WHERE code = O.code AND idV = 354) AND EXISTS (SELECT * FROM Carac WHERE code = O.code AND idV = 952)"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "INTERSECT sur code puis IN, idV entre quotes",
+   "sql": "select libelle from optionv where code in (select code from carac where idV = '354' intersect select code from carac where idV = '952')"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "idV = 354 AND idV = 952 : vide",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV = 354 AND C.idV = 952"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "IN (354,952) : union au lieu d'intersection",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV IN (354, 952)"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "HAVING COUNT(*) = 2 sans filtre idV",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY libelle HAVING COUNT(*) = 2"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "libelle non groupé",
+   "sql": "SELECT libelle, C.code FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV IN (354, 952) GROUP BY C.code HAVING COUNT(*) = 2"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "INTERSECT avec colonnes différentes",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON C.code = O.code WHERE idV = 354 INTERSECT SELECT code FROM Carac WHERE idV = 952"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT libelle FROM OptionV WHERE code = (SELECT code FROM Carac WHERE idV = 354)"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "parenthèse manquante",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE idV = 354 INTERSECT SELECT code FROM Carac WHERE idV = 952"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV IN (SELECT idV FROM Voyage MINUS SELECT idV FROM Reservation)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT V.idV, V.villeArr, V.paysArr FROM Voyage V WHERE NOT EXISTS (SELECT * FROM Reservation R WHERE R.idV = V.idV)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "NOT IN (idV non nul dans Reservation)",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV NOT IN (SELECT idV FROM Reservation)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "LEFT OUTER JOIN + IS NULL",
+   "sql": "SELECT V.idV, V.villeArr, V.paysArr FROM Voyage V LEFT OUTER JOIN Reservation R ON V.idV = R.idV WHERE R.idV IS NULL"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "EXCEPT",
+   "sql": "select idV, villeArr, paysArr from voyage where idV in (select idV from voyage except select idV from reservation)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "<> ALL",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage V WHERE V.idV <> ALL (SELECT idV FROM Reservation)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "NOT IN sur Planning au lieu de Reservation",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV NOT IN (SELECT idV FROM Planning)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "jointure interne + <>",
+   "sql": "SELECT V.idV, villeArr, paysArr FROM Voyage V, Reservation R WHERE V.idV <> R.idV"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT V.idV, villeArr, paysArr FROM Voyage V LEFT JOIN Reservation R ON V.idV = R.idV WHERE R.idV = NULL"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "idV ambigu dans SELECT",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage V LEFT JOIN Reservation R ON V.idV = R.idV WHERE R.idV IS NULL"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé : vide",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE NOT EXISTS (SELECT * FROM Reservation)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "INNER JOIN au lieu de LEFT : vide",
+   "sql": "SELECT V.idV, villeArr, paysArr FROM Voyage V INNER JOIN Reservation R ON V.idV = R.idV WHERE R.idV IS NULL"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "MINUS avec colonnes différentes",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage MINUS SELECT idV FROM Reservation"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "NOT IN avec NULL dans la sous-requête (colonne nullable)",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV NOT IN (SELECT dateRes FROM Reservation)"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "UNION de deux jointures",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV = 354 AND (C.prix = 0 OR C.prix IS NULL) UNION SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV = 952 AND C.prix > 0"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "UNION ALL (pas de doublon possible ici si libellés distincts?)",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE idV = 354 AND NVL(prix, 0) = 0) UNION ALL SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE idV = 952 AND prix <> 0)"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "OR dans une seule jointure",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O, Carac C WHERE O.code = C.code AND ((C.idV = 354 AND (C.prix IS NULL OR C.prix = 0)) OR (C.idV = 952 AND C.prix != 0))"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "COALESCE et <> 0 / > 0",
+   "sql": "select distinct libelle from optionv o inner join carac c on o.code = c.code where (c.idV = 354 and coalesce(c.prix,0) = 0) or (c.idV = 952 and c.prix > 0)"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "EXISTS avec OR",
+   "sql": "SELECT libelle FROM OptionV O WHERE EXISTS (SELECT 1 FROM Carac C WHERE C.code = O.code AND ((C.idV = 354 AND NVL(C.prix,0) = 0) OR (C.idV = 952 AND C.prix > 0)))"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "oubli des prix NULL côté gratuit",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV = 354 AND C.prix = 0 UNION SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV = 952 AND C.prix <> 0"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "prix <> 0 écarte les NULL côté 354 (condition globale) et AND au lieu de OR",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV = 354 AND C.idV = 952 AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "deux colonnes d'un côté de l'UNION",
+   "sql": "SELECT libelle, code FROM OptionV UNION SELECT libelle FROM OptionV"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "types incompatibles (libelle UNION code)",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE idV = 354) UNION SELECT code FROM Carac WHERE idV = 952"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "payantes = prix > 0 sur 354 aussi",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.idV IN (354, 952) AND C.prix > 0"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "ORDER BY avant UNION",
+   "sql": "SELECT libelle FROM OptionV ORDER BY libelle UNION SELECT libelle FROM OptionV WHERE code = 10"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "IFNULL",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE (C.idV = 354 AND IFNULL(C.prix,0) = 0) OR (C.idV = 952 AND C.prix <> 0)"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "deux IN sur sous-requêtes imbriquées",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV IN (SELECT idV FROM Carac C JOIN OptionV O ON C.code = O.code WHERE libelle = 'VISITE GUIDEE') AND idV IN (SELECT idV FROM Carac C JOIN OptionV O ON C.code = O.code WHERE libelle = 'PISCINE')"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "deux EXISTS",
+   "sql": "SELECT V.idV, V.villeArr, V.paysArr FROM Voyage V WHERE EXISTS (SELECT * FROM Carac C, OptionV O WHERE C.idV = V.idV AND C.code = O.code AND O.libelle = 'VISITE GUIDEE') AND EXISTS (SELECT * FROM Carac C, OptionV O WHERE C.idV = V.idV AND C.code = O.code AND O.libelle = 'PISCINE')"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "GROUP BY / HAVING COUNT(DISTINCT libelle)=2",
+   "sql": "SELECT V.idV, V.villeArr, V.paysArr FROM Voyage V JOIN Carac C ON V.idV = C.idV JOIN OptionV O ON O.code = C.code WHERE O.libelle IN ('VISITE GUIDEE', 'PISCINE') GROUP BY V.idV, V.villeArr, V.paysArr HAVING COUNT(DISTINCT O.libelle) = 2"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "codes en dur (10 et 12)",
+   "sql": "SELECT DISTINCT V.idV, villeArr, paysArr FROM Voyage V, Carac C1, Carac C2 WHERE V.idV = C1.idV AND V.idV = C2.idV AND C1.code = 10 AND C2.code = 12"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "JOIN ON auto-jointure Carac",
+   "sql": "SELECT DISTINCT V.idV, V.villeArr, V.paysArr FROM Voyage V INNER JOIN Carac C1 ON C1.idV = V.idV INNER JOIN Carac C2 ON C2.idV = V.idV INNER JOIN OptionV O1 ON O1.code = C1.code INNER JOIN OptionV O2 ON O2.code = C2.code WHERE O1.libelle = 'VISITE GUIDEE' AND O2.libelle = 'PISCINE'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "libelle = A AND libelle = B sur une seule ligne : vide",
+   "sql": "SELECT V.idV, villeArr, paysArr FROM Voyage V JOIN Carac C ON V.idV = C.idV JOIN OptionV O ON C.code = O.code WHERE libelle = 'VISITE GUIDEE' AND libelle = 'PISCINE'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "IN ('A','B') : ou au lieu de et",
+   "sql": "SELECT DISTINCT V.idV, villeArr, paysArr FROM Voyage V JOIN Carac C ON V.idV = C.idV JOIN OptionV O ON C.code = O.code WHERE libelle IN ('VISITE GUIDEE', 'PISCINE')"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "GROUP BY incomplet",
+   "sql": "SELECT V.idV, villeArr, paysArr FROM Voyage V JOIN Carac C ON V.idV = C.idV JOIN OptionV O ON O.code = C.code WHERE libelle IN ('VISITE GUIDEE', 'PISCINE') GROUP BY V.idV HAVING COUNT(*) = 2"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "idV ambigu",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage V, Carac C, OptionV O WHERE V.idV = C.idV AND C.code = O.code AND libelle = 'PISCINE'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "libellé avec accent",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV IN (SELECT idV FROM Carac WHERE code IN (SELECT code FROM OptionV WHERE libelle = 'VISITE GUIDÉE')) AND idV IN (SELECT idV FROM Carac WHERE code IN (SELECT code FROM OptionV WHERE libelle = 'PISCINE'))"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "WHERE avec fonction d'agrégat",
+   "sql": "SELECT V.idV, villeArr, paysArr FROM Voyage V JOIN Carac C ON V.idV = C.idV JOIN OptionV O ON O.code = C.code WHERE COUNT(DISTINCT libelle) = 2 AND libelle IN ('VISITE GUIDEE', 'PISCINE') GROUP BY V.idV, villeArr, paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT idV, villeArr, paysArr FROM Voyage WHERE idV = (SELECT idV FROM Carac WHERE code = 10) AND idV = (SELECT idV FROM Carac WHERE code = 12)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT nom, prenom FROM Client C WHERE NOT EXISTS (SELECT * FROM Reservation R WHERE R.numCl = C.numCl)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NOT IN",
+   "sql": "select nom, prenom from client where numCl not in (select numCl from reservation)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "LEFT JOIN IS NULL",
+   "sql": "SELECT C.nom, C.prenom FROM Client C LEFT JOIN Reservation R ON C.numCl = R.numCl WHERE R.numCl IS NULL"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "MINUS puis IN",
+   "sql": "SELECT nom, prenom FROM Client WHERE numCl IN (SELECT numCl FROM Client MINUS SELECT numCl FROM Reservation)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "<> ALL, ORDER BY nom",
+   "sql": "SELECT nom, prenom FROM Client WHERE numCl <> ALL (SELECT numCl FROM Reservation) ORDER BY nom"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NOT IN avec DISTINCT, NOT NULL explicite",
+   "sql": "SELECT nom, prenom FROM Client WHERE numCl NOT IN (SELECT DISTINCT numCl FROM Reservation WHERE numCl IS NOT NULL)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "INNER JOIN avec <> : produit presque cartésien",
+   "sql": "SELECT DISTINCT nom, prenom FROM Client C, Reservation R WHERE C.numCl <> R.numCl"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT nom, prenom FROM Client C LEFT JOIN Reservation R ON C.numCl = R.numCl WHERE R.numCl = NULL"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "NOT EXISTS non qualifié : numCl = numCl toujours vrai",
+   "sql": "SELECT nom, prenom FROM Client WHERE NOT EXISTS (SELECT * FROM Reservation WHERE numCl = numCl)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "mauvaise colonne dans le NOT IN",
+   "sql": "SELECT nom, prenom FROM Client WHERE numCl NOT IN (SELECT idV FROM Reservation)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT nom, prenom FROM Client WHERE numCl = (SELECT numCl FROM Reservation)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "virgule oubliée : alias au lieu de 2e colonne",
+   "sql": "SELECT nom prenom FROM Client WHERE numCl NOT IN (SELECT numCl FROM Reservation)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "INNER JOIN : clients avec réservation",
+   "sql": "SELECT DISTINCT nom, prenom FROM Client C INNER JOIN Reservation R ON C.numCl = R.numCl"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "NOT IN sur colonne ayant des NULL (adresse vs sous-requête)",
+   "sql": "SELECT nom, prenom FROM Client WHERE adresse NOT IN (SELECT adresse FROM Client WHERE ville = 'PARIS')"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "ADD avec parenthèses, minuscules, DESCRIBE",
+   "sql": "alter table Planning add (tarifEnf number(6,2));\nalter table Reservation add (nbEnf number(2,0));\nDESCRIBE Planning;\nDESCRIBE Reservation;"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "ADD sans parenthèses",
+   "sql": "ALTER TABLE Planning ADD tarifEnf NUMBER(6,2);\nALTER TABLE Reservation ADD nbEnf NUMBER(2,0);"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "NUMBER(2) équivalent à NUMBER(2,0), COMMIT",
+   "sql": "ALTER TABLE Planning ADD (tarifEnf NUMBER(6,2));\nALTER TABLE Reservation ADD (nbEnf NUMBER(2));\nCOMMIT;"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "DEFAULT NULL explicite",
+   "sql": "ALTER TABLE Planning ADD tarifEnf NUMBER(6,2) DEFAULT NULL;\nALTER TABLE Reservation ADD nbEnf NUMBER(2,0) DEFAULT NULL;"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "DECIMAL et NUMERIC (synonymes ANSI acceptés par Oracle)",
+   "sql": "ALTER TABLE Planning ADD (tarifEnf DECIMAL(6,2));\nALTER TABLE Reservation ADD (nbEnf NUMERIC(2,0));"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "ADD COLUMN (MySQL/PostgreSQL)",
+   "sql": "ALTER TABLE Planning ADD COLUMN tarifEnf NUMBER(6,2);\nALTER TABLE Reservation ADD COLUMN nbEnf NUMBER(2,0);"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "types INT / FLOAT",
+   "sql": "ALTER TABLE Planning ADD (tarifEnf FLOAT(6,2));\nALTER TABLE Reservation ADD (nbEnf INT(2));"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "une seule des deux tables modifiée",
+   "sql": "ALTER TABLE Planning ADD (tarifEnf NUMBER(6,2));"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "deux colonnes dans un même ALTER sur deux tables",
+   "sql": "ALTER TABLE Planning, Reservation ADD (tarifEnf NUMBER(6,2), nbEnf NUMBER(2,0));"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "nom de colonne différent de l'énoncé",
+   "sql": "ALTER TABLE Planning ADD (tarifEnfant NUMBER(6,2));\nALTER TABLE Reservation ADD (nbEnfants NUMBER(2,0));"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "nbEnf NOT NULL sur table non vide",
+   "sql": "ALTER TABLE Planning ADD (tarifEnf NUMBER(6,2));\nALTER TABLE Reservation ADD (nbEnf NUMBER(2,0) NOT NULL);"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "type NUMBER(6.2) avec un point",
+   "sql": "ALTER TABLE Planning ADD (tarifEnf NUMBER(6.2));\nALTER TABLE Reservation ADD (nbEnf NUMBER(2,0));"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "mot clé mal écrit",
+   "sql": "ALTER TABEL Planning ADD (tarifEnf NUMBER(6,2));\nALTER TABLE Reservation ADD (nbEnf NUMBER(2,0));"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "MODIFY entre parenthèses",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR2(40));"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "MODIFY sans parenthèses, minuscules",
+   "sql": "alter table optionv modify libelle varchar2(40);"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "avec DESCRIBE et COMMIT",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR2(40));\nDESCRIBE OptionV;\nCOMMIT;"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "VARCHAR (synonyme accepté)",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR(40));"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "MODIFY avec NULL explicite",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR2(40) NULL);"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "ALTER COLUMN (SQL Server)",
+   "sql": "ALTER TABLE OptionV ALTER COLUMN libelle VARCHAR2(40);"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "ALTER COLUMN ... TYPE (PostgreSQL)",
+   "sql": "ALTER TABLE OptionV ALTER COLUMN libelle TYPE VARCHAR(40);"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "MODIFY COLUMN (MySQL)",
+   "sql": "ALTER TABLE OptionV MODIFY COLUMN libelle VARCHAR2(40);"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "taille 30 au lieu de 40",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR2(30));"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "réduction de la taille à 10 (données plus longues)",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR2(10));"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "type TEXT",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle TEXT);"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "mauvaise table",
+   "sql": "ALTER TABLE Voyage MODIFY (libelle VARCHAR2(40));"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "nom de table Option inexistant (mot réservé)",
+   "sql": "ALTER TABLE Option MODIFY (libelle VARCHAR2(40));"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "VARCHAR2 sans taille",
+   "sql": "ALTER TABLE OptionV MODIFY (libelle VARCHAR2);"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "CHECK IN, comme le corrigé, nom de contrainte court",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_categ CHECK (categorie IN ('PRIVILEGIE', 'BON'));\nINSERT INTO Client (numCl, nom, prenom, adresse, cp, ville, categorie) VALUES (666, 'MARTIN NEVOT', 'MICKAEL', '1 IMPASSE DES DRAGONS', '13600', 'CEYRESTE', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "CHECK avec OR",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_client_cat CHECK (categorie = 'PRIVILEGIE' OR categorie = 'BON');\nINSERT INTO Client VALUES (666, 'MARTIN', 'MICKAEL', '1 IMPASSE DES DRAGONS', '13600', 'CEYRESTE', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "CHECK sans nom",
+   "sql": "alter table Client add check (categorie in ('BON','PRIVILEGIE'));\ninsert into Client (numCl, nom, prenom, categorie) values (666, 'MARTIN', 'MICKAEL', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "CHECK avec IS NULL explicite",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_Client_categorie CHECK (categorie IS NULL OR categorie IN ('PRIVILEGIE', 'BON'));\nINSERT INTO Client (numCl, nom, prenom, adresse, cp, ville, categorie) VALUES (666, 'MARTIN NEVOT', 'MICKAEL', '1 IMPASSE DES DRAGONS', '13600', 'CEYRESTE', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "insertion invalide + ROLLBACK",
+   "sql": "ALTER TABLE Client ADD (CONSTRAINT ck_cat CHECK (categorie IN ('PRIVILEGIE', 'BON')));\nINSERT INTO Client (numCl, nom, prenom, categorie) VALUES (667, 'DUPONT', 'LEA', 'MAUVAIS');\nROLLBACK;"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "CHECK trop restrictif (seulement BON) : données existantes violent",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_cat CHECK (categorie IN ('BON'));\nINSERT INTO Client (numCl, nom, prenom, adresse, cp, ville, categorie) VALUES (666, 'MARTIN NEVOT', 'MICKAEL', '1 IMPASSE DES DRAGONS', '13600', 'CEYRESTE', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "guillemets doubles",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_cat CHECK (categorie IN (\"PRIVILEGIE\", \"BON\"));\nINSERT INTO Client (numCl, nom, prenom, adresse, cp, ville, categorie) VALUES (666, 'MARTIN NEVOT', 'MICKAEL', '1 IMPASSE DES DRAGONS', '13600', 'CEYRESTE', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "CHECK sans parenthèses",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_cat CHECK categorie IN ('PRIVILEGIE', 'BON');"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "CHECK posé sur la mauvaise colonne",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_cat CHECK (ville IN ('PRIVILEGIE', 'BON'));"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "insertion valide : pas d'erreur attendue",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_cat CHECK (categorie IN ('PRIVILEGIE', 'BON'));\nINSERT INTO Client (numCl, nom, prenom, categorie) VALUES (666, 'MARTIN', 'MICKAEL', 'BON');"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "insertion incomplète : nombre de valeurs différent",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT ck_cat CHECK (categorie IN ('PRIVILEGIE', 'BON'));\nINSERT INTO Client VALUES (666, 'MARTIN', 'MICKAEL', 'MAUVAIS');"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "ALTER ... MODIFY CHECK (syntaxe inventée)",
+   "sql": "ALTER TABLE Client MODIFY categorie CHECK (categorie IN ('PRIVILEGIE', 'BON'));"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "nom de contrainte déjà pris (pk_Client)",
+   "sql": "ALTER TABLE Client ADD CONSTRAINT pk_Client CHECK (categorie IN ('PRIVILEGIE', 'BON'));"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "ENUM (MySQL)",
+   "sql": "ALTER TABLE Client MODIFY categorie ENUM('PRIVILEGIE', 'BON');"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "BETWEEN comme le corrigé",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 3 AND 5);\nINSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "IN (3,4,5)",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_nbEtoiles CHECK (nbEtoiles IN (3, 4, 5));\nINSERT INTO Voyage VALUES (667, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR', 1, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": ">= et <=",
+   "sql": "alter table voyage add constraint ck_voy_etoiles check (nbEtoiles >= 3 and nbEtoiles <= 5);\ninsert into voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) values (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 6, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "CHECK sans nom, ADD (…)",
+   "sql": "ALTER TABLE Voyage ADD (CHECK (nbEtoiles BETWEEN 3 AND 5));\nINSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "insertion invalide puis ROLLBACK",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 3 AND 5);\nINSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2, 6);\nROLLBACK;"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "BETWEEN 1 AND 5 : n'interdit pas 2",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 1 AND 5);\nINSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles, duree) VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "BETWEEN 3 AND 4 : données existantes violent",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 3 AND 4);"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "CHECK sans parenthèses",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK nbEtoiles BETWEEN 3 AND 5;"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "colonne mal orthographiée",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoile BETWEEN 3 AND 5);"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "insertion invalide pour une autre raison (duree NULL)",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 3 AND 5);\nINSERT INTO Voyage (idV, villeArr, paysArr, villeDep, hotel, nbEtoiles) VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2);"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "insertion valide (4 étoiles)",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 3 AND 5);\nINSERT INTO Voyage VALUES (666, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 4, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "insertion avec idV déjà existant (PK)",
+   "sql": "ALTER TABLE Voyage ADD CONSTRAINT ck_etoiles CHECK (nbEtoiles BETWEEN 3 AND 5);\nINSERT INTO Voyage VALUES (100, 'DUBLIN', 'IRLANDE', 'MARSEILLE', 'TEMPLE BAR HOTEL', 2, 6);"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "MODIFY CHECK inventé",
+   "sql": "ALTER TABLE Voyage MODIFY nbEtoiles CHECK (nbEtoiles BETWEEN 3 AND 5);"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "contraintes en fin de table",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0),\n  CONSTRAINT pk_capacite PRIMARY KEY (hotel, typeC),\n  CONSTRAINT ck_capacite_typec CHECK (typeC IN ('SIMPLE', 'DOUBLE', 'DOUBLE LUXE', 'SUITE', 'SUITE JUNIOR', 'SUITE PRESTIGE'))\n);"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "CHECK en ligne, PK sans nom, minuscules",
+   "sql": "create table capacite (\n  hotel varchar2(20),\n  typeC varchar2(15) check (typeC in ('SIMPLE', 'DOUBLE', 'DOUBLE LUXE', 'SUITE', 'SUITE JUNIOR', 'SUITE PRESTIGE')),\n  nbCh number(3,0),\n  primary key (hotel, typeC)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "PK nommée en fin, CHECK avec OR",
+   "sql": "CREATE TABLE Capacite (\n hotel VARCHAR2(20) NOT NULL,\n typeC VARCHAR2(15) NOT NULL,\n nbCh NUMBER(3),\n CONSTRAINT pk_Capacite PRIMARY KEY (hotel, typeC),\n CONSTRAINT ck_typeC CHECK (typeC = 'SIMPLE' OR typeC = 'DOUBLE' OR typeC = 'DOUBLE LUXE' OR typeC = 'SUITE' OR typeC = 'SUITE JUNIOR' OR typeC = 'SUITE PRESTIGE')\n);"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "avec DESCRIBE, DROP préalable",
+   "sql": "DROP TABLE Capacite PURGE;\nCREATE TABLE Capacite (hotel VARCHAR2(20), typeC VARCHAR2(15), nbCh NUMBER(3,0), CONSTRAINT pk_Capacite PRIMARY KEY (hotel, typeC), CONSTRAINT ck_Capacite_typeC CHECK (typeC IN ('SIMPLE', 'DOUBLE', 'DOUBLE LUXE', 'SUITE', 'SUITE JUNIOR', 'SUITE PRESTIGE')));\nDESCRIBE Capacite;"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "CREATE puis ALTER ADD CONSTRAINT",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0)\n);\nALTER TABLE Capacite ADD CONSTRAINT pk_capacite PRIMARY KEY (hotel, typeC);\nALTER TABLE Capacite ADD CONSTRAINT ck_capacite CHECK (typeC IN ('SIMPLE', 'DOUBLE', 'DOUBLE LUXE', 'SUITE', 'SUITE JUNIOR', 'SUITE PRESTIGE'));"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "oubli du CHECK sur typeC",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0),\n  CONSTRAINT pk_Capacite PRIMARY KEY (hotel, typeC)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "clé primaire seulement sur hotel",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20) PRIMARY KEY,\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0),\n  CONSTRAINT ck_Capacite_typeC CHECK (typeC IN ('SIMPLE', 'DOUBLE', 'DOUBLE LUXE', 'SUITE', 'SUITE JUNIOR', 'SUITE PRESTIGE'))\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "deux PRIMARY KEY en ligne",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20) PRIMARY KEY,\n  typeC VARCHAR2(15) PRIMARY KEY,\n  nbCh NUMBER(3,0)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "types MySQL/standard : VARCHAR sans taille, INT",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2,\n  typeC VARCHAR2,\n  nbCh INT,\n  PRIMARY KEY (hotel, typeC)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "TEXT / BOOLEAN",
+   "sql": "CREATE TABLE Capacite (\n  hotel TEXT,\n  typeC TEXT,\n  nbCh BOOLEAN,\n  PRIMARY KEY (hotel, typeC)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "clé étrangère vers Voyage(hotel) non unique",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0),\n  CONSTRAINT pk_Capacite PRIMARY KEY (hotel, typeC),\n  CONSTRAINT fk_Capacite_Voyage FOREIGN KEY (hotel) REFERENCES Voyage(hotel)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "virgule en trop avant la parenthèse fermante",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0),\n  PRIMARY KEY (hotel, typeC),\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "DEFAULT avant le type",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh DEFAULT 0 NUMBER(3,0),\n  PRIMARY KEY (hotel, typeC)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "CHECK avec guillemets doubles",
+   "sql": "CREATE TABLE Capacite (\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15) CHECK (typeC IN (\"SIMPLE\", \"DOUBLE\", \"SUITE\")),\n  nbCh NUMBER(3,0),\n  PRIMARY KEY (hotel, typeC)\n);"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "nom de colonne inversé / AUTO_INCREMENT",
+   "sql": "CREATE TABLE Capacite (\n  id NUMBER(3,0) AUTO_INCREMENT,\n  hotel VARCHAR2(20),\n  typeC VARCHAR2(15),\n  nbCh NUMBER(3,0),\n  PRIMARY KEY (id)\n);"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "= (SELECT ...) car nom/prénom unique",
+   "sql": "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2103;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = (SELECT numCl FROM Client WHERE nom = 'JAROLIM' AND prenom = 'THOMAS');\nCOMMIT;"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "IN, comme le corrigé, minuscules",
+   "sql": "update reservation set nbEnf = 2 where numCl = 2103;\nupdate reservation set nbEnf = 1 where numCl in (select numCl from client where nom = 'JAROLIM' and prenom = 'THOMAS');"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "numCl 2111 en dur, avec vérification",
+   "sql": "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2103;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = 2111;\nSELECT * FROM Reservation WHERE numCl IN (2103, 2111);\nCOMMIT;"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "UPDATE Reservation R SET R.nbEnf = 2 WHERE R.numCl = 2103;\nUPDATE Reservation R SET R.nbEnf = 1 WHERE EXISTS (SELECT 1 FROM Client C WHERE C.numCl = R.numCl AND C.nom = 'JAROLIM' AND C.prenom = 'THOMAS');"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "un seul UPDATE avec CASE",
+   "sql": "UPDATE Reservation SET nbEnf = CASE numCl WHEN 2103 THEN 2 ELSE 1 END WHERE numCl IN (2103, (SELECT numCl FROM Client WHERE nom = 'JAROLIM' AND prenom = 'THOMAS'));"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "nom du client cherché dans Reservation",
+   "sql": "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2103;\nUPDATE Reservation SET nbEnf = 1 WHERE nom = 'JAROLIM' AND prenom = 'THOMAS';"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "UPDATE sans WHERE",
+   "sql": "UPDATE Reservation SET nbEnf = 2;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = 2111;"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes (clients de Marseille)",
+   "sql": "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2103;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = (SELECT numCl FROM Client WHERE ville = 'MARSEILLE');"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "syntaxe UPDATE ... JOIN (MySQL)",
+   "sql": "UPDATE Reservation R INNER JOIN Client C ON R.numCl = C.numCl SET R.nbEnf = 1 WHERE C.nom = 'JAROLIM';"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "nbEnf entre guillemets texte",
+   "sql": "UPDATE Reservation SET nbEnf = 'deux' WHERE numCl = 2103;"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "SET avec AND au lieu de virgule / deux colonnes",
+   "sql": "UPDATE Reservation SET nbEnf = 2 AND nbPers = 4 WHERE numCl = 2103;"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "mauvais numéro de client",
+   "sql": "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2013;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = 2111;"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "ROLLBACK final : rien conservé",
+   "sql": "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2103;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = 2111;\nROLLBACK;"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "mise à jour de la table Client",
+   "sql": "UPDATE Client SET nbEnf = 2 WHERE numCl = 2103;"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "/ 2, comme le corrigé",
+   "sql": "UPDATE Planning SET tarifEnf = tarif / 2;"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "* 0.5 avec COMMIT",
+   "sql": "UPDATE Planning SET tarifEnf = tarif * 0.5;\nCOMMIT;"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "alias et préfixe",
+   "sql": "UPDATE Planning P SET P.tarifEnf = P.tarif / 2;"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "WHERE 1=1, minuscules",
+   "sql": "update planning set tarifEnf = tarif/2 where tarif is not null;"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "ROUND(…,2)",
+   "sql": "UPDATE Planning SET tarifEnf = ROUND(tarif / 2, 2);"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "sous-requête corrélée",
+   "sql": "UPDATE Planning P SET tarifEnf = (SELECT P2.tarif / 2 FROM Planning P2 WHERE P2.idV = P.idV AND P2.dateDep = P.dateDep);"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "écrase tarif au lieu de tarifEnf",
+   "sql": "UPDATE Planning SET tarif = tarif / 2;"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "TRUNC : valeurs fausses pour tarifs impairs",
+   "sql": "UPDATE Planning SET tarifEnf = TRUNC(tarif / 2);"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "WHERE partiel (un seul voyage)",
+   "sql": "UPDATE Planning SET tarifEnf = tarif / 2 WHERE idV = 100;"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "SET oublié",
+   "sql": "UPDATE Planning tarifEnf = tarif / 2;"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "virgule en trop",
+   "sql": "UPDATE Planning SET tarifEnf = tarif / 2, ;"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "== (autre langage)",
+   "sql": "UPDATE Planning SET tarifEnf == tarif / 2;"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "pourcentage",
+   "sql": "UPDATE Planning SET tarifEnf = tarif - 50%;"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "ROLLBACK final",
+   "sql": "UPDATE Planning SET tarifEnf = tarif / 2;\nROLLBACK;"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "12 INSERT avec colonnes",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('BAMBURI', 'DOUBLE', 150);\nCOMMIT;"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "12 INSERT sans liste de colonnes, minuscules",
+   "sql": "insert into Capacite values ('ANTIQUE', 'SIMPLE', 10);\ninsert into Capacite values ('ANTIQUE', 'DOUBLE', 75);\ninsert into Capacite values ('ANTIQUE', 'DOUBLE LUXE', 12);\ninsert into Capacite values ('ANTIQUE', 'SUITE', 5);\ninsert into Capacite values ('ELIAS BEACH', 'DOUBLE', 83);\ninsert into Capacite values ('ELIAS BEACH', 'SUITE', 27);\ninsert into Capacite values ('OLD BRIDGE', 'SIMPLE', 25);\ninsert into Capacite values ('OLD BRIDGE', 'DOUBLE', 75);\ninsert into Capacite values ('SAFARI JAMBO', 'SIMPLE', 32);\ninsert into Capacite values ('SAFARI JAMBO', 'DOUBLE', 100);\ninsert into Capacite values ('TRANSATLANTIQUE', 'DOUBLE', 200);\ninsert into Capacite values ('BAMBURI', 'DOUBLE', 150);"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "INSERT ALL",
+   "sql": "INSERT ALL\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200)\n  INTO Capacite (hotel, typeC, nbCh) VALUES ('BAMBURI', 'DOUBLE', 150)\nSELECT * FROM dual;\nCOMMIT;"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "INSERT … SELECT … FROM dual UNION ALL",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh)\nSELECT 'ANTIQUE', 'SIMPLE', 10 FROM dual\nUNION ALL\nSELECT 'ANTIQUE', 'DOUBLE', 75 FROM dual\nUNION ALL\nSELECT 'ANTIQUE', 'DOUBLE LUXE', 12 FROM dual\nUNION ALL\nSELECT 'ANTIQUE', 'SUITE', 5 FROM dual\nUNION ALL\nSELECT 'ELIAS BEACH', 'DOUBLE', 83 FROM dual\nUNION ALL\nSELECT 'ELIAS BEACH', 'SUITE', 27 FROM dual\nUNION ALL\nSELECT 'OLD BRIDGE', 'SIMPLE', 25 FROM dual\nUNION ALL\nSELECT 'OLD BRIDGE', 'DOUBLE', 75 FROM dual\nUNION ALL\nSELECT 'SAFARI JAMBO', 'SIMPLE', 32 FROM dual\nUNION ALL\nSELECT 'SAFARI JAMBO', 'DOUBLE', 100 FROM dual\nUNION ALL\nSELECT 'TRANSATLANTIQUE', 'DOUBLE', 200 FROM dual\nUNION ALL\nSELECT 'BAMBURI', 'DOUBLE', 150 FROM dual;"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "valeurs numériques entre quotes (conversion implicite)",
+   "sql": "INSERT INTO Capacite VALUES ('ANTIQUE', 'SIMPLE', '10');\nINSERT INTO Capacite VALUES ('ANTIQUE', 'DOUBLE', '75');\nINSERT INTO Capacite VALUES ('ANTIQUE', 'DOUBLE LUXE', '12');\nINSERT INTO Capacite VALUES ('ANTIQUE', 'SUITE', '5');\nINSERT INTO Capacite VALUES ('ELIAS BEACH', 'DOUBLE', '83');\nINSERT INTO Capacite VALUES ('ELIAS BEACH', 'SUITE', '27');\nINSERT INTO Capacite VALUES ('OLD BRIDGE', 'SIMPLE', '25');\nINSERT INTO Capacite VALUES ('OLD BRIDGE', 'DOUBLE', '75');\nINSERT INTO Capacite VALUES ('SAFARI JAMBO', 'SIMPLE', '32');\nINSERT INTO Capacite VALUES ('SAFARI JAMBO', 'DOUBLE', '100');\nINSERT INTO Capacite VALUES ('TRANSATLANTIQUE', 'DOUBLE', '200');\nINSERT INTO Capacite VALUES ('BAMBURI', 'DOUBLE', '150');\nCOMMIT;"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "ordre de colonnes inversé dans la liste",
+   "sql": "INSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('SIMPLE', 'ANTIQUE', 10);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE', 'ANTIQUE', 75);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE LUXE', 'ANTIQUE', 12);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('SUITE', 'ANTIQUE', 5);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE', 'ELIAS BEACH', 83);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('SUITE', 'ELIAS BEACH', 27);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('SIMPLE', 'OLD BRIDGE', 25);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE', 'OLD BRIDGE', 75);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('SIMPLE', 'SAFARI JAMBO', 32);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE', 'SAFARI JAMBO', 100);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE', 'TRANSATLANTIQUE', 200);\nINSERT INTO Capacite (typeC, hotel, nbCh) VALUES ('DOUBLE', 'BAMBURI', 150);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "insertion multi-lignes MySQL",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES\n('ANTIQUE', 'SIMPLE', 10),\n('ANTIQUE', 'DOUBLE', 75),\n('ANTIQUE', 'DOUBLE LUXE', 12),\n('ANTIQUE', 'SUITE', 5),\n('ELIAS BEACH', 'DOUBLE', 83),\n('ELIAS BEACH', 'SUITE', 27),\n('OLD BRIDGE', 'SIMPLE', 25),\n('OLD BRIDGE', 'DOUBLE', 75),\n('SAFARI JAMBO', 'SIMPLE', 32),\n('SAFARI JAMBO', 'DOUBLE', 100),\n('TRANSATLANTIQUE', 'DOUBLE', 200),\n('BAMBURI', 'DOUBLE', 150);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "une ligne manquante (11 lignes)",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "doublon ANTIQUE/SIMPLE : violation de PK",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('BAMBURI', 'DOUBLE', 150);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "typeC hors domaine DOUBLE-LUXE : violation du CHECK",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE-LUXE', 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('BAMBURI', 'DOUBLE', 150);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "minuscules dans les valeurs de texte (Antique, Simple)",
+   "sql": "INSERT INTO Capacite VALUES ('Antique', 'Simple', 10);\nINSERT INTO Capacite VALUES ('Antique', 'Double', 75);\nINSERT INTO Capacite VALUES ('Antique', 'Double luxe', 12);\nINSERT INTO Capacite VALUES ('Antique', 'Suite', 5);\nINSERT INTO Capacite VALUES ('Elias beach', 'Double', 83);\nINSERT INTO Capacite VALUES ('Elias beach', 'Suite', 27);\nINSERT INTO Capacite VALUES ('Old bridge', 'Simple', 25);\nINSERT INTO Capacite VALUES ('Old bridge', 'Double', 75);\nINSERT INTO Capacite VALUES ('Safari jambo', 'Simple', 32);\nINSERT INTO Capacite VALUES ('Safari jambo', 'Double', 100);\nINSERT INTO Capacite VALUES ('Transatlantique', 'Double', 200);\nINSERT INTO Capacite VALUES ('Bamburi', 'Double', 150);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "valeurs dans le mauvais ordre : conversion impossible",
+   "sql": "INSERT INTO Capacite VALUES (10, 'ANTIQUE', 'SIMPLE');\nINSERT INTO Capacite VALUES (75, 'ANTIQUE', 'DOUBLE');\nINSERT INTO Capacite VALUES (12, 'ANTIQUE', 'DOUBLE LUXE');\nINSERT INTO Capacite VALUES (5, 'ANTIQUE', 'SUITE');\nINSERT INTO Capacite VALUES (83, 'ELIAS BEACH', 'DOUBLE');\nINSERT INTO Capacite VALUES (27, 'ELIAS BEACH', 'SUITE');\nINSERT INTO Capacite VALUES (25, 'OLD BRIDGE', 'SIMPLE');\nINSERT INTO Capacite VALUES (75, 'OLD BRIDGE', 'DOUBLE');\nINSERT INTO Capacite VALUES (32, 'SAFARI JAMBO', 'SIMPLE');\nINSERT INTO Capacite VALUES (100, 'SAFARI JAMBO', 'DOUBLE');\nINSERT INTO Capacite VALUES (200, 'TRANSATLANTIQUE', 'DOUBLE');\nINSERT INTO Capacite VALUES (150, 'BAMBURI', 'DOUBLE');"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "guillemets doubles",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"ANTIQUE\", \"SIMPLE\", 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"ANTIQUE\", \"DOUBLE\", 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"ANTIQUE\", \"DOUBLE LUXE\", 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"ANTIQUE\", \"SUITE\", 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"ELIAS BEACH\", \"DOUBLE\", 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"ELIAS BEACH\", \"SUITE\", 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"OLD BRIDGE\", \"SIMPLE\", 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"OLD BRIDGE\", \"DOUBLE\", 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"SAFARI JAMBO\", \"SIMPLE\", 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"SAFARI JAMBO\", \"DOUBLE\", 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"TRANSATLANTIQUE\", \"DOUBLE\", 200);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES (\"BAMBURI\", \"DOUBLE\", 150);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "INTO oublié",
+   "sql": "INSERT Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);\nINSERT Capacite (hotel, typeC, nbCh) VALUES ('BAMBURI', 'DOUBLE', 150);"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "ROLLBACK final",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('BAMBURI', 'DOUBLE', 150);\nROLLBACK;"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "nbCh hors NUMBER(3,0) : 1000",
+   "sql": "INSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SIMPLE', 10);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'DOUBLE LUXE', 12);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ANTIQUE', 'SUITE', 5);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'DOUBLE', 83);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('ELIAS BEACH', 'SUITE', 27);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'SIMPLE', 25);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('OLD BRIDGE', 'DOUBLE', 75);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'SIMPLE', 32);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('SAFARI JAMBO', 'DOUBLE', 100);\nINSERT INTO Capacite (hotel, typeC, nbCh) VALUES ('TRANSATLANTIQUE', 'DOUBLE', 200);\nINSERT INTO Capacite VALUES ('BAMBURI', 'DOUBLE', 1500);"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CREATE TABLE complet, PK en fin",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0),\n  CONSTRAINT pk_AncienneReservation PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "PK sans nom, minuscules",
+   "sql": "create table AncienneReservation (\n  numCl number(6), idV number(6), dateDep date, nbPers number(2), dateArch date, nbEnf number(2),\n  primary key (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "dateArch DEFAULT SYSDATE",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE DEFAULT SYSDATE,\n  nbEnf NUMBER(2,0),\n  CONSTRAINT pk_ancres PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CTAS vide puis ALTER PK",
+   "sql": "CREATE TABLE AncienneReservation AS SELECT numCl, idV, dateDep, nbPers, dateRes AS dateArch, CAST(NULL AS NUMBER(2,0)) AS nbEnf FROM Reservation WHERE 1 = 0;\nALTER TABLE AncienneReservation ADD CONSTRAINT pk_AncienneReservation PRIMARY KEY (numCl, idV, dateDep);"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CREATE puis ALTER ADD PRIMARY KEY",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0)\n);\nALTER TABLE AncienneReservation ADD PRIMARY KEY (numCl, idV, dateDep);\nDESCRIBE AncienneReservation;"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "dateArch placée à la fin (ordre des colonnes faux)",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  nbEnf NUMBER(2,0),\n  dateArch DATE,\n  CONSTRAINT pk_ancres PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "nbEnf oublié",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  CONSTRAINT pk_ancres PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "PK incomplète (numCl seul)",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0),\n  CONSTRAINT pk_ancres PRIMARY KEY (numCl)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "pas de clé primaire",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "dateArch en VARCHAR2",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0), idV NUMBER(6,0), dateDep DATE, nbPers NUMBER(2,0), dateArch VARCHAR2(10), nbEnf NUMBER(2,0),\n  CONSTRAINT pk_ancres PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "types MySQL INT et DATETIME",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl INT, idV INT, dateDep DATETIME, nbPers INT, dateArch DATETIME, nbEnf INT,\n  PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "DEFAULT après NOT NULL",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0), idV NUMBER(6,0), dateDep DATE, nbPers NUMBER(2,0),\n  dateArch DATE NOT NULL DEFAULT SYSDATE,\n  nbEnf NUMBER(2,0),\n  PRIMARY KEY (numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "clé étrangère vers Reservation (les lignes y seront supprimées)",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0),\n  CONSTRAINT pk_ancres PRIMARY KEY (numCl, idV, dateDep),\n  CONSTRAINT fk_ancres FOREIGN KEY (numCl, idV, dateDep) REFERENCES Reservation(numCl, idV, dateDep)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "clé étrangère vers Client(nom) non unique seul",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0),\n  PRIMARY KEY (numCl, idV, dateDep),\n  FOREIGN KEY (numCl) REFERENCES Client(nom)\n);"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "parenthèse fermante manquante",
+   "sql": "CREATE TABLE AncienneReservation (\n  numCl NUMBER(6,0),\n  idV NUMBER(6,0),\n  dateDep DATE,\n  nbPers NUMBER(2,0),\n  dateArch DATE,\n  nbEnf NUMBER(2,0),\n  PRIMARY KEY (numCl, idV, dateDep)\n;"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "INSERT SELECT, DELETE, COMMIT, TO_DATE format FR",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nDELETE FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "liste de colonnes, littéral DATE, TRUNC(SYSDATE)",
+   "sql": "INSERT INTO AncienneReservation (numCl, idV, dateDep, nbPers, dateArch, nbEnf)\nSELECT numCl, idV, dateDep, nbPers, TRUNC(SYSDATE), nbEnf FROM Reservation WHERE dateRes < DATE '2004-01-01';\nDELETE FROM Reservation WHERE dateRes < DATE '2004-01-01';\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "SAVEPOINT puis COMMIT",
+   "sql": "SAVEPOINT avant_archivage;\ninsert into AncienneReservation select numCl, idV, dateDep, nbPers, sysdate, nbEnf from Reservation where dateRes < to_date('2004-01-01', 'YYYY-MM-DD');\ndelete from Reservation where dateRes < to_date('2004-01-01', 'YYYY-MM-DD');\ncommit;"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "SET TRANSACTION, CURRENT_DATE, EXTRACT",
+   "sql": "SET TRANSACTION READ WRITE;\nINSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, CURRENT_DATE, nbEnf FROM Reservation WHERE EXTRACT(YEAR FROM dateRes) < 2004;\nDELETE FROM Reservation WHERE EXTRACT(YEAR FROM dateRes) < 2004;\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "DELETE via IN sur les clés archivées, TO_CHAR",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE TO_CHAR(dateRes, 'YYYY') < '2004';\nDELETE FROM Reservation WHERE (numCl, idV, dateDep) IN (SELECT numCl, idV, dateDep FROM AncienneReservation);\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "bloc PL/SQL avec COMMIT",
+   "sql": "BEGIN\n  INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('2004-01-01','YYYY-MM-DD');\n  DELETE FROM Reservation WHERE dateRes < TO_DATE('2004-01-01','YYYY-MM-DD');\n  COMMIT;\nEND;\n/"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "DELETE avant INSERT : rien à archiver",
+   "sql": "DELETE FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nINSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "comparaison avec un texte ISO : ORA-01861",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < '2004-01-01';\nDELETE FROM Reservation WHERE dateRes < '2004-01-01';\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "texte JJ-MM-AAAA : ORA-01843",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < '01-01-2004';\nDELETE FROM Reservation WHERE dateRes < '01-01-2004';\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "ROLLBACK final : tout annulé",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nDELETE FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nROLLBACK;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "INSERT SELECT sans la date d'archivage : 5 colonnes pour 6",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nDELETE FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "NOW() / START TRANSACTION (MySQL)",
+   "sql": "START TRANSACTION;\nINSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, NOW(), nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nDELETE FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "critère sur dateDep au lieu de dateRes",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateDep < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nDELETE FROM Reservation WHERE dateDep < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "DELETE sans WHERE : toutes les réservations supprimées",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nDELETE FROM Reservation;\nCOMMIT;"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "oubli du DELETE : Reservation garde 32 lignes",
+   "sql": "INSERT INTO AncienneReservation SELECT numCl, idV, dateDep, nbPers, SYSDATE, nbEnf FROM Reservation WHERE dateRes < TO_DATE('01/01/2004', 'DD/MM/YYYY');\nCOMMIT;"
+  }
+ ]
+}

@@ -1,0 +1,1535 @@
+{
+ "td": "r2.06/td5",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "jointures avec alias, COUNT DISTINCT, colonnes qualifiées",
+   "sql": "SELECT P.numProf, P.nomProf, Et.anneeEt, COUNT(DISTINCT Et.numEt) AS nb\nFROM Professeur P\nINNER JOIN Enseigne E ON P.numProf = E.numProf\nINNER JOIN Etudiant Et ON E.numEt = Et.numEt\nGROUP BY P.numProf, P.nomProf, Et.anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "jointure prédicative, minuscules, ordre des colonnes changé",
+   "sql": "select anneeEt, p.numProf, nomProf, count(distinct e.numEt) nb_etudiants\nfrom enseigne e, professeur p, etudiant et\nwhere e.numProf = p.numProf and e.numEt = et.numEt\ngroup by anneeEt, p.numProf, nomProf"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "sous-requête DISTINCT dans FROM puis COUNT(*)",
+   "sql": "SELECT T.numProf, T.nomProf, T.anneeEt, COUNT(*) AS nbEtudiants\nFROM (SELECT DISTINCT P.numProf, P.nomProf, Et.anneeEt, Et.numEt\n      FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\n      JOIN Etudiant Et ON E.numEt = Et.numEt) T\nGROUP BY T.numProf, T.nomProf, T.anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "USING et ORDER BY",
+   "sql": "SELECT numProf, nomProf, anneeEt, COUNT(DISTINCT numEt) AS nbEt\nFROM Enseigne\nJOIN Professeur USING (numProf)\nJOIN Etudiant USING (numEt)\nGROUP BY numProf, nomProf, anneeEt\nORDER BY numProf, anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "CTE puis agrégat",
+   "sql": "WITH Couples AS (\n  SELECT DISTINCT E.numProf, E.numEt FROM Enseigne E\n)\nSELECT P.numProf, P.nomProf, Et.anneeEt, COUNT(*) AS nb\nFROM Couples C\nJOIN Professeur P ON P.numProf = C.numProf\nJOIN Etudiant Et ON Et.numEt = C.numEt\nGROUP BY P.numProf, P.nomProf, Et.anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "anneeEt absent du GROUP BY (ORA-00979)",
+   "sql": "SELECT P.numProf, nomProf, anneeEt, COUNT(DISTINCT Et.numEt)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "COUNT sans DISTINCT : compte les lignes Enseigne (un étudiant par module)",
+   "sql": "SELECT P.numProf, nomProf, anneeEt, COUNT(Et.numEt)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nGROUP BY P.numProf, nomProf, anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "numProf ambigu (ORA-00918)",
+   "sql": "SELECT numProf, nomProf, anneeEt, COUNT(DISTINCT Et.numEt)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nGROUP BY numProf, nomProf, anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "AS devant alias de table (refusé par Oracle)",
+   "sql": "SELECT P.numProf, nomProf, anneeEt, COUNT(DISTINCT Et.numEt)\nFROM Enseigne AS E JOIN Professeur AS P ON E.numProf = P.numProf\nJOIN Etudiant AS Et ON E.numEt = Et.numEt\nGROUP BY P.numProf, nomProf, anneeEt"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "COUNT(DISTINCT) OVER non supporté par Oracle (ORA-30482)",
+   "sql": "SELECT DISTINCT P.numProf, nomProf, anneeEt,\n  COUNT(DISTINCT Et.numEt) OVER (PARTITION BY P.numProf, anneeEt) AS nb\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT P.numProf, nomProf, anneeEt\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE COUNT(DISTINCT Et.numEt) > 0\nGROUP BY P.numProf, nomProf, anneeEt"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "IN + jointure, alias",
+   "sql": "SELECT P.numProf, P.nomProf, COUNT(DISTINCT E.code) AS nbModules\nFROM Professeur P\nJOIN Enseigne E ON E.numProf = P.numProf\nWHERE P.numProf IN (SELECT resp FROM Module)\nGROUP BY P.numProf, P.nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT P.numProf, nomProf, COUNT(DISTINCT E.code)\nFROM Professeur P, Enseigne E\nWHERE P.numProf = E.numProf\nAND EXISTS (SELECT 1 FROM Module M WHERE M.resp = P.numProf)\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "jointure avec Module, DISTINCT sur E.code, minuscules",
+   "sql": "select p.numprof, p.nomprof, count(distinct e.code) as nb\nfrom professeur p\ninner join module m on m.resp = p.numprof\ninner join enseigne e on e.numprof = p.numprof\ngroup by p.numprof, p.nomprof"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "sous-requête dans FROM puis jointure",
+   "sql": "SELECT P.numProf, P.nomProf, T.nb\nFROM Professeur P\nJOIN (SELECT numProf, COUNT(DISTINCT code) AS nb FROM Enseigne GROUP BY numProf) T\n  ON T.numProf = P.numProf\nWHERE P.numProf IN (SELECT resp FROM Module WHERE resp IS NOT NULL)"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "CTE des responsables",
+   "sql": "WITH Resp AS (SELECT DISTINCT resp FROM Module)\nSELECT P.numProf, P.nomProf, COUNT(DISTINCT E.code) AS nbModules\nFROM Resp R JOIN Professeur P ON P.numProf = R.resp\nJOIN Enseigne E ON E.numProf = P.numProf\nGROUP BY P.numProf, P.nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "code ambigu entre Enseigne et Module (ORA-00918)",
+   "sql": "SELECT P.numProf, nomProf, COUNT(DISTINCT code)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Module M ON P.numProf = M.resp\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "nomProf absent du GROUP BY (ORA-00979)",
+   "sql": "SELECT P.numProf, nomProf, COUNT(DISTINCT E.code)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nWHERE P.numProf IN (SELECT resp FROM Module)\nGROUP BY P.numProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "= devant une sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT P.numProf, nomProf, COUNT(DISTINCT E.code)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nWHERE P.numProf = (SELECT resp FROM Module)\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "compte les modules dont il est responsable au lieu de ceux où il enseigne (valide, faux)",
+   "sql": "SELECT P.numProf, nomProf, COUNT(M.code) AS nbModules\nFROM Professeur P JOIN Module M ON P.numProf = M.resp\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "numProf ambigu dans le SELECT (ORA-00918)",
+   "sql": "SELECT numProf, nomProf, COUNT(DISTINCT M.code)\nFROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\nJOIN Module M ON P.numProf = M.resp\nGROUP BY numProf, nomProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "AS devant alias de table",
+   "sql": "SELECT P.numProf, nomProf, COUNT(DISTINCT E.code)\nFROM Enseigne AS E, Professeur AS P\nWHERE E.numProf = P.numProf AND P.numProf IN (SELECT resp FROM Module)\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "jointure standard, alias de colonne",
+   "sql": "SELECT Et.groupeEt, AVG(N.moyTest) AS moyenne\nFROM Note N, Etudiant Et, Module M\nWHERE N.numEt = Et.numEt AND N.code = M.code\nAND M.libelle = 'CONCEPTION DE SI' AND Et.anneeEt = 2\nGROUP BY Et.groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "ROUND de la moyenne (même nombre de lignes/colonnes)",
+   "sql": "SELECT groupeEt, ROUND(AVG(moyTest), 2) AS moy_test\nFROM Etudiant\nJOIN Note USING (numEt)\nJOIN Module USING (code)\nWHERE libelle = 'CONCEPTION DE SI' AND anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "code du module trouvé par sous-requête",
+   "sql": "SELECT groupeEt, AVG(moyTest)\nFROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt\nWHERE anneeEt = 2\nAND N.code = (SELECT code FROM Module WHERE libelle = 'CONCEPTION DE SI')\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "minuscules, ORDER BY",
+   "sql": "select groupeet, avg(moytest) as moyenne\nfrom note n inner join etudiant e on n.numet = e.numet inner join module m on n.code = m.code\nwhere m.libelle = 'CONCEPTION DE SI' and e.anneeet = 2\ngroup by groupeet order by groupeet"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "fonction analytique + DISTINCT",
+   "sql": "SELECT DISTINCT Et.groupeEt, AVG(N.moyTest) OVER (PARTITION BY Et.groupeEt) AS moy\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE M.libelle = 'CONCEPTION DE SI' AND Et.anneeEt = 2"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "groupeEt sans GROUP BY (ORA-00937)",
+   "sql": "SELECT groupeEt, AVG(moyTest)\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE libelle = 'CONCEPTION DE SI' AND anneeEt = 2"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "AVG dans WHERE",
+   "sql": "SELECT groupeEt, AVG(moyTest)\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE libelle = 'CONCEPTION DE SI' AND anneeEt = 2 AND AVG(moyTest) > 10\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "guillemets doubles autour de la chaîne (ORA-00904)",
+   "sql": "SELECT groupeEt, AVG(moyTest)\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE libelle = \"CONCEPTION DE SI\" AND anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "casse de la valeur : 0 ligne (valide mais faux)",
+   "sql": "SELECT groupeEt, AVG(moyTest)\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE libelle = 'Conception de SI' AND anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "alias d'agrégat réutilisé dans HAVING (ORA-00904)",
+   "sql": "SELECT groupeEt, AVG(moyTest) AS moy\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE libelle = 'CONCEPTION DE SI' AND anneeEt = 2\nGROUP BY groupeEt\nHAVING moy > 0"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "colonne mal orthographiée (ORA-00904)",
+   "sql": "SELECT groupeEt, AVG(moyenneTest)\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nWHERE libelle = 'CONCEPTION DE SI' AND anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "numEt ambigu dans la jointure par ON sans qualifier (ORA-00918)",
+   "sql": "SELECT groupeEt, AVG(moyTest)\nFROM Note N JOIN Etudiant Et ON N.numEt = Et.numEt\nWHERE numEt IS NOT NULL AND anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "HAVING = sous-requête, exclusion de Faure dans le HAVING",
+   "sql": "SELECT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, nomProf, prenomProf\nHAVING COUNT(DISTINCT E.code) = (SELECT COUNT(DISTINCT E2.code)\n                                  FROM Enseigne E2 JOIN Professeur P2 ON E2.numProf = P2.numProf\n                                  WHERE P2.nomProf = 'FAURE' AND P2.prenomProf = 'BERNARD')\nAND NOT (nomProf = 'FAURE' AND prenomProf = 'BERNARD')"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "CTE nbModules + auto-jointure sur l'égalité",
+   "sql": "WITH NbMod AS (\n  SELECT P.numProf, P.nomProf, P.prenomProf, COUNT(DISTINCT E.code) AS nb\n  FROM Professeur P JOIN Enseigne E ON E.numProf = P.numProf\n  GROUP BY P.numProf, P.nomProf, P.prenomProf\n)\nSELECT A.numProf, A.nomProf, A.prenomProf\nFROM NbMod A, NbMod B\nWHERE B.nomProf = 'FAURE' AND B.prenomProf = 'BERNARD'\nAND A.nb = B.nb AND A.numProf <> B.numProf"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "fonction analytique : COUNT par prof dans une sous-requête",
+   "sql": "SELECT numProf, nomProf, prenomProf\nFROM (SELECT P.numProf, nomProf, prenomProf, COUNT(DISTINCT code) AS nb\n      FROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\n      GROUP BY P.numProf, nomProf, prenomProf) T\nWHERE nb = (SELECT COUNT(DISTINCT code) FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf\n            WHERE nomProf = 'FAURE' AND prenomProf = 'BERNARD')\nAND numProf NOT IN (SELECT numProf FROM Professeur WHERE nomProf = 'FAURE' AND prenomProf = 'BERNARD')"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "IN sur un MAX/COUNT, alias de colonnes en minuscules",
+   "sql": "with t as (\n select p.numprof, p.nomprof, p.prenomprof, count(distinct e.code) nb\n from professeur p inner join enseigne e on p.numprof = e.numprof\n group by p.numprof, p.nomprof, p.prenomprof)\nselect numprof, nomprof, prenomprof from t\nwhere nb in (select nb from t where nomprof = 'FAURE' and prenomprof = 'BERNARD')\nand numprof <> (select numprof from t where nomprof = 'FAURE' and prenomprof = 'BERNARD')"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "ANY contre sous-requête, HAVING",
+   "sql": "SELECT P.numProf, P.nomProf, P.prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, P.nomProf, P.prenomProf\nHAVING COUNT(DISTINCT E.code) = ANY (SELECT COUNT(DISTINCT E3.code)\n     FROM Enseigne E3 JOIN Professeur P3 ON P3.numProf = E3.numProf\n     WHERE P3.nomProf = 'FAURE' AND P3.prenomProf = 'BERNARD' GROUP BY P3.numProf)\nAND P.nomProf <> 'FAURE'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "Faure inclus dans le résultat (5 lignes au lieu de 4, valide mais faux)",
+   "sql": "SELECT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, nomProf, prenomProf\nHAVING COUNT(DISTINCT E.code) = (SELECT COUNT(DISTINCT E2.code)\n                                  FROM Enseigne E2 JOIN Professeur P2 ON E2.numProf = P2.numProf\n                                  WHERE P2.nomProf = 'FAURE' AND P2.prenomProf = 'BERNARD')"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "= devant une sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, nomProf, prenomProf\nHAVING COUNT(DISTINCT code) = (SELECT COUNT(DISTINCT code) FROM Enseigne GROUP BY numProf)"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nWHERE COUNT(DISTINCT E.code) = 3\nGROUP BY P.numProf, nomProf, prenomProf"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "colonne non groupée avec agrégat imbriqué (ORA-00937)",
+   "sql": "SELECT P.numProf, nomProf, MAX(COUNT(DISTINCT code))\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, nomProf"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "compte les lignes Enseigne sans DISTINCT (valide, mauvais résultat)",
+   "sql": "SELECT P.numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, nomProf, prenomProf\nHAVING COUNT(*) = (SELECT COUNT(*) FROM Enseigne E2 JOIN Professeur P2 ON E2.numProf = P2.numProf\n                   WHERE P2.nomProf = 'FAURE' AND P2.prenomProf = 'BERNARD')"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "alias nb utilisé dans HAVING (ORA-00904)",
+   "sql": "SELECT P.numProf, nomProf, prenomProf, COUNT(DISTINCT code) AS nb\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY P.numProf, nomProf, prenomProf\nHAVING nb = 4"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "numProf ambigu (ORA-00918)",
+   "sql": "SELECT numProf, nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nGROUP BY numProf, nomProf, prenomProf\nHAVING COUNT(DISTINCT code) = 4"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "agrégat imbriqué AVG(COUNT(*)) avec GROUP BY",
+   "sql": "SELECT AVG(COUNT(*))\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "COUNT / nombre de groupes distincts",
+   "sql": "SELECT COUNT(*) / COUNT(DISTINCT groupeEt) AS nbMoyen\nFROM Etudiant\nWHERE anneeEt = 2"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "sous-requête dans FROM avec alias",
+   "sql": "SELECT AVG(T.nb) AS moyenne\nFROM (SELECT groupeEt, COUNT(numEt) AS nb FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt) T"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "CTE + ROUND",
+   "sql": "WITH eff AS (\n  SELECT groupeEt, COUNT(*) AS nb FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt\n)\nSELECT ROUND(AVG(nb), 1) AS moyenne FROM eff"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "fonction analytique puis DISTINCT",
+   "sql": "SELECT DISTINCT AVG(COUNT(*)) OVER () AS moy\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "nombre total / nombre de groupes par sous-requêtes scalaires dans DUAL",
+   "sql": "SELECT (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2)\n     / (SELECT COUNT(DISTINCT groupeEt) FROM Etudiant WHERE anneeEt = 2) AS moy\nFROM DUAL"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "AVG(COUNT(*)) sans GROUP BY (ORA-00978)",
+   "sql": "SELECT AVG(COUNT(*))\nFROM Etudiant\nWHERE anneeEt = 2"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "colonne non groupée avec agrégat imbriqué (ORA-00937)",
+   "sql": "SELECT groupeEt, AVG(COUNT(*))\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "AS devant alias de table de sous-requête",
+   "sql": "SELECT AVG(nb)\nFROM (SELECT groupeEt, COUNT(*) AS nb FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt) AS T"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "filtre anneeEt oublié (valide, résultat différent)",
+   "sql": "SELECT AVG(COUNT(*))\nFROM Etudiant\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT groupeEt\nFROM Etudiant\nWHERE anneeEt = 2 AND COUNT(*) > 0\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "AVG(numEt) au lieu du comptage (valide, faux)",
+   "sql": "SELECT AVG(numEt)\nFROM Etudiant\nWHERE anneeEt = 2\nGROUP BY groupeEt"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "MAX(COUNT(DISTINCT)) imbriqué",
+   "sql": "SELECT MAX(COUNT(DISTINCT numEt))\nFROM Enseigne\nGROUP BY numProf"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "ORDER BY DESC + FETCH FIRST",
+   "sql": "SELECT COUNT(DISTINCT numEt) AS nb\nFROM Enseigne\nGROUP BY numProf\nORDER BY nb DESC\nFETCH FIRST 1 ROWS ONLY"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "sous-requête FROM avec alias",
+   "sql": "SELECT MAX(T.nb) AS plusGrand\nFROM (SELECT numProf, COUNT(DISTINCT numEt) AS nb FROM Enseigne GROUP BY numProf) T"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "ROW_NUMBER sur le classement",
+   "sql": "SELECT nb\nFROM (SELECT numProf, COUNT(DISTINCT numEt) AS nb,\n             ROW_NUMBER() OVER (ORDER BY COUNT(DISTINCT numEt) DESC) AS rang\n      FROM Enseigne GROUP BY numProf)\nWHERE rang = 1"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "RANK dans sous-requête",
+   "sql": "SELECT nb FROM (\n  SELECT COUNT(DISTINCT numEt) AS nb, RANK() OVER (ORDER BY COUNT(DISTINCT numEt) DESC) AS r\n  FROM Enseigne GROUP BY numProf\n) WHERE r = 1 AND ROWNUM = 1"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "CTE + FETCH FIRST WITH TIES",
+   "sql": "WITH c AS (SELECT numProf, COUNT(DISTINCT numEt) AS nb FROM Enseigne GROUP BY numProf)\nSELECT DISTINCT nb FROM c ORDER BY nb DESC FETCH FIRST 1 ROWS WITH TIES"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "colonne non groupée avec agrégat imbriqué (ORA-00937)",
+   "sql": "SELECT numProf, MAX(COUNT(DISTINCT numEt))\nFROM Enseigne\nGROUP BY numProf"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "MAX(COUNT()) sans GROUP BY (ORA-00978)",
+   "sql": "SELECT MAX(COUNT(DISTINCT numEt))\nFROM Enseigne"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "LIMIT n'existe pas sous Oracle",
+   "sql": "SELECT COUNT(DISTINCT numEt) AS nb\nFROM Enseigne\nGROUP BY numProf\nORDER BY nb DESC\nLIMIT 1"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "TOP 1 n'existe pas sous Oracle",
+   "sql": "SELECT TOP 1 COUNT(DISTINCT numEt)\nFROM Enseigne\nGROUP BY numProf\nORDER BY COUNT(DISTINCT numEt) DESC"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "ROWNUM avant ORDER BY : prend une ligne quelconque (valide, faux)",
+   "sql": "SELECT COUNT(DISTINCT numEt) AS nb\nFROM Enseigne\nWHERE ROWNUM = 1\nGROUP BY numProf"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "alias réutilisé dans HAVING (ORA-00904)",
+   "sql": "SELECT MAX(nb)\nFROM (SELECT numProf, COUNT(DISTINCT numEt) AS nb FROM Enseigne GROUP BY numProf)\nHAVING nb > 0"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "SUM OVER PARTITION BY discipline",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev) OVER (PARTITION BY discipline) AS pct\nFROM Module\nWHERE discipline IS NOT NULL AND heureCMPrev IS NOT NULL"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "RATIO_TO_REPORT",
+   "sql": "SELECT code, libelle, 100 * RATIO_TO_REPORT(heureCMPrev) OVER (PARTITION BY discipline) AS pourcentage\nFROM Module\nWHERE discipline IS NOT NULL AND heureCMPrev IS NOT NULL"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "sous-requête FROM jointe, ROUND",
+   "sql": "SELECT M.code, M.libelle, ROUND(M.heureCMPrev * 100 / T.total, 2) AS pct\nFROM Module M\nJOIN (SELECT discipline, SUM(heureCMPrev) AS total FROM Module GROUP BY discipline) T\n  ON M.discipline = T.discipline\nWHERE M.heureCMPrev IS NOT NULL"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "sous-requête corrélée dans le SELECT",
+   "sql": "SELECT M.code, M.libelle,\n  100 * M.heureCMPrev / (SELECT SUM(M2.heureCMPrev) FROM Module M2 WHERE M2.discipline = M.discipline) AS pct\nFROM Module M\nWHERE M.discipline IS NOT NULL AND M.heureCMPrev IS NOT NULL"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "CTE, ordre des colonnes identique, minuscules",
+   "sql": "with tot as (select discipline, sum(heurecmprev) s from module where heurecmprev is not null group by discipline)\nselect m.code, m.libelle, m.heurecmprev * 100 / tot.s as pct\nfrom module m, tot\nwhere m.discipline = tot.discipline and m.heurecmprev is not null"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "fonction analytique dans WHERE (ORA-30483)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev) OVER (PARTITION BY discipline)\nFROM Module\nWHERE SUM(heureCMPrev) OVER (PARTITION BY discipline) > 0"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "discipline ambiguë dans la jointure (ORA-00918)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / total\nFROM Module M JOIN (SELECT discipline, SUM(heureCMPrev) AS total FROM Module GROUP BY discipline) T\n  ON M.discipline = T.discipline\nWHERE discipline IS NOT NULL AND heureCMPrev IS NOT NULL"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "agrégat sans GROUP BY avec colonnes (ORA-00937)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev)\nFROM Module\nWHERE heureCMPrev IS NOT NULL\nGROUP BY discipline"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "filtres IS NOT NULL oubliés : lignes sans discipline ou sans heures (valide, faux)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev) OVER (PARTITION BY discipline) AS pct\nFROM Module"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "alias pct réutilisé dans WHERE (ORA-00904)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev) OVER (PARTITION BY discipline) AS pct\nFROM Module\nWHERE pct IS NOT NULL"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "= NULL au lieu de IS NOT NULL (0 ligne)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev) OVER (PARTITION BY discipline) AS pct\nFROM Module\nWHERE heureCMPrev <> NULL AND discipline <> NULL"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "somme du total par module et non par discipline (valide, faux)",
+   "sql": "SELECT code, libelle, 100 * heureCMPrev / SUM(heureCMPrev) OVER () AS pct\nFROM Module\nWHERE discipline IS NOT NULL AND heureCMPrev IS NOT NULL"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "un seul bloc : jointure Enseigne/Note sur code",
+   "sql": "SELECT E.code, COUNT(DISTINCT E.numProf) AS nbProf, MAX(N.moyTest) AS moyMax\nFROM Enseigne E JOIN Note N ON E.code = N.code\nGROUP BY E.code"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "deux sous-requêtes FROM jointes",
+   "sql": "SELECT A.code, A.nbProf, B.moyMax\nFROM (SELECT code, COUNT(DISTINCT numProf) AS nbProf FROM Enseigne GROUP BY code) A\nJOIN (SELECT code, MAX(moyTest) AS moyMax FROM Note GROUP BY code) B ON A.code = B.code"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "jointure prédicative minuscules",
+   "sql": "select e.code, count(distinct e.numprof), max(n.moytest)\nfrom enseigne e, note n\nwhere e.code = n.code\ngroup by e.code"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "CTE + USING",
+   "sql": "WITH a AS (SELECT code, COUNT(DISTINCT numProf) AS nb FROM Enseigne GROUP BY code),\n     b AS (SELECT code, MAX(moyTest) AS mx FROM Note GROUP BY code)\nSELECT code, nb, mx FROM a JOIN b USING (code)"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "fonctions analytiques et DISTINCT",
+   "sql": "SELECT DISTINCT N.code,\n  (SELECT COUNT(DISTINCT numProf) FROM Enseigne E WHERE E.code = N.code) AS nbProf,\n  MAX(N.moyTest) OVER (PARTITION BY N.code) AS moyMax\nFROM Note N\nWHERE N.code IN (SELECT code FROM Enseigne)"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "code ambigu dans le SELECT (ORA-00918)",
+   "sql": "SELECT code, COUNT(DISTINCT numProf), MAX(moyTest)\nFROM Enseigne E JOIN Note N ON E.code = N.code\nGROUP BY code"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "COUNT sans DISTINCT : multiplié par les notes (valide, faux)",
+   "sql": "SELECT E.code, COUNT(E.numProf), MAX(N.moyTest)\nFROM Enseigne E JOIN Note N ON E.code = N.code\nGROUP BY E.code"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "colonne non groupée (ORA-00979)",
+   "sql": "SELECT E.code, E.numProf, COUNT(DISTINCT E.numProf), MAX(N.moyTest)\nFROM Enseigne E JOIN Note N ON E.code = N.code\nGROUP BY E.code"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "LEFT JOIN : modules enseignés mais non notés ajoutés (valide, faux)",
+   "sql": "SELECT E.code, COUNT(DISTINCT E.numProf), MAX(N.moyTest)\nFROM Enseigne E LEFT OUTER JOIN Note N ON E.code = N.code\nGROUP BY E.code"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "AS devant alias de sous-requête",
+   "sql": "SELECT A.code, A.nb, B.mx\nFROM (SELECT code, COUNT(DISTINCT numProf) AS nb FROM Enseigne GROUP BY code) AS A\nJOIN (SELECT code, MAX(moyTest) AS mx FROM Note GROUP BY code) AS B ON A.code = B.code"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT E.code, COUNT(DISTINCT E.numProf), MAX(N.moyTest)\nFROM Enseigne E JOIN Note N ON E.code = N.code\nWHERE MAX(N.moyTest) > 0\nGROUP BY E.code"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "nom de colonne mal orthographié",
+   "sql": "SELECT E.code, COUNT(DISTINCT E.numProfesseur), MAX(N.moyTest)\nFROM Enseigne E JOIN Note N ON E.code = N.code\nGROUP BY E.code"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "codePere IS NULL",
+   "sql": "SELECT code, libelle FROM Module WHERE codePere IS NULL"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "minuscules, alias",
+   "sql": "select m.code, m.libelle from module m where m.codepere is null"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "CONNECT BY avec LEVEL = 1",
+   "sql": "SELECT code, libelle\nFROM Module\nWHERE LEVEL = 1\nSTART WITH codePere IS NULL\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "NOT EXISTS sur le père",
+   "sql": "SELECT code, libelle FROM Module M\nWHERE NOT EXISTS (SELECT 1 FROM Module P WHERE P.code = M.codePere)"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "NOT IN avec filtre NULL sur la sous-requête",
+   "sql": "SELECT code, libelle FROM Module\nWHERE code NOT IN (SELECT code FROM Module WHERE codePere IS NOT NULL)\nAND code NOT IN (SELECT codePere FROM Module WHERE codePere IS NOT NULL) OR codePere IS NULL"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "autojointure externe",
+   "sql": "SELECT M.code, M.libelle\nFROM Module M LEFT OUTER JOIN Module P ON M.codePere = P.code\nWHERE P.code IS NULL"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "= NULL : aucune ligne",
+   "sql": "SELECT code, libelle FROM Module WHERE codePere = NULL"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "IS NOT NULL : résultat inverse",
+   "sql": "SELECT code, libelle FROM Module WHERE codePere IS NOT NULL"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "NOT IN avec NULL dans la sous-requête : 0 ligne",
+   "sql": "SELECT code, libelle FROM Module\nWHERE code NOT IN (SELECT codePere FROM Module)"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "guillemets doubles (ORA-00904)",
+   "sql": "SELECT code, libelle FROM Module WHERE codePere IS NULL AND discipline = \"INFORMATIQUE\""
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "colonne mal orthographiée (ORA-00904)",
+   "sql": "SELECT code, libelle FROM Module WHERE code_pere IS NULL"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "parenthèse mal placée",
+   "sql": "SELECT code, libelle FROM Module WHERE (codePere IS NULL"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "CONNECT BY, LEVEL > 1",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE LEVEL > 1\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "START WITH sur le code du père",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle AS arbre\nFROM Module\nSTART WITH codePere = (SELECT code FROM Module WHERE libelle = 'INFORMATIQUE 2DE ANNEE')\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "CONNECT BY avec NOCYCLE et libelle exclu",
+   "sql": "SELECT LPAD('-', 2*LEVEL, '-') || libelle\nFROM Module\nWHERE libelle != 'INFORMATIQUE 2DE ANNEE'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY NOCYCLE PRIOR code = codePere"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "CTE récursive avec niveau",
+   "sql": "WITH arbre (code, libelle, niv) AS (\n  SELECT code, libelle, 1 FROM Module WHERE libelle = 'INFORMATIQUE 2DE ANNEE'\n  UNION ALL\n  SELECT M.code, M.libelle, A.niv + 1 FROM Module M JOIN arbre A ON M.codePere = A.code\n)\nSELECT LPAD('-', 2 * niv, '-') || libelle FROM arbre WHERE niv > 1"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "minuscules, START WITH après CONNECT BY",
+   "sql": "select lpad('-', 2 * level, '-') || libelle\nfrom module\nconnect by prior code = codepere\nstart with libelle = 'INFORMATIQUE 2DE ANNEE'\nand 1 = 1\nminus\nselect lpad('-', 2, '-') || libelle from module where libelle = 'INFORMATIQUE 2DE ANNEE' and 1 = 0"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "CONNECT BY dans le mauvais sens : remonte (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE libelle <> 'INFORMATIQUE 2DE ANNEE'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR codePere = code"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "PRIOR oublié (ORA-01436 ou boucle)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = code"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "WHERE placé après CONNECT BY (ORA-00933)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = PRIOR code\nWHERE libelle <> 'INFORMATIQUE 2DE ANNEE'"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "WITH RECURSIVE (syntaxe PostgreSQL, ORA-00905)",
+   "sql": "WITH RECURSIVE arbre (code, libelle, niv) AS (\n  SELECT code, libelle, 1 FROM Module WHERE libelle = 'INFORMATIQUE 2DE ANNEE'\n  UNION ALL\n  SELECT M.code, M.libelle, A.niv + 1 FROM Module M JOIN arbre A ON M.codePere = A.code\n)\nSELECT LPAD('-', 2 * niv, '-') || libelle FROM arbre"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "casse du libellé : 0 ligne (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'Informatique 2de annee'\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "LPAD sans caractère de remplissage (ORA-00909)",
+   "sql": "SELECT LPAD(2 * LEVEL, '-') || libelle\nFROM Module\nWHERE libelle <> 'INFORMATIQUE 2DE ANNEE'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "racine incluse : 17 lignes (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "CONNECT BY PRIOR code = codePere",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle AS libelle\nFROM Module\nSTART WITH libelle = 'OUTILS MODELES GENIE LOGICIEL'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "START WITH via le code, LEVEL",
+   "sql": "SELECT LPAD('-', LEVEL * 2, '-') || libelle\nFROM Module\nSTART WITH code = (SELECT code FROM Module WHERE libelle = 'OUTILS MODELES GENIE LOGICIEL')\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "ORDER SIBLINGS BY",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'OUTILS MODELES GENIE LOGICIEL'\nCONNECT BY PRIOR code = codePere\nORDER SIBLINGS BY libelle"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "CTE récursive",
+   "sql": "WITH r (code, libelle, n) AS (\n  SELECT code, libelle, 1 FROM Module WHERE libelle = 'OUTILS MODELES GENIE LOGICIEL'\n  UNION ALL\n  SELECT m.code, m.libelle, r.n + 1 FROM Module m, r WHERE m.codePere = r.code\n)\nSELECT LPAD('-', 2 * n, '-') || libelle FROM r"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "minuscules",
+   "sql": "select lpad('-', 2*level, '-') || libelle from module\nstart with libelle = 'OUTILS MODELES GENIE LOGICIEL' connect by codepere = prior code"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "sans START WITH : tous les modules racines et leurs descendants (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "remonte au lieu de descendre (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'OUTILS MODELES GENIE LOGICIEL'\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "WITH sans RECURSIVE ni liste de colonnes : niveau invalide (ORA-32039 ou 00904)",
+   "sql": "WITH arbre AS (\n  SELECT code, libelle FROM Module WHERE libelle = 'OUTILS MODELES GENIE LOGICIEL'\n  UNION ALL\n  SELECT M.code, M.libelle FROM Module M JOIN arbre A ON M.codePere = A.code\n)\nSELECT LPAD('-', 2 * niv, '-') || libelle FROM arbre"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "point-virgule au milieu",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module;\nSTART WITH libelle = 'OUTILS MODELES GENIE LOGICIEL'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "guillemets doubles autour d'un alias valide mais LEVEL mal écrit (ORA-00904)",
+   "sql": "SELECT LPAD('-', 2 * NIVEAU, '-') || libelle\nFROM Module\nSTART WITH libelle = 'OUTILS MODELES GENIE LOGICIEL'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "LIMIT 7",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'OUTILS MODELES GENIE LOGICIEL'\nCONNECT BY PRIOR code = codePere\nLIMIT 7"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "MAX(LEVEL) OVER () + ORDER BY LEVEL DESC",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () - LEVEL + 1), '-') || libelle\nFROM Module\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere\nORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "LEVEL dans une sous-requête puis indentation calculée",
+   "sql": "SELECT LPAD('-', 2 * (m - niv + 1), '-') || libelle\nFROM (SELECT libelle, LEVEL AS niv, MAX(LEVEL) OVER () AS m\n      FROM Module\n      START WITH libelle = 'BASES DE DONNEES'\n      CONNECT BY code = PRIOR codePere)\nORDER BY niv DESC"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "CTE récursive montante",
+   "sql": "WITH anc (code, libelle, codePere, niv) AS (\n  SELECT code, libelle, codePere, 1 FROM Module WHERE libelle = 'BASES DE DONNEES'\n  UNION ALL\n  SELECT M.code, M.libelle, M.codePere, A.niv + 1 FROM Module M JOIN anc A ON M.code = A.codePere\n)\nSELECT LPAD('-', 2 * (MAX(niv) OVER () + 1 - niv), '-') || libelle\nFROM anc ORDER BY niv DESC"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "MAX(LEVEL) par sous-requête scalaire",
+   "sql": "SELECT LPAD('-', 2 * ((SELECT COUNT(*) FROM Module START WITH libelle = 'BASES DE DONNEES' CONNECT BY code = PRIOR codePere) + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY PRIOR codePere = code\nORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "minuscules, alias de colonne",
+   "sql": "select lpad('-', 2*(max(level) over () + 1 - level), '-') || libelle as arbre\nfrom module start with libelle = 'BASES DE DONNEES' connect by prior codepere = code\norder by level desc"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "indentation inversée : le module de départ est le moins indenté (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere\nORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "MAX(LEVEL) sans OVER (ORA-00937)",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere\nORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "fonction analytique dans WHERE (ORA-30483)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE MAX(LEVEL) OVER () > 1\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "sans ORDER BY : ordre quelconque (valide, ordre faux)",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "profondeur 0 pour la racine : LPAD de longueur 0 donne NULL (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () - LEVEL), '-') || libelle\nFROM Module\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere\nORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "ORDER BY avant CONNECT BY (ORA-00933)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nORDER BY LEVEL DESC\nSTART WITH libelle = 'BASES DE DONNEES'\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "WHERE sur discipline et libellés exclus",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE' AND libelle NOT IN ('INFORMATIQUE 2DE ANNEE', 'BASES DE DONNEES')\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "conditions séparées par <>",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE'\n  AND libelle <> 'INFORMATIQUE 2DE ANNEE'\n  AND libelle <> 'BASES DE DONNEES'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = PRIOR code"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "CTE récursive",
+   "sql": "WITH d (code, libelle, discipline, niv) AS (\n  SELECT code, libelle, discipline, 1 FROM Module WHERE libelle = 'INFORMATIQUE 2DE ANNEE'\n  UNION ALL\n  SELECT M.code, M.libelle, M.discipline, d.niv + 1 FROM Module M JOIN d ON M.codePere = d.code\n)\nSELECT LPAD('-', 2 * niv, '-') || libelle FROM d\nWHERE discipline = 'INFORMATIQUE' AND libelle NOT IN ('INFORMATIQUE 2DE ANNEE', 'BASES DE DONNEES')"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "LEVEL > 1 pour retirer la racine",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE LEVEL > 1 AND discipline = 'INFORMATIQUE' AND libelle <> 'BASES DE DONNEES'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "NOT IN avec sous-requête",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE'\nAND code NOT IN (SELECT code FROM Module WHERE libelle IN ('INFORMATIQUE 2DE ANNEE', 'BASES DE DONNEES'))\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "BASES DE DONNEES exclu dans CONNECT BY : écarte aussi ses sous-modules (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE' AND libelle <> 'INFORMATIQUE 2DE ANNEE'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere AND libelle <> 'BASES DE DONNEES'"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "discipline testée dans START WITH : racine seule ou rien",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE' AND discipline = 'INFORMATIQUE'\nCONNECT BY PRIOR code = codePere AND discipline = 'INFORMATIQUE' AND libelle <> 'BASES DE DONNEES'"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "OR au lieu de AND : tous les modules (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE' OR libelle NOT IN ('INFORMATIQUE 2DE ANNEE', 'BASES DE DONNEES')\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "NOT IN avec parenthèse manquante",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE libelle NOT IN ('INFORMATIQUE 2DE ANNEE', 'BASES DE DONNEES'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "WHERE après CONNECT BY (ORA-00933)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere\nWHERE discipline = 'INFORMATIQUE'"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "discipline en minuscules : 0 ligne (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'informatique' AND libelle NOT IN ('INFORMATIQUE 2DE ANNEE', 'BASES DE DONNEES')\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "HAVING COUNT(DISTINCT) = nombre d'étudiants de 2e année, alias qualifiés",
+   "sql": "SELECT P.nomProf, P.prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf\nJOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE Et.anneeEt = 2\nGROUP BY P.numProf, P.nomProf, P.prenomProf\nHAVING COUNT(DISTINCT Et.numEt) = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "double NOT EXISTS, EXISTS imbriqué en minuscules",
+   "sql": "select nomprof, prenomprof from professeur p\nwhere not exists (select * from etudiant et where et.anneeet = 2\n  and not exists (select * from enseigne e where e.numprof = p.numprof and e.numet = et.numet))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "NOT EXISTS avec MINUS",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P\nWHERE NOT EXISTS (\n  SELECT numEt FROM Etudiant WHERE anneeEt = 2\n  MINUS\n  SELECT numEt FROM Enseigne E WHERE E.numProf = P.numProf)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "NOT EXISTS + NOT IN",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P\nWHERE NOT EXISTS (SELECT 1 FROM Etudiant Et\n                  WHERE Et.anneeEt = 2\n                  AND Et.numEt NOT IN (SELECT E.numEt FROM Enseigne E WHERE E.numProf = P.numProf))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "sous-requête FROM : couples distincts puis comptage",
+   "sql": "SELECT nomProf, prenomProf\nFROM Professeur\nWHERE numProf IN (\n  SELECT T.numProf\n  FROM (SELECT DISTINCT E.numProf, E.numEt FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE Et.anneeEt = 2) T\n  GROUP BY T.numProf\n  HAVING COUNT(*) = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "fonction analytique : comptage par prof dans une sous-requête",
+   "sql": "SELECT DISTINCT nomProf, prenomProf FROM (\n  SELECT P.nomProf, P.prenomProf, COUNT(DISTINCT Et.numEt) OVER (PARTITION BY P.numProf) AS nb\n  FROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON Et.numEt = E.numEt\n  WHERE Et.anneeEt = 2)\nWHERE nb = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "COUNT(DISTINCT) OVER non supporté (ORA-30482)",
+   "sql": "SELECT DISTINCT nomProf, prenomProf FROM (\n  SELECT P.nomProf, P.prenomProf, COUNT(DISTINCT Et.numEt) OVER (PARTITION BY P.numProf) AS nb\n  FROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON Et.numEt = E.numEt\n  WHERE Et.anneeEt = 2)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "numEt ambigu (ORA-00918)",
+   "sql": "SELECT nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2\nGROUP BY nomProf, prenomProf\nHAVING COUNT(DISTINCT numEt) = (SELECT COUNT(numEt) FROM Etudiant WHERE anneeEt = 2)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "COUNT(*) sans DISTINCT (une ligne par module) : 0 ligne (valide, faux)",
+   "sql": "SELECT nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2\nGROUP BY nomProf, prenomProf\nHAVING COUNT(*) = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2 AND COUNT(DISTINCT Et.numEt) = 46\nGROUP BY nomProf, prenomProf"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé : jamais vrai ou toujours vrai (valide, faux)",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P\nWHERE NOT EXISTS (SELECT * FROM Etudiant Et WHERE anneeEt = 2\n                  AND NOT EXISTS (SELECT * FROM Enseigne E WHERE Et.numEt = E.numEt))"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT nomProf, prenomProf\nFROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON E.numEt = Et.numEt\nWHERE anneeEt = 2\nGROUP BY nomProf, prenomProf\nHAVING COUNT(DISTINCT Et.numEt) = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "HAVING sur les profs de 1102, IN sous-requête",
+   "sql": "SELECT Et.nomEt, Et.prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nWHERE E.numProf IN (SELECT numProf FROM Enseigne WHERE numEt = 1102)\nGROUP BY Et.numEt, Et.nomEt, Et.prenomEt\nHAVING COUNT(DISTINCT E.numProf) = (SELECT COUNT(DISTINCT numProf) FROM Enseigne WHERE numEt = 1102)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "double NOT EXISTS, minuscules",
+   "sql": "select nomet, prenomet from etudiant et\nwhere not exists (select * from enseigne e1 where e1.numet = 1102\n  and not exists (select * from enseigne e2 where e2.numet = et.numet and e2.numprof = e1.numprof))"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "NOT EXISTS avec MINUS",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et\nWHERE NOT EXISTS (\n  SELECT numProf FROM Enseigne WHERE numEt = 1102\n  MINUS\n  SELECT numProf FROM Enseigne E WHERE E.numEt = Et.numEt)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "NOT EXISTS + NOT IN",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et\nWHERE NOT EXISTS (SELECT 1 FROM Enseigne E\n                  WHERE E.numEt = 1102\n                  AND E.numProf NOT IN (SELECT E2.numProf FROM Enseigne E2 WHERE E2.numEt = Et.numEt))"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "jointure d'auto avec Enseigne de 1102 et comptage",
+   "sql": "SELECT nomEt, prenomEt\nFROM Etudiant Et\nWHERE (SELECT COUNT(DISTINCT E.numProf) FROM Enseigne E\n       WHERE E.numEt = Et.numEt AND E.numProf IN (SELECT numProf FROM Enseigne WHERE numEt = 1102))\n    = (SELECT COUNT(DISTINCT numProf) FROM Enseigne WHERE numEt = 1102)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "comptage sans le filtre IN : 17 lignes (valide, faux)",
+   "sql": "SELECT nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nGROUP BY Et.numEt, nomEt, prenomEt\nHAVING COUNT(DISTINCT E.numProf) = (SELECT COUNT(DISTINCT numProf) FROM Enseigne WHERE numEt = 1102)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "numEt ambigu (ORA-00918)",
+   "sql": "SELECT nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nWHERE numProf IN (SELECT numProf FROM Enseigne WHERE numEt = 1102)\nGROUP BY numEt, nomEt, prenomEt\nHAVING COUNT(DISTINCT numProf) = (SELECT COUNT(DISTINCT numProf) FROM Enseigne WHERE numEt = 1102)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nWHERE E.numProf = (SELECT numProf FROM Enseigne WHERE numEt = 1102)\nGROUP BY Et.numEt, nomEt, prenomEt"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "IN simple : au moins un prof de 1102 (valide, faux)",
+   "sql": "SELECT DISTINCT nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nWHERE E.numProf IN (SELECT numProf FROM Enseigne WHERE numEt = 1102)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nWHERE COUNT(DISTINCT E.numProf) = 3\nGROUP BY nomEt, prenomEt"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "nom de table mal orthographié (ORA-00942)",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiants Et\nWHERE NOT EXISTS (SELECT * FROM Enseigne WHERE numEt = 1102)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "NOT EXISTS à un seul niveau, non corrélé : 0 ligne (valide, faux)",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et\nWHERE NOT EXISTS (SELECT * FROM Enseigne E WHERE E.numEt = 1102 AND E.numEt = Et.numEt AND E.numProf <> E.numProf)\nAND Et.numEt = 1102"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "HAVING = nombre de profs de Conception de SI",
+   "sql": "SELECT Et.numEt, Et.nomEt, Et.prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON M.code = E.code\nWHERE M.libelle = 'CONCEPTION DE SI'\nGROUP BY Et.numEt, Et.nomEt, Et.prenomEt\nHAVING COUNT(DISTINCT E.numProf) = (SELECT COUNT(DISTINCT E2.numProf) FROM Enseigne E2 JOIN Module M2 ON E2.code = M2.code\n                                    WHERE M2.libelle = 'CONCEPTION DE SI')"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "code du module cherché une fois, double NOT EXISTS",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et\nWHERE NOT EXISTS (\n  SELECT 1 FROM Enseigne E\n  WHERE E.code = (SELECT code FROM Module WHERE libelle = 'CONCEPTION DE SI')\n  AND NOT EXISTS (SELECT 1 FROM Enseigne E2 WHERE E2.numEt = Et.numEt AND E2.code = E.code AND E2.numProf = E.numProf))"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "MINUS dans NOT EXISTS",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et\nWHERE NOT EXISTS (\n  SELECT E.numProf FROM Enseigne E JOIN Module M ON M.code = E.code WHERE M.libelle = 'CONCEPTION DE SI'\n  MINUS\n  SELECT E2.numProf FROM Enseigne E2 JOIN Module M2 ON M2.code = E2.code\n  WHERE M2.libelle = 'CONCEPTION DE SI' AND E2.numEt = Et.numEt)"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "CTE du module, jointures USING",
+   "sql": "WITH csi AS (SELECT E.numProf, E.numEt FROM Enseigne E JOIN Module M ON M.code = E.code WHERE M.libelle = 'CONCEPTION DE SI')\nSELECT numEt, nomEt, prenomEt\nFROM Etudiant JOIN csi USING (numEt)\nGROUP BY numEt, nomEt, prenomEt\nHAVING COUNT(DISTINCT numProf) = (SELECT COUNT(DISTINCT numProf) FROM csi)"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "minuscules, jointures prédicatives",
+   "sql": "select et.numet, et.nomet, et.prenomet\nfrom etudiant et, enseigne e, module m\nwhere et.numet = e.numet and e.code = m.code and m.libelle = 'CONCEPTION DE SI'\ngroup by et.numet, et.nomet, et.prenomet\nhaving count(distinct e.numprof) = (select count(distinct e2.numprof) from enseigne e2, module m2 where e2.code = m2.code and m2.libelle = 'CONCEPTION DE SI')"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "numEt et code ambigus (ORA-00918)",
+   "sql": "SELECT numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.code = M.code\nWHERE libelle = 'CONCEPTION DE SI'\nGROUP BY numEt, nomEt, prenomEt\nHAVING COUNT(DISTINCT numProf) = 3"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "HAVING sans filtre sur le module dans la sous-requête (valide, faux)",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.code = M.code\nWHERE libelle = 'CONCEPTION DE SI'\nGROUP BY Et.numEt, nomEt, prenomEt\nHAVING COUNT(DISTINCT numProf) = (SELECT COUNT(DISTINCT numProf) FROM Enseigne)"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "= devant une sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt\nWHERE E.numProf = (SELECT numProf FROM Enseigne E2 JOIN Module M ON E2.code = M.code WHERE libelle = 'CONCEPTION DE SI')"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "IN simple : au moins un prof (valide, faux)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.code = M.code\nWHERE libelle = 'CONCEPTION DE SI'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "nomEt non groupé (ORA-00979)",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.code = M.code\nWHERE libelle = 'CONCEPTION DE SI'\nGROUP BY Et.numEt\nHAVING COUNT(DISTINCT numProf) = 3"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "alias dans HAVING (ORA-00904)",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt, COUNT(DISTINCT numProf) AS nb\nFROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.code = M.code\nWHERE libelle = 'CONCEPTION DE SI'\nGROUP BY Et.numEt, nomEt, prenomEt\nHAVING nb = 3"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "HAVING COUNT DISTINCT = effectif du groupe",
+   "sql": "SELECT M.code, M.libelle\nFROM Module M JOIN Enseigne E ON M.code = E.code JOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE Et.anneeEt = 2 AND Et.groupeEt = 2\nGROUP BY M.code, M.libelle\nHAVING COUNT(DISTINCT Et.numEt) = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2 AND groupeEt = 2)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "double NOT EXISTS en minuscules",
+   "sql": "select code, libelle from module m\nwhere not exists (select * from etudiant et where et.anneeet = 2 and et.groupeet = 2\n  and not exists (select * from enseigne e where e.code = m.code and e.numet = et.numet))"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NOT EXISTS + NOT IN",
+   "sql": "SELECT code, libelle FROM Module M\nWHERE NOT EXISTS (SELECT 1 FROM Etudiant Et WHERE anneeEt = 2 AND groupeEt = 2\n                  AND Et.numEt NOT IN (SELECT E.numEt FROM Enseigne E WHERE E.code = M.code))"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "MINUS dans NOT EXISTS",
+   "sql": "SELECT code, libelle FROM Module M\nWHERE NOT EXISTS (SELECT numEt FROM Etudiant WHERE anneeEt = 2 AND groupeEt = 2\n                  MINUS\n                  SELECT numEt FROM Enseigne E WHERE E.code = M.code)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "CTE des étudiants du groupe",
+   "sql": "WITH g AS (SELECT numEt FROM Etudiant WHERE anneeEt = 2 AND groupeEt = 2)\nSELECT M.code, M.libelle\nFROM Module M JOIN Enseigne E ON E.code = M.code\nWHERE E.numEt IN (SELECT numEt FROM g)\nGROUP BY M.code, M.libelle\nHAVING COUNT(DISTINCT E.numEt) = (SELECT COUNT(*) FROM g)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "code ambigu (ORA-00918)",
+   "sql": "SELECT code, libelle\nFROM Module M JOIN Enseigne E ON M.code = E.code JOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE anneeEt = 2 AND groupeEt = 2\nGROUP BY code, libelle\nHAVING COUNT(DISTINCT Et.numEt) = 11"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "COUNT(*) sans DISTINCT (valide, 0 ligne ou faux)",
+   "sql": "SELECT M.code, libelle\nFROM Module M JOIN Enseigne E ON M.code = E.code JOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE anneeEt = 2 AND groupeEt = 2\nGROUP BY M.code, libelle\nHAVING COUNT(*) = (SELECT COUNT(*) FROM Etudiant WHERE anneeEt = 2 AND groupeEt = 2)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "filtre groupe oublié dans la sous-requête (valide, faux)",
+   "sql": "SELECT M.code, libelle\nFROM Module M JOIN Enseigne E ON M.code = E.code JOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE anneeEt = 2 AND groupeEt = 2\nGROUP BY M.code, libelle\nHAVING COUNT(DISTINCT Et.numEt) = (SELECT COUNT(*) FROM Etudiant)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT M.code, libelle\nFROM Module M JOIN Enseigne E ON M.code = E.code JOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE anneeEt = 2 AND groupeEt = 2 AND COUNT(Et.numEt) = 9\nGROUP BY M.code, libelle"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "NOT IN avec NULL : 0 ligne (valide, faux)",
+   "sql": "SELECT code, libelle FROM Module\nWHERE code NOT IN (SELECT M.code FROM Module M, Etudiant Et\n                   WHERE Et.anneeEt = 2 AND Et.groupeEt = 2\n                   AND Et.numEt NOT IN (SELECT numEt FROM Enseigne WHERE code = M.code)\n                   UNION SELECT codePere FROM Module)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "AND groupeEt = '2' valide mais ET manquant : ORA-00933 (mot clé oublié)",
+   "sql": "SELECT M.code, libelle\nFROM Module M JOIN Enseigne E ON M.code = E.code JOIN Etudiant Et ON Et.numEt = E.numEt\nWHERE anneeEt = 2 groupeEt = 2\nGROUP BY M.code, libelle"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "exclusion dans CONNECT BY",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere AND libelle <> 'CODAGE ET CIRCUITS'"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "START WITH / CONNECT BY inversés, NOCYCLE",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE'\nCONNECT BY NOCYCLE PRIOR code = codePere AND libelle != 'CODAGE ET CIRCUITS'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "CTE récursive avec exclusion dans la partie récursive",
+   "sql": "WITH d (code, libelle, discipline, niv) AS (\n  SELECT code, libelle, discipline, 1 FROM Module WHERE libelle = 'INFORMATIQUE 2DE ANNEE'\n  UNION ALL\n  SELECT M.code, M.libelle, M.discipline, d.niv + 1 FROM Module M JOIN d ON M.codePere = d.code\n  WHERE M.libelle <> 'CODAGE ET CIRCUITS')\nSELECT LPAD('-', 2 * niv, '-') || libelle FROM d WHERE discipline = 'INFORMATIQUE'"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "NOT IN avec sous-arbre calculé par CONNECT BY",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE'\nAND code NOT IN (SELECT code FROM Module START WITH libelle = 'CODAGE ET CIRCUITS' CONNECT BY PRIOR code = codePere)\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "CONNECT_BY_ROOT absent mais ORDER SIBLINGS BY",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle AS arbre\nFROM Module\nWHERE discipline = 'INFORMATIQUE'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = PRIOR code AND libelle <> 'CODAGE ET CIRCUITS'\nORDER SIBLINGS BY libelle"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "exclusion dans WHERE seulement : garde les sous-modules de CODAGE ET CIRCUITS (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE discipline = 'INFORMATIQUE' AND libelle <> 'CODAGE ET CIRCUITS'\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "discipline dans CONNECT BY : coupe aussi ALGORITHMIQUE ET PROGRAMMATION et ses descendants (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere AND discipline = 'INFORMATIQUE' AND libelle <> 'CODAGE ET CIRCUITS'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "WHERE après CONNECT BY (ORA-00933)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere\nWHERE discipline = 'INFORMATIQUE'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "PRIOR absent de la condition de lien (valide, boucle ou faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY codePere = code AND libelle <> 'CODAGE ET CIRCUITS'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "LEVEL dans WHERE avec alias (ORA-00904)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle AS arbre\nFROM Module\nWHERE discipline = 'INFORMATIQUE' AND arbre IS NOT NULL\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE'\nCONNECT BY PRIOR code = codePere AND libelle <> 'CODAGE ET CIRCUITS'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "point-virgule mal placé dans le CONNECT BY",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH libelle = 'INFORMATIQUE 2DE ANNEE';\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "MAX(LEVEL) OVER () comme dans le corrigé de base",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH code IN (SELECT E.code FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt\n                    WHERE Et.nomEt = 'ATLANI' AND Et.prenomEt = 'JEROME')\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CONNECT_BY_ROOT + PARTITION BY",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER (PARTITION BY CONNECT_BY_ROOT code) + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH code IN (SELECT code FROM Enseigne WHERE numEt = (SELECT numEt FROM Etudiant WHERE nomEt = 'ATLANI' AND prenomEt = 'JEROME'))\nCONNECT BY code = PRIOR codePere\nORDER BY CONNECT_BY_ROOT code, LEVEL DESC"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "START WITH par jointure plutôt que IN, DISTINCT inutile",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () + 1 - LEVEL), '-') || libelle AS arbre\nFROM Module\nSTART WITH EXISTS (SELECT 1 FROM Enseigne E, Etudiant Et\n                   WHERE E.numEt = Et.numEt AND E.code = Module.code AND Et.nomEt = 'ATLANI' AND Et.prenomEt = 'JEROME')\nCONNECT BY PRIOR codePere = code"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CTE récursive avec départ",
+   "sql": "WITH anc (depart, code, libelle, codePere, niv) AS (\n  SELECT M.code, M.code, M.libelle, M.codePere, 1\n  FROM Module M WHERE M.code IN (SELECT E.code FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt\n                                 WHERE Et.nomEt = 'ATLANI' AND Et.prenomEt = 'JEROME')\n  UNION ALL\n  SELECT M.code, M.code, M.libelle, M.codePere, a.niv + 1 FROM Module M JOIN anc a ON M.code = a.codePere)\nSELECT LPAD('-', 2 * (MAX(niv) OVER (PARTITION BY depart) + 1 - niv), '-') || libelle\nFROM anc ORDER BY depart, niv DESC"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "profondeur calculée via LEVEL dans une sous-requête",
+   "sql": "SELECT LPAD('-', 2 * (m + 1 - niv), '-') || libelle\nFROM (SELECT libelle, LEVEL AS niv, MAX(LEVEL) OVER () AS m\n      FROM Module\n      START WITH code IN (SELECT code FROM Enseigne WHERE numEt = 2302)\n      CONNECT BY code = PRIOR codePere)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "START WITH = (sous-requête à plusieurs lignes) (ORA-01427)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH code = (SELECT code FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'ATLANI' AND prenomEt = 'JEROME')\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "MAX(LEVEL) sans OVER (ORA-00937)",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH code IN (SELECT code FROM Enseigne WHERE numEt = 2302)\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "nom en casse mixte : aucun module (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () + 1 - LEVEL), '-') || libelle\nFROM Module\nSTART WITH code IN (SELECT E.code FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt\n                    WHERE Et.nomEt = 'Atlani' AND Et.prenomEt = 'Jérôme')\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "code ambigu dans la sous-requête de START WITH (ORA-00918)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH code IN (SELECT code FROM Enseigne E JOIN Note N ON E.numEt = N.numEt WHERE E.numEt = 2302)\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "sans ORDER BY ni décalage : indentation simple par LEVEL (valide, faux)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nSTART WITH code IN (SELECT code FROM Enseigne WHERE numEt = 2302)\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "fonction analytique dans WHERE (ORA-30483)",
+   "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle\nFROM Module\nWHERE MAX(LEVEL) OVER () > 1\nSTART WITH code IN (SELECT code FROM Enseigne WHERE numEt = 2302)\nCONNECT BY code = PRIOR codePere"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "MIN(moyTest) >= 10",
+   "sql": "SELECT Et.numEt, Et.nomEt, Et.prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\nWHERE Et.anneeEt = 2\nGROUP BY Et.numEt, Et.nomEt, Et.prenomEt\nHAVING MIN(N.moyTest) >= 10"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "NOT EXISTS d'une note < 10",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et\nWHERE anneeEt = 2\nAND EXISTS (SELECT 1 FROM Note N WHERE N.numEt = Et.numEt)\nAND NOT EXISTS (SELECT 1 FROM Note N WHERE N.numEt = Et.numEt AND N.moyTest < 10)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "NOT IN des étudiants ayant une note < 10, étudiants notés",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant\nWHERE anneeEt = 2\nAND numEt IN (SELECT numEt FROM Note)\nAND numEt NOT IN (SELECT numEt FROM Note WHERE moyTest < 10)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "SUM(CASE ...) = 0",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt\nWHERE anneeEt = 2\nGROUP BY Et.numEt, nomEt, prenomEt\nHAVING SUM(CASE WHEN moyTest < 10 THEN 1 ELSE 0 END) = 0"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "compare COUNT >= 10 au COUNT total",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et, Note N\nWHERE Et.numEt = N.numEt AND anneeEt = 2\nGROUP BY Et.numEt, nomEt, prenomEt\nHAVING COUNT(CASE WHEN moyTest >= 10 THEN 1 END) = COUNT(*)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "ALL contre sous-requête",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et\nWHERE anneeEt = 2 AND numEt IN (SELECT numEt FROM Note)\nAND 10 <= ALL (SELECT moyTest FROM Note N WHERE N.numEt = Et.numEt)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "HAVING sur colonne non agrégée (ORA-00979)",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\nWHERE anneeEt = 2\nGROUP BY Et.numEt, nomEt, prenomEt\nHAVING moyTest >= 10"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "MIN dans WHERE",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\nWHERE anneeEt = 2 AND MIN(moyTest) >= 10\nGROUP BY Et.numEt, nomEt, prenomEt"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "WHERE moyTest >= 10 seul : au moins une note >= 10 (valide, faux)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\nWHERE anneeEt = 2 AND moyTest >= 10"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "numEt ambigu (ORA-00918)",
+   "sql": "SELECT numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\nWHERE anneeEt = 2\nGROUP BY numEt, nomEt, prenomEt\nHAVING MIN(moyTest) >= 10"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "NOT IN avec sous-requête contenant NULL (moyTest) : 0 ligne",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant\nWHERE anneeEt = 2\nAND numEt NOT IN (SELECT CASE WHEN moyTest < 10 THEN numEt END FROM Note)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "= ALL sans corrélation : 0 ligne ou toutes (valide, faux)",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant\nWHERE anneeEt = 2 AND 10 <= ALL (SELECT moyTest FROM Note)"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "jointures + IN CONNECT BY, DISTINCT",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt, Et.prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "EXISTS avec jointure à la hiérarchie",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt FROM Etudiant Et\nWHERE EXISTS (SELECT 1 FROM Note N\n              WHERE N.numEt = Et.numEt\n              AND N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY codePere = PRIOR code))"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "CTE récursive",
+   "sql": "WITH sm (code) AS (\n  SELECT code FROM Module WHERE libelle = 'PRINCIPES DES BD'\n  UNION ALL\n  SELECT M.code FROM Module M JOIN sm ON M.codePere = sm.code)\nSELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et, Note N, sm\nWHERE Et.numEt = N.numEt AND N.code = sm.code"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "CONNECT BY dans le FROM puis jointure, GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt\nJOIN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere) S ON S.code = N.code\nGROUP BY Et.numEt, nomEt, prenomEt"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "numEt IN (sous-requête de notes)",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant\nWHERE numEt IN (SELECT numEt FROM Note\n                WHERE code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere))"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "code ambigu entre Note et Module (ORA-00918)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt JOIN Module M ON M.code = N.code\nSTART WITH libelle = 'PRINCIPES DES BD'\nCONNECT BY PRIOR code = codePere"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "DISTINCT oublié : doublons (valide, plus de lignes)",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "= devant une sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt\nWHERE N.code = (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "CONNECT BY inversé : ancêtres au lieu de descendants (valide, faux)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY code = PRIOR codePere)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "START WITH hors sous-requête : hiérarchie mélangée aux étudiants (ORA-00933 ou résultat absurde)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt JOIN Module M ON N.code = M.code\nSTART WITH M.libelle = 'PRINCIPES DES BD'\nCONNECT BY PRIOR M.code = M.codePere"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "WITH RECURSIVE (ORA-00905)",
+   "sql": "WITH RECURSIVE sm (code) AS (\n  SELECT code FROM Module WHERE libelle = 'PRINCIPES DES BD'\n  UNION ALL\n  SELECT M.code FROM Module M JOIN sm ON M.codePere = sm.code)\nSELECT DISTINCT Et.numEt, nomEt, prenomEt FROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt WHERE N.code IN (SELECT code FROM sm)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "module racine exclu et casse du libellé : 0 ligne (valide, faux)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt\nFROM Etudiant Et JOIN Note N ON N.numEt = Et.numEt\nWHERE N.code IN (SELECT code FROM Module START WITH libelle = 'Principes des BD' CONNECT BY PRIOR code = codePere)"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "MIN/MAX OVER ()",
+   "sql": "SELECT numEt,\n       moyTest - MIN(moyTest) OVER () AS ecartMin,\n       moyTest - MAX(moyTest) OVER () AS ecartMax\nFROM Note\nWHERE code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "sous-requêtes scalaires dans le SELECT",
+   "sql": "SELECT numEt,\n       moyTest - (SELECT MIN(moyTest) FROM Note WHERE code = 'ACSI') AS ecart_min,\n       moyTest - (SELECT MAX(moyTest) FROM Note WHERE code = 'ACSI') AS ecart_max\nFROM Note\nWHERE code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "produit cartésien avec sous-requête FROM",
+   "sql": "SELECT N.numEt, N.moyTest - T.mn, N.moyTest - T.mx\nFROM Note N, (SELECT MIN(moyTest) mn, MAX(moyTest) mx FROM Note WHERE code = 'ACSI') T\nWHERE N.code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "CTE puis CROSS JOIN",
+   "sql": "WITH ext AS (SELECT MIN(moyTest) AS mn, MAX(moyTest) AS mx FROM Note WHERE code = 'ACSI')\nSELECT N.numEt, N.moyTest - ext.mn AS ecartMin, N.moyTest - ext.mx AS ecartMax\nFROM Note N CROSS JOIN ext\nWHERE N.code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "minuscules, ordre par numEt",
+   "sql": "select numet, moytest - min(moytest) over () as ecartmin, moytest - max(moytest) over () as ecartmax\nfrom note where code = 'ACSI' order by numet"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "agrégat mêlé à une colonne non groupée (ORA-00937)",
+   "sql": "SELECT numEt, moyTest - MIN(moyTest), moyTest - MAX(moyTest)\nFROM Note\nWHERE code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "sous-requête non filtrée sur ACSI (valide, écarts faux)",
+   "sql": "SELECT numEt,\n       moyTest - (SELECT MIN(moyTest) FROM Note) AS ecartMin,\n       moyTest - (SELECT MAX(moyTest) FROM Note) AS ecartMax\nFROM Note\nWHERE code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "fonction analytique dans WHERE (ORA-30483)",
+   "sql": "SELECT numEt, moyTest - MIN(moyTest) OVER (), moyTest - MAX(moyTest) OVER ()\nFROM Note\nWHERE code = 'ACSI' AND MIN(moyTest) OVER () < 10"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "alias d'écart utilisé dans WHERE (ORA-00904)",
+   "sql": "SELECT numEt, moyTest - MIN(moyTest) OVER () AS ecartMin\nFROM Note\nWHERE code = 'ACSI' AND ecartMin >= 0"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "= devant une sous-requête qui renvoie plusieurs lignes (ORA-01427)",
+   "sql": "SELECT numEt, moyTest - (SELECT moyTest FROM Note WHERE code = 'ACSI') AS ecartMin\nFROM Note\nWHERE code = 'ACSI'"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "guillemets doubles autour du code (ORA-00904)",
+   "sql": "SELECT numEt, moyTest - MIN(moyTest) OVER () AS ecartMin\nFROM Note\nWHERE code = \"ACSI\""
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "GROUP BY numEt : écarts nuls (valide, faux)",
+   "sql": "SELECT numEt, moyTest - MIN(moyTest) AS ecartMin, moyTest - MAX(moyTest) AS ecartMax\nFROM Note\nWHERE code = 'ACSI'\nGROUP BY numEt, moyTest"
+  }
+ ]
+}

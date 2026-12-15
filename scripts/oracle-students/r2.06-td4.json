@@ -1,0 +1,1667 @@
+{
+ "td": "r2.06/td4",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "IS NULL, ordre colonnes du corrigé, minuscules",
+   "sql": "select idT, libelle from Theme where idTPere is null"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "alias de table et ORDER BY",
+   "sql": "SELECT T.idT, T.libelle FROM Theme T WHERE T.idTPere IS NULL ORDER BY T.idT"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "NOT EXISTS : aucun père",
+   "sql": "SELECT idT, libelle FROM Theme T WHERE NOT EXISTS (SELECT 1 FROM Theme P WHERE P.idT = T.idTPere)"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "MINUS entre tous les thèmes et ceux qui ont un père",
+   "sql": "SELECT idT, libelle FROM Theme\nMINUS\nSELECT idT, libelle FROM Theme WHERE idTPere IS NOT NULL"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "LEVEL = 1 avec START WITH sur la racine",
+   "sql": "SELECT idT, libelle FROM Theme WHERE LEVEL = 1 START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "= NULL au lieu de IS NULL",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idTPere = NULL"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "comparaison à chaîne vide (NULL en Oracle)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idTPere = ''"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "SELECT * : 3 colonnes",
+   "sql": "SELECT * FROM Theme WHERE idTPere IS NULL"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "condition inversée : thèmes non racines",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idTPere IS NOT NULL"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "START WITH sans CONNECT BY",
+   "sql": "SELECT idT, libelle FROM Theme START WITH idTPere IS NULL"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "nom de colonne mal orthographié (libellé)",
+   "sql": "SELECT idT, libellé FROM Theme WHERE idTPere IS NULL"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "WHERE avec CONNECT BY sur toute la hiérarchie : tous les thèmes",
+   "sql": "SELECT idT, libelle FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "NOT EXISTS corrélé",
+   "sql": "SELECT idT, libelle FROM Theme T WHERE NOT EXISTS (SELECT * FROM Theme F WHERE F.idTPere = T.idT)"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "NOT IN avec IS NOT NULL (corrigé)",
+   "sql": "select idT, libelle from Theme where idT not in (select idTPere from Theme where idTPere is not null)"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "LEFT OUTER JOIN et IS NULL",
+   "sql": "SELECT T.idT, T.libelle FROM Theme T LEFT OUTER JOIN Theme F ON F.idTPere = T.idT WHERE F.idT IS NULL"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "MINUS avec jointure sur les pères",
+   "sql": "SELECT idT, libelle FROM Theme\nMINUS\nSELECT P.idT, P.libelle FROM Theme P INNER JOIN Theme F ON F.idTPere = P.idT"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "CONNECT_BY_ISLEAF",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "CONNECT_BY_ISLEAF avec START WITH sur les racines",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "NOT IN sans filtrer les NULL : 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idTPere FROM Theme)"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "<> ALL avec NULL : 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT <> ALL (SELECT idTPere FROM Theme)"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "parenthèse fermante manquante",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idTPere FROM Theme WHERE idTPere IS NOT NULL"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "produit cartésien, colonnes ambiguës",
+   "sql": "SELECT idT, libelle FROM Theme T1, Theme T2 WHERE T1.idT <> T2.idTPere"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "IN au lieu de NOT IN : les non-feuilles",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT IN (SELECT idTPere FROM Theme WHERE idTPere IS NOT NULL)"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "jointure interne : renvoie les pères et non les feuilles",
+   "sql": "SELECT DISTINCT P.idT, P.libelle FROM Theme P INNER JOIN Theme F ON F.idTPere = P.idT"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "CONNECT BY PRIOR, START WITH sur libellé (corrigé)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'LANGAGE DE REQUETES' CONNECT BY idTPere = PRIOR idT"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "PRIOR en tête, START WITH sur idT",
+   "sql": "SELECT idT, libelle FROM Theme START WITH idT = 2 CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "START WITH par sous-requête",
+   "sql": "select idT, libelle from Theme\nstart with idT = (select idT from Theme where libelle = 'LANGAGE DE REQUETES')\nconnect by prior idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "NOCYCLE ajouté",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'LANGAGE DE REQUETES' CONNECT BY NOCYCLE PRIOR idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "WITH récursif avec liste de colonnes",
+   "sql": "WITH Desc_T (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'LANGAGE DE REQUETES'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T, Desc_T D WHERE T.idTPere = D.idT\n)\nSELECT idT, libelle FROM Desc_T"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "CONNECT_BY_ROOT dans le WHERE, sans START WITH",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ROOT libelle = 'LANGAGE DE REQUETES' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "PRIOR du mauvais côté : ancêtres au lieu des descendants",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'LANGAGE DE REQUETES' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "START WITH oublié : tous les chemins",
+   "sql": "SELECT idT, libelle FROM Theme CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "casse du libellé : 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'Langage de requetes' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "WITH RECURSIVE (syntaxe PostgreSQL)",
+   "sql": "WITH RECURSIVE Desc_T (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'LANGAGE DE REQUETES'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T JOIN Desc_T D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM Desc_T"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "WITH récursif sans liste de colonnes",
+   "sql": "WITH Desc_T AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'LANGAGE DE REQUETES'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T JOIN Desc_T D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM Desc_T"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "UNION au lieu de UNION ALL dans le WITH récursif",
+   "sql": "WITH Desc_T (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'LANGAGE DE REQUETES'\n UNION\n SELECT T.idT, T.libelle FROM Theme T JOIN Desc_T D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM Desc_T"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "LEVEL ajouté : 3 colonnes",
+   "sql": "SELECT idT, libelle, LEVEL FROM Theme START WITH libelle = 'LANGAGE DE REQUETES' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH idT = (SELECT idT FROM Theme WHERE idTPere IS NULL) CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "corrigé : WHERE avant START WITH",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE IMBRIQUEE' START WITH libelle = 'JOINTURE' CONNECT BY idTPere = PRIOR idT"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "!= et idT",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT != 20 START WITH idT = 18 CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "NOT IN sur le thème exclu",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle NOT IN ('JOINTURE IMBRIQUEE') START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "MINUS de la ligne exclue",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere\nMINUS\nSELECT idT, libelle FROM Theme WHERE libelle = 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "WITH récursif, filtre à la fin",
+   "sql": "WITH D (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T INNER JOIN D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM D WHERE libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "condition dans CONNECT BY : exclut aussi les sous-thèmes (c'est Q5)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere AND libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "WHERE placé après CONNECT BY (ORA-00933)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere WHERE libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "casse : exclusion sans effet, 6 lignes",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'Jointure imbriquee' START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "PRIOR inversé : ancêtres",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE IMBRIQUEE' START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "START WITH oublié",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE IMBRIQUEE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "WITH RECURSIVE",
+   "sql": "WITH RECURSIVE D (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T INNER JOIN D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM D WHERE libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "condition dans CONNECT BY (corrigé)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idTPere = PRIOR idT AND libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "condition sur idT dans CONNECT BY",
+   "sql": "SELECT idT, libelle FROM Theme START WITH idT = 18 CONNECT BY PRIOR idT = idTPere AND idT != 20"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "condition avant PRIOR",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY libelle <> 'JOINTURE IMBRIQUEE' AND PRIOR idT = idTPere"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "MINUS du sous-arbre exclu",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere\nMINUS\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE IMBRIQUEE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "NOT IN sur le sous-arbre exclu",
+   "sql": "SELECT idT, libelle FROM Theme\nWHERE idT NOT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE IMBRIQUEE' CONNECT BY PRIOR idT = idTPere)\nSTART WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "WITH récursif, filtre dans la partie récursive",
+   "sql": "WITH D (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T INNER JOIN D ON T.idTPere = D.idT WHERE T.libelle <> 'JOINTURE IMBRIQUEE'\n)\nSELECT idT, libelle FROM D"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "filtre dans le WHERE seulement : garde JOINTURE CORRELEE (Q4)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE IMBRIQUEE' START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "PRIOR libelle : exclut les enfants mais garde JOINTURE IMBRIQUEE",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere AND PRIOR libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "PRIOR du mauvais côté et condition fausse",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere AND libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "WITH récursif : filtre à la fin seulement (garde JC)",
+   "sql": "WITH D (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T INNER JOIN D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM D WHERE libelle <> 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "condition mal formée (AND sans second membre)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere AND"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "corrigé : WHERE + ORDER BY LEVEL DESC",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE EXTERNE' START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere ORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "PRIOR idTPere = idT, START WITH idT",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT <> 23 START WITH idT = 23 CONNECT BY PRIOR idTPere = idT ORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "tri par idT croissant (coïncide avec la hiérarchie)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE LEVEL > 1 START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere ORDER BY idT"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "LEVEL > 1 pour exclure le thème de départ",
+   "sql": "select idT, libelle from Theme where level > 1 start with libelle = 'JOINTURE EXTERNE' connect by prior idTPere = idT order by level desc"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "WITH récursif avec compteur de niveau",
+   "sql": "WITH A (idT, libelle, idTPere, n) AS (\n SELECT idT, libelle, idTPere, 0 FROM Theme WHERE libelle = 'JOINTURE EXTERNE'\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere, A.n + 1 FROM Theme T INNER JOIN A ON T.idT = A.idTPere\n)\nSELECT idT, libelle FROM A WHERE n > 0 ORDER BY n DESC"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "ORDER BY LEVEL croissant : du spécifique au général",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE EXTERNE' START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere ORDER BY LEVEL"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "oubli du thème de départ à exclure : 5 lignes",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere ORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "PRIOR du mauvais côté : descendants, 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE EXTERNE' START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY PRIOR idT = idTPere ORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "ORDER BY niveau : colonne inexistante",
+   "sql": "SELECT idT, libelle FROM Theme WHERE libelle <> 'JOINTURE EXTERNE' START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere ORDER BY niveau DESC"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "ORDER BY avant CONNECT BY",
+   "sql": "SELECT idT, libelle FROM Theme ORDER BY LEVEL DESC START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "LEVEL sans requête hiérarchique dans le WITH récursif",
+   "sql": "WITH A (idT, libelle, idTPere) AS (\n SELECT idT, libelle, idTPere FROM Theme WHERE libelle = 'JOINTURE EXTERNE'\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere FROM Theme T INNER JOIN A ON T.idT = A.idTPere\n)\nSELECT idT, libelle FROM A WHERE libelle <> 'JOINTURE EXTERNE' ORDER BY LEVEL DESC"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "WITH sans liste de colonnes",
+   "sql": "WITH A AS (\n SELECT idT, libelle, idTPere, 1 AS n FROM Theme WHERE libelle = 'JOINTURE EXTERNE'\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere, A.n + 1 FROM Theme T INNER JOIN A ON T.idT = A.idTPere\n)\nSELECT idT, libelle FROM A WHERE n > 1 ORDER BY n DESC"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "IN (CONNECT BY) avec jointure, DISTINCT (corrigé V1)",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ WHERE TQ.idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "IN imbriqués (V2)",
+   "sql": "SELECT idQ, numTP FROM Question WHERE idQ IN (SELECT idQ FROM Traite WHERE idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere))"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT idQ, numTP FROM Question Q WHERE EXISTS (SELECT 1 FROM Traite T WHERE T.idQ = Q.idQ AND T.idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere))"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "jointure à l'ancienne avec DISTINCT",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q, Traite T WHERE Q.idQ = T.idQ AND T.idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "USING sans qualifier idQ",
+   "sql": "SELECT DISTINCT idQ, numTP FROM Question INNER JOIN Traite USING (idQ) WHERE idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "WITH récursif",
+   "sql": "WITH D (idT) AS (\n SELECT idT FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT FROM Theme T INNER JOIN D ON T.idTPere = D.idT\n)\nSELECT idQ, numTP FROM Question WHERE idQ IN (SELECT idQ FROM Traite WHERE idT IN (SELECT idT FROM D))"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "pas de DISTINCT : doublons",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ WHERE TQ.idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "idQ ambigu (ORA-00918)",
+   "sql": "SELECT DISTINCT idQ, numTP FROM Question Q INNER JOIN Traite T ON Q.idQ = T.idQ WHERE T.idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite T ON Q.idQ = T.idQ WHERE T.idT = (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "seulement le thème JOINTURE, pas ses sous-thèmes",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite T ON Q.idQ = T.idQ INNER JOIN Theme Th ON T.idT = Th.idT WHERE Th.libelle = 'JOINTURE'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "PRIOR inversé : ancêtres de JOINTURE",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite T ON Q.idQ = T.idQ WHERE T.idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere)"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "CONNECT BY dans la requête principale sans lien avec Traite",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite T ON Q.idQ = T.idQ INNER JOIN Theme Th ON T.idT = Th.idT START WITH Th.libelle = 'JOINTURE' CONNECT BY PRIOR Th.idT = Th.idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "IN dans START WITH + DISTINCT (V1)",
+   "sql": "SELECT DISTINCT idT, libelle FROM Theme START WITH libelle IN ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "UNION de deux requêtes hiérarchiques (V2)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nUNION\nSELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "START WITH avec OR, GROUP BY pour dédoublonner",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' OR libelle = 'SELECTION SIMPLE' CONNECT BY PRIOR idTPere = idT GROUP BY idT, libelle"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "START WITH sur les idT",
+   "sql": "select distinct idT, libelle from Theme start with idT in (17, 18) connect by prior idTPere = idT"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "WITH récursif + DISTINCT",
+   "sql": "WITH A (idT, libelle, idTPere) AS (\n SELECT idT, libelle, idTPere FROM Theme WHERE libelle IN ('JOINTURE', 'SELECTION SIMPLE')\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere FROM Theme T INNER JOIN A ON T.idT = A.idTPere\n)\nSELECT DISTINCT idT, libelle FROM A"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "pas de DISTINCT : doublons",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle IN ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "UNION ALL : doublons",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nUNION ALL\nSELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "INTERSECT au lieu de UNION (c'est Q9)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nINTERSECT\nSELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "AND au lieu de OR : 0 ligne",
+   "sql": "SELECT DISTINCT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' AND libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "PRIOR inversé : descendants",
+   "sql": "SELECT DISTINCT idT, libelle FROM Theme START WITH libelle IN ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "= au lieu de IN avec deux valeurs",
+   "sql": "SELECT DISTINCT idT, libelle FROM Theme START WITH libelle = ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "WITH sans liste de colonnes et UNION",
+   "sql": "WITH A AS (\n SELECT idT, libelle, idTPere FROM Theme WHERE libelle IN ('JOINTURE', 'SELECTION SIMPLE')\n UNION\n SELECT T.idT, T.libelle, T.idTPere FROM Theme T INNER JOIN A ON T.idT = A.idTPere\n)\nSELECT idT, libelle FROM A"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "INTERSECT de deux requêtes hiérarchiques (V1)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nINTERSECT\nSELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "IN sur le second ensemble, filtre dans la hiérarchie (V2)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT IN (SELECT idT FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere) START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "comptage : atteint deux fois",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle IN ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY idT = PRIOR idTPere GROUP BY idT, libelle HAVING COUNT(*) = 2"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "jointure de deux sous-requêtes",
+   "sql": "SELECT A.idT, A.libelle FROM (SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere) A INNER JOIN (SELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere) B ON A.idT = B.idT"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "JOINTURE et SELECTION SIMPLE exclus (ancêtres stricts) par LEVEL",
+   "sql": "SELECT idT, libelle FROM Theme WHERE LEVEL > 1 START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere AND LEVEL < 10 INTERSECT SELECT idT, libelle FROM Theme WHERE LEVEL > 1 START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "WITH récursif double, INTERSECT (corrigé)",
+   "sql": "WITH AJ (idT, libelle, idTPere) AS (\n SELECT idT, libelle, idTPere FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere FROM Theme T INNER JOIN AJ ON T.idT = AJ.idTPere\n), AS_ (idT, libelle, idTPere) AS (\n SELECT idT, libelle, idTPere FROM Theme WHERE libelle = 'SELECTION SIMPLE'\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere FROM Theme T INNER JOIN AS_ ON T.idT = AS_.idTPere\n)\nSELECT idT, libelle FROM AJ INTERSECT SELECT idT, libelle FROM AS_"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "OR dans START WITH : union (5 lignes)",
+   "sql": "SELECT DISTINCT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' OR libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "AND dans START WITH : 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' AND libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "INTERSECT avant CONNECT BY (syntaxe)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' INTERSECT SELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "nombre de colonnes différent dans INTERSECT (ORA-01789)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere INTERSECT SELECT idT FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "PRIOR inversé : descendants communs, 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere INTERSECT SELECT idT, libelle FROM Theme START WITH libelle = 'SELECTION SIMPLE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "HAVING COUNT(*) = 2 sans GROUP BY",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle IN ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY idT = PRIOR idTPere HAVING COUNT(*) = 2"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NOT IN Traite + hiérarchie (V1)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idT FROM Traite) START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "MINUS (V2 en Oracle)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere\nMINUS\nSELECT T.idT, T.libelle FROM Theme T INNER JOIN Traite TQ ON T.idT = TQ.idT"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NOT EXISTS corrélé",
+   "sql": "SELECT idT, libelle FROM Theme T WHERE NOT EXISTS (SELECT * FROM Traite TQ WHERE TQ.idT = T.idT) START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "LEFT OUTER JOIN dans un bloc, hiérarchie en sous-requête",
+   "sql": "SELECT T.idT, T.libelle FROM Theme T LEFT OUTER JOIN Traite TQ ON T.idT = TQ.idT WHERE TQ.idQ IS NULL AND T.idT IN (SELECT idT FROM Theme START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "idT en dur pour SQL LDD",
+   "sql": "select idT, libelle from Theme where idT not in (select idT from Traite) start with idT = 12 connect by prior idT = idTPere"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "WITH récursif + NOT IN",
+   "sql": "WITH D (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'SQL LDD'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T INNER JOIN D ON T.idTPere = D.idT\n)\nSELECT idT, libelle FROM D WHERE idT NOT IN (SELECT idT FROM Traite)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "oubli de la hiérarchie : tous les thèmes inutilisés",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idT FROM Traite)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "START WITH avant WHERE (ORA-00933)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere WHERE idT NOT IN (SELECT idT FROM Traite)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "jointure interne : thèmes utilisés",
+   "sql": "SELECT DISTINCT T.idT, T.libelle FROM Theme T INNER JOIN Traite TQ ON T.idT = TQ.idT START WITH T.libelle = 'SQL LDD' CONNECT BY PRIOR T.idT = T.idTPere"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "NOT IN sur la mauvaise colonne (idQ)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idQ FROM Traite) START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "PRIOR inversé : ancêtres",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idT FROM Traite) START WITH libelle = 'SQL LDD' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "EXCEPT-like avec NOT sans EXISTS (syntaxe)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE NOT (SELECT idT FROM Traite) START WITH libelle = 'SQL LDD' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "corrigé : racine par sous-requête hiérarchique, feuilles NOT IN",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idTPere FROM Theme WHERE idTPere IS NOT NULL) START WITH idT = (SELECT idT FROM Theme WHERE idTPere IS NULL START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere) CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "racine en dur (idT = 2), CONNECT_BY_ISLEAF",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH idT = 2 CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "CONNECT_BY_ROOT pour retrouver la racine de JOINTURE",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 AND CONNECT_BY_ROOT idT = (SELECT CONNECT_BY_ROOT idT FROM Theme WHERE libelle = 'JOINTURE' START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere) START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "racine trouvée par LEVEL max d'une remontée, feuilles NOT EXISTS",
+   "sql": "SELECT idT, libelle FROM Theme T WHERE NOT EXISTS (SELECT 1 FROM Theme F WHERE F.idTPere = T.idT) START WITH idT = (SELECT idT FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idTPere = idT) CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "racine par MINUS des feuilles avec un seul START WITH",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH idT IN (SELECT idT FROM Theme WHERE idTPere IS NULL AND idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere)) CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "feuilles de toutes les racines (CONCEPTION incluse)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "NOT IN sans IS NOT NULL : 0 ligne",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT NOT IN (SELECT idTPere FROM Theme) START WITH idT = 2 CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH idT = (SELECT idT FROM Theme WHERE idTPere IS NULL) CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "feuilles de la hiérarchie de JOINTURE seulement (pas de la racine)",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "CONNECT_BY_ISLEAF sans CONNECT BY",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 AND idT IN (SELECT idT FROM Theme WHERE idTPere = 2)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "START WITH sous-requête non liée, PRIOR inversé",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH idTPere IS NULL CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "racine non cherchée : PRIOR sur libellé",
+   "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH libelle = 'LANGAGE DE REQUETE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "UNION ancêtres / descendants (corrigé)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nUNION\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "descendants UNION ancêtres, minuscules",
+   "sql": "select idt, libelle from theme start with libelle = 'jointure' connect by prior idt = idtpere\nunion\nselect idt, libelle from theme start with libelle = 'jointure' connect by idt = prior idtpere"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "IN sur deux hiérarchies",
+   "sql": "SELECT idT, libelle FROM Theme WHERE idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere) OR idT IN (SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere)"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "UNION ALL avec DISTINCT englobant",
+   "sql": "SELECT DISTINCT idT, libelle FROM (\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nUNION ALL\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere\n)"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "WITH récursif double (corrigé)",
+   "sql": "WITH AJ (idT, libelle, idTPere) AS (\n SELECT idT, libelle, idTPere FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle, T.idTPere FROM Theme T INNER JOIN AJ ON T.idT = AJ.idTPere\n), DJ (idT, libelle) AS (\n SELECT idT, libelle FROM Theme WHERE libelle = 'JOINTURE'\n UNION ALL\n SELECT T.idT, T.libelle FROM Theme T INNER JOIN DJ ON T.idTPere = DJ.idT\n)\nSELECT idT, libelle FROM AJ UNION SELECT idT, libelle FROM DJ"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "UNION ALL : JOINTURE en double (10 lignes)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nUNION ALL\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "un seul sens : descendants seulement",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "CONNECT BY dans les deux sens avec OR : boucle (ORA-01436)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere OR idTPere = PRIOR idT"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "OR dans CONNECT BY avec NOCYCLE : trop de lignes",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY NOCYCLE idT = PRIOR idTPere OR idTPere = PRIOR idT"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "UNION entre blocs de colonnes différentes (ORA-01789)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere UNION SELECT idT FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "second bloc sans PRIOR correct (ancêtres deux fois)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nUNION\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "AND au lieu de UNION : intersection (JOINTURE seul)",
+   "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY idT = PRIOR idTPere\nINTERSECT\nSELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "double NOT EXISTS (corrigé)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Question Q WHERE numTP = 1 AND NOT EXISTS (SELECT * FROM Evalue E WHERE E.numEt = Et.numEt AND E.idQ = Q.idQ))"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "double NOT EXISTS, alias et SELECT 1",
+   "sql": "select e.numEt, e.nom, e.prenom from Etudiant e where not exists (select 1 from Question q where q.numTP = 1 and not exists (select 1 from Evalue ev where ev.idQ = q.idQ and ev.numEt = e.numEt))"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "HAVING COUNT(*) = sous-requête (corrigé)",
+   "sql": "SELECT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE numTP = 1 GROUP BY Et.numEt, nom, prenom HAVING COUNT(*) = (SELECT COUNT(*) FROM Question WHERE numTP = 1)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "HAVING COUNT(DISTINCT idQ), jointure à l'ancienne",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et, Evalue E, Question Q WHERE Et.numEt = E.numEt AND E.idQ = Q.idQ AND Q.numTP = 1 GROUP BY Et.numEt, Et.nom, Et.prenom HAVING COUNT(DISTINCT Q.idQ) = (SELECT COUNT(idQ) FROM Question WHERE numTP = 1)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "MINUS corrélé dans NOT EXISTS",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et WHERE NOT EXISTS (SELECT idQ FROM Question WHERE numTP = 1 MINUS SELECT idQ FROM Evalue E WHERE E.numEt = Et.numEt)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "MINUS sur les numéros puis jointure",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE numEt NOT IN (SELECT Et.numEt FROM Etudiant Et, Question Q WHERE Q.numTP = 1 AND NOT EXISTS (SELECT * FROM Evalue E WHERE E.numEt = Et.numEt AND E.idQ = Q.idQ))"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "jointure simple : au moins une question du TP 1",
+   "sql": "SELECT DISTINCT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 1"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "HAVING comparé à toutes les questions (tous TP)",
+   "sql": "SELECT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE numTP = 1 GROUP BY Et.numEt, nom, prenom HAVING COUNT(*) = (SELECT COUNT(*) FROM Question)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "WHERE numTP oublié dans le comptage de l'étudiant",
+   "sql": "SELECT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ GROUP BY Et.numEt, nom, prenom HAVING COUNT(*) = (SELECT COUNT(*) FROM Question WHERE numTP = 1)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "GROUP BY incomplet (ORA-00979)",
+   "sql": "SELECT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE numTP = 1 GROUP BY Et.numEt HAVING COUNT(*) = (SELECT COUNT(*) FROM Question WHERE numTP = 1)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "numEt ambigu (ORA-00918)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE numTP = 1 GROUP BY numEt, nom, prenom HAVING COUNT(*) = (SELECT COUNT(*) FROM Question WHERE numTP = 1)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "NOT EXISTS interne non corrélé à l'étudiant",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Question Q WHERE numTP = 1 AND NOT EXISTS (SELECT * FROM Evalue E WHERE Q.idQ = E.idQ))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "double NOT EXISTS (corrigé)",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Etudiant Et2 WHERE NOT EXISTS (SELECT * FROM Etudiant Et3 WHERE Et.groupe = Et3.groupe AND Et2.typeBac = Et3.typeBac))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "HAVING COUNT(DISTINCT) = sous-requête (corrigé)",
+   "sql": "SELECT groupe FROM Etudiant GROUP BY groupe HAVING COUNT(DISTINCT typeBac) = (SELECT COUNT(DISTINCT typeBac) FROM Etudiant)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "HAVING = 3 en dur",
+   "sql": "select groupe from Etudiant group by groupe having count(distinct typeBac) = 3"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "MINUS corrélé dans NOT EXISTS",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant E WHERE NOT EXISTS (SELECT typeBac FROM Etudiant MINUS SELECT typeBac FROM Etudiant E2 WHERE E2.groupe = E.groupe)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "sous-requête dans FROM puis COUNT",
+   "sql": "SELECT groupe FROM (SELECT DISTINCT groupe, typeBac FROM Etudiant) GROUP BY groupe HAVING COUNT(*) = (SELECT COUNT(DISTINCT typeBac) FROM Etudiant)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "double NOT EXISTS sur les types distincts",
+   "sql": "SELECT DISTINCT E1.groupe FROM Etudiant E1 WHERE NOT EXISTS (SELECT 1 FROM (SELECT DISTINCT typeBac FROM Etudiant) T WHERE NOT EXISTS (SELECT 1 FROM Etudiant E2 WHERE E2.groupe = E1.groupe AND E2.typeBac = T.typeBac))"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "COUNT sans DISTINCT",
+   "sql": "SELECT groupe FROM Etudiant GROUP BY groupe HAVING COUNT(typeBac) = (SELECT COUNT(DISTINCT typeBac) FROM Etudiant)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "COUNT sans DISTINCT des deux côtés : 0 ligne ou erreur de logique",
+   "sql": "SELECT groupe FROM Etudiant GROUP BY groupe HAVING COUNT(typeBac) = (SELECT COUNT(typeBac) FROM Etudiant)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "colonne en plus : 2 colonnes",
+   "sql": "SELECT groupe, COUNT(DISTINCT typeBac) FROM Etudiant GROUP BY groupe HAVING COUNT(DISTINCT typeBac) = 3"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "HAVING sans GROUP BY (ORA-00937)",
+   "sql": "SELECT groupe FROM Etudiant HAVING COUNT(DISTINCT typeBac) = 3"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "COUNT dans WHERE (ORA-00934)",
+   "sql": "SELECT groupe FROM Etudiant WHERE COUNT(DISTINCT typeBac) = 3 GROUP BY groupe"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "double NOT EXISTS sans DISTINCT : doublons",
+   "sql": "SELECT groupe FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Etudiant Et2 WHERE NOT EXISTS (SELECT * FROM Etudiant Et3 WHERE Et.groupe = Et3.groupe AND Et2.typeBac = Et3.typeBac))"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "comparaison au nombre de groupes",
+   "sql": "SELECT groupe FROM Etudiant GROUP BY groupe HAVING COUNT(DISTINCT typeBac) = (SELECT COUNT(DISTINCT groupe) FROM Etudiant)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "double NOT EXISTS (corrigé)",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Question Q WHERE NOT EXISTS (SELECT * FROM Evalue E INNER JOIN Etudiant Et2 ON E.numEt = Et2.numEt INNER JOIN Question Q2 ON E.idQ = Q2.idQ WHERE Et.groupe = Et2.groupe AND Q.numTP = Q2.numTP))"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "HAVING COUNT(DISTINCT numTP) (corrigé)",
+   "sql": "SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ GROUP BY groupe HAVING COUNT(DISTINCT numTP) = (SELECT COUNT(DISTINCT numTP) FROM Question)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "HAVING = 4 en dur, jointure à l'ancienne",
+   "sql": "select et.groupe from Etudiant et, Evalue e, Question q where et.numEt = e.numEt and e.idQ = q.idQ group by et.groupe having count(distinct q.numTP) = 4"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "MINUS corrélé dans NOT EXISTS",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant G WHERE NOT EXISTS (SELECT numTP FROM Question MINUS SELECT Q.numTP FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ INNER JOIN Etudiant Et ON E.numEt = Et.numEt WHERE Et.groupe = G.groupe)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "NOT EXISTS avec IN dans le bloc interne",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant Et WHERE NOT EXISTS (SELECT 1 FROM Question Q WHERE Q.idQ NOT IN (SELECT E.idQ FROM Evalue E INNER JOIN Etudiant X ON X.numEt = E.numEt WHERE X.groupe = Et.groupe) AND Q.numTP NOT IN (SELECT Q2.numTP FROM Evalue E INNER JOIN Etudiant X ON X.numEt = E.numEt INNER JOIN Question Q2 ON Q2.idQ = E.idQ WHERE X.groupe = Et.groupe))"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "sous-requête dans FROM puis comptage",
+   "sql": "SELECT groupe FROM (SELECT DISTINCT Et.groupe, Q.numTP FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ) GROUP BY groupe HAVING COUNT(*) = (SELECT COUNT(DISTINCT numTP) FROM Question)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "COUNT(numTP) sans DISTINCT",
+   "sql": "SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ GROUP BY groupe HAVING COUNT(numTP) = (SELECT COUNT(DISTINCT numTP) FROM Question)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "numTP cherché dans Evalue (ORA-00904)",
+   "sql": "SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt GROUP BY groupe HAVING COUNT(DISTINCT numTP) = (SELECT COUNT(DISTINCT numTP) FROM Question)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "oubli de la jointure avec Question (ORA-00904)",
+   "sql": "SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ GROUP BY groupe HAVING COUNT(DISTINCT idQ) = (SELECT COUNT(DISTINCT numTP) FROM Question)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "comptage des questions et non des TP",
+   "sql": "SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt GROUP BY groupe HAVING COUNT(DISTINCT E.idQ) = (SELECT COUNT(*) FROM Question)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "NOT EXISTS sans DISTINCT : doublons",
+   "sql": "SELECT groupe FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Question Q WHERE NOT EXISTS (SELECT * FROM Evalue E INNER JOIN Etudiant Et2 ON E.numEt = Et2.numEt INNER JOIN Question Q2 ON E.idQ = Q2.idQ WHERE Et.groupe = Et2.groupe AND Q.numTP = Q2.numTP))"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "NOT EXISTS interne sans lien avec le groupe",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Question Q WHERE NOT EXISTS (SELECT * FROM Evalue E INNER JOIN Question Q2 ON E.idQ = Q2.idQ WHERE Q.numTP = Q2.numTP))"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "auto-jointure de Evalue (V1)",
+   "sql": "SELECT DISTINCT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ INNER JOIN Evalue E2 ON Et.numEt = E2.numEt INNER JOIN Question Q2 ON E2.idQ = Q2.idQ WHERE E.resultat = 'FAUX' AND Q.numTP = 2 AND E2.resultat = 'FAUX' AND Q2.numTP = 3"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "INTERSECT dans IN (V3)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE numEt IN (SELECT E.numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 2 INTERSECT SELECT E.numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 3)"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "HAVING COUNT(DISTINCT numTP) = 2",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.resultat = 'FAUX' AND Q.numTP IN (2, 3) GROUP BY Et.numEt, Et.nom, Et.prenom HAVING COUNT(DISTINCT Q.numTP) = 2"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "deux EXISTS",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et WHERE EXISTS (SELECT 1 FROM Evalue E, Question Q WHERE E.idQ = Q.idQ AND E.numEt = Et.numEt AND E.resultat = 'FAUX' AND Q.numTP = 2) AND EXISTS (SELECT 1 FROM Evalue E, Question Q WHERE E.idQ = Q.idQ AND E.numEt = Et.numEt AND E.resultat = 'FAUX' AND Q.numTP = 3)"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "deux IN",
+   "sql": "select numEt, nom, prenom from Etudiant where numEt in (select numEt from Evalue where resultat = 'FAUX' and idQ in (select idQ from Question where numTP = 2)) and numEt in (select numEt from Evalue where resultat = 'FAUX' and idQ in (select idQ from Question where numTP = 3))"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "MINUS de deux ensembles complémentaires",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE numEt IN (SELECT numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 2 MINUS SELECT numEt FROM Etudiant WHERE numEt NOT IN (SELECT numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 3))"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "numTP = 2 AND numTP = 3 : 0 ligne",
+   "sql": "SELECT DISTINCT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 2 AND numTP = 3"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "numTP IN (2, 3) sans comptage : au moins un des deux",
+   "sql": "SELECT DISTINCT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP IN (2, 3)"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "casse : 'faux' en minuscules, 0 ligne",
+   "sql": "SELECT DISTINCT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'faux' AND numTP = 2 AND numEt IN (SELECT numEt FROM Evalue E2 INNER JOIN Question Q2 ON E2.idQ = Q2.idQ WHERE resultat = 'faux' AND numTP = 3)"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "guillemets doubles autour de FAUX (ORA-00904)",
+   "sql": "SELECT DISTINCT Et.numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = \"FAUX\" AND numTP IN (2, 3)"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "numEt ambigu dans le SELECT (ORA-00918)",
+   "sql": "SELECT DISTINCT numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 2"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "INTERSECT avec colonnes différentes (ORA-01789)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 2 INTERSECT SELECT numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 3"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NOT IN sur le groupe (corrigé)",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant WHERE groupe NOT IN (SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 1)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT groupe FROM Etudiant\nMINUS\nSELECT Et.groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.resultat = 'FAUX' AND Q.numTP = 1"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NOT EXISTS corrélé sur le groupe",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant G WHERE NOT EXISTS (SELECT 1 FROM Etudiant Et, Evalue E, Question Q WHERE Et.groupe = G.groupe AND Et.numEt = E.numEt AND E.idQ = Q.idQ AND E.resultat = 'FAUX' AND Q.numTP = 1)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NOT IN par numéros d'étudiants fautifs",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant WHERE groupe NOT IN (SELECT groupe FROM Etudiant WHERE numEt IN (SELECT numEt FROM Evalue WHERE resultat = 'FAUX' AND idQ IN (SELECT idQ FROM Question WHERE numTP = 1)))"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "LEFT JOIN et GROUP BY HAVING COUNT = 0",
+   "sql": "SELECT Et.groupe FROM Etudiant Et LEFT OUTER JOIN (SELECT E.numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.resultat = 'FAUX' AND Q.numTP = 1) F ON Et.numEt = F.numEt GROUP BY Et.groupe HAVING COUNT(F.numEt) = 0"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "NOT IN absent : groupes ayant un faux",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 1"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "<> 'FAUX' : groupes ayant au moins un étudiant sans faux",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat <> 'FAUX' AND numTP = 1"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "pas de DISTINCT : doublons",
+   "sql": "SELECT groupe FROM Etudiant WHERE groupe NOT IN (SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 1)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "NOT IN sur la mauvaise colonne (numEt)",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant WHERE groupe NOT IN (SELECT E.numEt FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'FAUX' AND numTP = 1)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "HAVING sur une colonne non agrégée (ORA-00979 / ORA-00934)",
+   "sql": "SELECT groupe FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE numTP = 1 GROUP BY groupe HAVING resultat <> 'FAUX'"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "AS devant un alias de table (ORA-00933)",
+   "sql": "SELECT DISTINCT groupe FROM Etudiant AS Et WHERE NOT EXISTS (SELECT 1 FROM Evalue AS E WHERE E.numEt = Et.numEt AND resultat = 'FAUX')"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "auto-jointure (corrigé V1)",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Etudiant EtMD ON Et.groupe = EtMD.groupe AND Et.typeBac = EtMD.typeBac WHERE EtMD.nom = 'DUJARDIN' AND EtMD.prenom = 'MARIE'"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "IN sur couple (corrigé V2)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE (groupe, typeBac) IN (SELECT groupe, typeBac FROM Etudiant WHERE nom = 'DUJARDIN' AND prenom = 'MARIE')"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "deux sous-requêtes scalaires",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE groupe = (SELECT groupe FROM Etudiant WHERE nom = 'DUJARDIN' AND prenom = 'MARIE') AND typeBac = (SELECT typeBac FROM Etudiant WHERE nom = 'DUJARDIN' AND prenom = 'MARIE')"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "égalité de couples avec sous-requête",
+   "sql": "select numEt, nom, prenom from Etudiant where (groupe, typeBac) = (select groupe, typeBac from Etudiant where nom = 'DUJARDIN' and prenom = 'MARIE')"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant E WHERE EXISTS (SELECT 1 FROM Etudiant M WHERE M.nom = 'DUJARDIN' AND M.prenom = 'MARIE' AND M.groupe = E.groupe AND M.typeBac = E.typeBac)"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "jointure à l'ancienne",
+   "sql": "SELECT E1.numEt, E1.nom, E1.prenom FROM Etudiant E1, Etudiant E2 WHERE E1.groupe = E2.groupe AND E1.typeBac = E2.typeBac AND E2.nom = 'DUJARDIN' AND E2.prenom = 'MARIE'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "seulement le groupe",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE groupe = (SELECT groupe FROM Etudiant WHERE nom = 'DUJARDIN' AND prenom = 'MARIE')"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "casse du nom : 0 ligne",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Etudiant M ON Et.groupe = M.groupe AND Et.typeBac = M.typeBac WHERE M.nom = 'Dujardin' AND M.prenom = 'Marie'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant WHERE groupe = (SELECT groupe FROM Etudiant WHERE typeBac = 'GENERAL') AND typeBac = 'GENERAL'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "numEt ambigu dans l'auto-jointure (ORA-00918)",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant E1 INNER JOIN Etudiant E2 ON E1.groupe = E2.groupe AND E1.typeBac = E2.typeBac WHERE E2.nom = 'DUJARDIN' AND E2.prenom = 'MARIE'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "OR au lieu de AND dans la jointure",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Etudiant M ON Et.groupe = M.groupe OR Et.typeBac = M.typeBac WHERE M.nom = 'DUJARDIN' AND M.prenom = 'MARIE'"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "Marie exclue (<>)",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Etudiant M ON Et.groupe = M.groupe AND Et.typeBac = M.typeBac WHERE M.nom = 'DUJARDIN' AND M.prenom = 'MARIE' AND Et.numEt <> M.numEt"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "jointure avec comparaison des nbVariantes (V1)",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ AND Ev.nbVariantes = Q.nbVariantes WHERE numTP = 2"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "IN sur couple (V2)",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt WHERE (idQ, nbVariantes) IN (SELECT idQ, nbVariantes FROM Question WHERE numTP = 2)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT numEt, nom, prenom FROM Etudiant Et WHERE EXISTS (SELECT 1 FROM Evalue E, Question Q WHERE E.numEt = Et.numEt AND E.idQ = Q.idQ AND E.nbVariantes = Q.nbVariantes AND Q.numTP = 2)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "IN sur les numéros d'étudiants",
+   "sql": "select numEt, nom, prenom from Etudiant where numEt in (select ev.numEt from Evalue ev join Question q on q.idQ = ev.idQ where q.numTP = 2 and q.nbVariantes = ev.nbVariantes)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "jointure à l'ancienne, WHERE",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et, Evalue E, Question Q WHERE Et.numEt = E.numEt AND E.idQ = Q.idQ AND E.nbVariantes = Q.nbVariantes AND Q.numTP = 2"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 2 AND E.nbVariantes = Q.nbVariantes GROUP BY Et.numEt, Et.nom, Et.prenom"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "sans DISTINCT : doublons",
+   "sql": "SELECT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ AND Ev.nbVariantes = Q.nbVariantes WHERE numTP = 2"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "nbVariantes ambigu (ORA-00918)",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE numTP = 2 AND nbVariantes = nbVariantes"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "NATURAL JOIN : joint aussi sur temps, nbPoints, nbVariantes",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et NATURAL JOIN Evalue NATURAL JOIN Question WHERE numTP = 2"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "filtre TP 2 oublié",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ AND Ev.nbVariantes = Q.nbVariantes"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": ">= au lieu de = (plus que demandé ?)",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ AND Ev.nbVariantes >= Q.nbVariantes WHERE numTP = 2"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "USING sur idQ puis colonne qualifiée (ORA-25154)",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nom, Et.prenom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q USING (idQ) WHERE Q.idQ IS NOT NULL AND Ev.nbVariantes = Q.nbVariantes AND numTP = 2"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "INTERSECT (V2)",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'JOINTURE IMBRIQUEE' INTERSECT SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE'"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "IN imbriqués",
+   "sql": "SELECT idQ, numTP FROM Question WHERE idQ IN (SELECT idQ FROM Traite WHERE idT = (SELECT idT FROM Theme WHERE libelle = 'JOINTURE IMBRIQUEE')) AND idQ IN (SELECT idQ FROM Traite WHERE idT = (SELECT idT FROM Theme WHERE libelle = 'FONCTION AGREGATIVE OU STATISTIQUE'))"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "double jointure sur Traite et Theme",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q, Traite T1, Theme H1, Traite T2, Theme H2 WHERE Q.idQ = T1.idQ AND T1.idT = H1.idT AND H1.libelle = 'JOINTURE IMBRIQUEE' AND Q.idQ = T2.idQ AND T2.idT = H2.idT AND H2.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE'"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "HAVING COUNT(DISTINCT libelle) = 2",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle IN ('JOINTURE IMBRIQUEE', 'FONCTION AGREGATIVE OU STATISTIQUE') GROUP BY Q.idQ, Q.numTP HAVING COUNT(DISTINCT T.libelle) = 2"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "EXISTS / EXISTS",
+   "sql": "select idQ, numTP from Question Q where exists (select * from Traite T join Theme H on H.idT = T.idT where T.idQ = Q.idQ and H.libelle = 'JOINTURE IMBRIQUEE') and exists (select * from Traite T join Theme H on H.idT = T.idT where T.idQ = Q.idQ and H.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE')"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "MINUS de deux jeux d'idQ avec jointure finale",
+   "sql": "SELECT idQ, numTP FROM Question WHERE idQ IN (SELECT idQ FROM Traite WHERE idT = 20 INTERSECT SELECT idQ FROM Traite WHERE idT = 19)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "deux libellés égaux avec AND : 0 ligne",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'JOINTURE IMBRIQUEE' AND T.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE'"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "OR : union des deux thèmes",
+   "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'JOINTURE IMBRIQUEE' OR T.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE'"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "idQ ambigu (ORA-00918)",
+   "sql": "SELECT idQ, numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'JOINTURE IMBRIQUEE'"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "IN avec libellé incomplet : 0 ligne",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'JOINTURE IMBRIQUEE' AND Q.idQ IN (SELECT idQ FROM Traite TQ2 INNER JOIN Theme T2 ON TQ2.idT = T2.idT WHERE T2.libelle = 'FONCTION AGREGATIVE')"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "INTERSECT avec colonnes différentes (ORA-01789)",
+   "sql": "SELECT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'JOINTURE IMBRIQUEE' INTERSECT SELECT Q.idQ FROM Question Q INNER JOIN Traite TQ ON Q.idQ = TQ.idQ INNER JOIN Theme T ON TQ.idT = T.idT WHERE T.libelle = 'FONCTION AGREGATIVE OU STATISTIQUE'"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes (ORA-01427)",
+   "sql": "SELECT idQ, numTP FROM Question WHERE idQ = (SELECT idQ FROM Traite WHERE idT IN (19, 20))"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "corrigé",
+   "sql": "SELECT numTP, SUM(E.nbPoints) AS totalPoints FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE' GROUP BY numTP"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "sans alias de colonne, avec ORDER BY",
+   "sql": "select q.numTP, sum(e.nbPoints) from Etudiant et, Evalue e, Question q where et.numEt = e.numEt and e.idQ = q.idQ and et.nom = 'DUJARDIN' and et.prenom = 'MARIE' group by q.numTP order by q.numTP"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "numEt trouvé par sous-requête",
+   "sql": "SELECT Q.numTP, SUM(E.nbPoints) AS pts FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.numEt = (SELECT numEt FROM Etudiant WHERE nom = 'DUJARDIN' AND prenom = 'MARIE') GROUP BY Q.numTP"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "numEt IN sous-requête",
+   "sql": "SELECT Q.numTP, SUM(E.nbPoints) FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.numEt IN (SELECT numEt FROM Etudiant WHERE nom = 'DUJARDIN' AND prenom = 'MARIE') GROUP BY Q.numTP"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "alias de colonne entre guillemets",
+   "sql": "SELECT Q.numTP, SUM(E.nbPoints) \"Total\" FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON Q.idQ = E.idQ WHERE Et.nom = 'DUJARDIN' AND Et.prenom = 'MARIE' GROUP BY Q.numTP"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "nbPoints ambigu (ORA-00918)",
+   "sql": "SELECT numTP, SUM(nbPoints) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE' GROUP BY numTP"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "points théoriques de Question au lieu des points obtenus",
+   "sql": "SELECT numTP, SUM(Q.nbPoints) AS totalPoints FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE' GROUP BY numTP"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "GROUP BY oublié (ORA-00937)",
+   "sql": "SELECT numTP, SUM(E.nbPoints) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE'"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "GROUP BY sur la mauvaise colonne (ORA-00979)",
+   "sql": "SELECT numTP, SUM(E.nbPoints) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE' GROUP BY Et.numEt"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "GROUP BY sur l'alias d'agrégat (ORA-00934)",
+   "sql": "SELECT numTP, SUM(E.nbPoints) AS total FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE' GROUP BY total"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "AS devant l'alias de table (ORA-00933)",
+   "sql": "SELECT numTP, SUM(E.nbPoints) FROM Etudiant AS Et INNER JOIN Evalue AS E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' AND prenom = 'MARIE' GROUP BY numTP"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "OR au lieu de AND sur nom/prénom",
+   "sql": "SELECT numTP, SUM(E.nbPoints) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE nom = 'DUJARDIN' OR prenom = 'MARIE' GROUP BY numTP"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "corrigé",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'COMPLEXE' AND resultat = 'JUSTE' GROUP BY Et.numEt, nom HAVING COUNT(*) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "jointure à l'ancienne, COUNT(Q.idQ), minuscules",
+   "sql": "select e.numEt, e.nom from Etudiant e, Evalue v, Question q where e.numEt = v.numEt and v.idQ = q.idQ and q.niveau = 'COMPLEXE' and v.resultat = 'JUSTE' group by e.numEt, e.nom having count(q.idQ) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "HAVING COUNT > 2",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE Q.niveau = 'COMPLEXE' AND Ev.resultat = 'JUSTE' GROUP BY Et.numEt, Et.nom HAVING COUNT(*) > 2"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT numEt, nom FROM Etudiant WHERE numEt IN (SELECT Ev.numEt FROM Evalue Ev WHERE Ev.resultat = 'JUSTE' AND Ev.idQ IN (SELECT idQ FROM Question WHERE niveau = 'COMPLEXE') GROUP BY Ev.numEt HAVING COUNT(*) >= 3)"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "resultat IN ('JUSTE') avec GROUP BY sur prenom aussi",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE Q.niveau = 'COMPLEXE' AND Ev.resultat IN ('JUSTE') GROUP BY Et.numEt, Et.nom, Et.prenom HAVING COUNT(Ev.idQ) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "LIKE 'JUSTE%' : compte aussi JUSTE MAIS NON OPTIMAL",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'COMPLEXE' AND resultat LIKE 'JUSTE%' GROUP BY Et.numEt, nom HAVING COUNT(*) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "COUNT(*) > 3 au lieu de >= 3",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'COMPLEXE' AND resultat = 'JUSTE' GROUP BY Et.numEt, nom HAVING COUNT(*) > 3"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "COUNT dans le WHERE (ORA-00934)",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'COMPLEXE' AND resultat = 'JUSTE' AND COUNT(*) >= 3 GROUP BY Et.numEt, nom"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "GROUP BY incomplet (ORA-00979)",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'COMPLEXE' AND resultat = 'JUSTE' GROUP BY Et.numEt HAVING COUNT(*) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "numEt ambigu (ORA-00918)",
+   "sql": "SELECT numEt, nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'COMPLEXE' AND resultat = 'JUSTE' GROUP BY numEt, nom HAVING COUNT(*) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "casse : 'Complexe', 0 ligne",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt INNER JOIN Question Q ON Ev.idQ = Q.idQ WHERE niveau = 'Complexe' AND resultat = 'Juste' GROUP BY Et.numEt, nom HAVING COUNT(*) >= 3"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "niveau/resultat non filtrés : tous les résultats",
+   "sql": "SELECT Et.numEt, Et.nom FROM Etudiant Et INNER JOIN Evalue Ev ON Et.numEt = Ev.numEt GROUP BY Et.numEt, nom HAVING COUNT(*) >= 3"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "jointure directe, COUNT(*) (variante simple)",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) AS nbJustes FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat = 'JUSTE' GROUP BY Et.numEt, Et.nom"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "jointure à l'ancienne, COUNT(E.idQ)",
+   "sql": "select et.numEt, et.nom, count(e.idQ) from Etudiant et, Evalue e, Question q where et.numEt = e.numEt and e.idQ = q.idQ and q.numTP = 3 and e.resultat = 'JUSTE' group by et.numEt, et.nom"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "HAVING redondant",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) AS nbJustes FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat = 'JUSTE' GROUP BY Et.numEt, Et.nom HAVING COUNT(*) >= 1"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "IN sur couple (corrigé)",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) AS nbJustes FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt WHERE (Et.numEt, idQ) IN (SELECT numEt, E.idQ FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE resultat = 'JUSTE' AND numTP = 3) GROUP BY Et.numEt, nom"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "sous-requête scalaire corrélée avec EXISTS",
+   "sql": "SELECT Et.numEt, Et.nom, (SELECT COUNT(*) FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.numEt = Et.numEt AND E.resultat = 'JUSTE' AND Q.numTP = 3) AS nbJustes FROM Etudiant Et WHERE EXISTS (SELECT 1 FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE E.numEt = Et.numEt AND E.resultat = 'JUSTE' AND Q.numTP = 3)"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "table dérivée puis jointure",
+   "sql": "SELECT Et.numEt, Et.nom, J.nb FROM Etudiant Et INNER JOIN (SELECT E.numEt, COUNT(*) AS nb FROM Evalue E INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat = 'JUSTE' GROUP BY E.numEt) J ON J.numEt = Et.numEt"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "LIKE 'JUSTE%' : compte aussi les non optimaux",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat LIKE 'JUSTE%' GROUP BY Et.numEt, Et.nom"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "GROUP BY oublié (ORA-00937)",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat = 'JUSTE'"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "GROUP BY sans nom (ORA-00979)",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat = 'JUSTE' GROUP BY Et.numEt"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "alias d'agrégat dans HAVING (ORA-00904)",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) AS nbJustes FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE Q.numTP = 3 AND E.resultat = 'JUSTE' GROUP BY Et.numEt, Et.nom HAVING nbJustes >= 1"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "filtre TP 3 oublié : compte les justes de tous les TP",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(*) AS nbJustes FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt WHERE E.resultat = 'JUSTE' GROUP BY Et.numEt, Et.nom"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "numEt ambigu (ORA-00918)",
+   "sql": "SELECT numEt, nom, COUNT(*) FROM Etudiant Et INNER JOIN Evalue E ON Et.numEt = E.numEt INNER JOIN Question Q ON E.idQ = Q.idQ WHERE numTP = 3 AND resultat = 'JUSTE' GROUP BY numEt, nom"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "étudiants sans juste inclus (LEFT JOIN + condition dans WHERE ignorée) : filtre placé dans ON",
+   "sql": "SELECT Et.numEt, Et.nom, COUNT(E.idQ) FROM Etudiant Et LEFT OUTER JOIN Evalue E ON Et.numEt = E.numEt AND E.resultat = 'JUSTE' LEFT OUTER JOIN Question Q ON E.idQ = Q.idQ AND Q.numTP = 3 GROUP BY Et.numEt, Et.nom"
+  }
+ ]
+}
