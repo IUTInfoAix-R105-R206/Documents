@@ -1,0 +1,290 @@
+{
+ "SQL - ambiguë": {
+  "sql": "SELECT numPil, nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil",
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, Pilote.numPil ou Vol.numPil."
+ },
+ "SQL - ambiguë (JOIN)": {
+  "sql": "SELECT numAv FROM Vol JOIN Avion ON Vol.numAv = Avion.numAv",
+  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in VOL and AVION - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."
+ },
+ "SQL - ambiguë (alias)": {
+  "sql": "SELECT numPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil",
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, P.numPil ou V.numPil."
+ },
+ "SQL - ambiguë (auto-jointure)": {
+  "sql": "SELECT villeDep FROM Vol, Vol WHERE numVol = 10",
+  "error": "ORA-00918: VILLEDEP: column ambiguously specified - appears in VOL and VOL - la table Vol figure plusieurs fois dans le FROM : donnez à chaque occurrence son alias (Vol V1, Vol V2) et préfixez villeDep par l'alias voulu (V1.villeDep)."
+ },
+ "SQL - même alias deux fois": {
+  "sql": "SELECT * FROM Pilote P, Vol P",
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - les tables Pilote et Vol portent le même alias P : donnez-leur des alias différents."
+ },
+ "SQL - colonne mal écrite": {
+  "sql": "SELECT nomPilote FROM Pilote",
+  "error": "ORA-00904: \"NOMPILOTE\": invalid identifier - aucune table du FROM n'a de colonne nomPilote : vouliez-vous dire nomPil (Pilote) ?"
+ },
+ "SQL - colonne d'une table absente du FROM": {
+  "sql": "SELECT nomAv FROM Pilote",
+  "error": "ORA-00904: \"NOMAV\": invalid identifier - la colonne nomAv n'appartient à aucune table du FROM (Pilote) : elle est dans Avion. Ajoutez cette table au FROM avec sa condition de jointure."
+ },
+ "SQL - pas de FROM": {
+  "sql": "SELECT nomPil",
+  "error": "ORA-00904: \"NOMPIL\": invalid identifier - la requête n'a pas de FROM : nomPil est une colonne de Pilote (SELECT … FROM Pilote)."
+ },
+ "SQL - alias inconnu": {
+  "sql": "SELECT P.nomPil FROM Pilote",
+  "error": "ORA-00904: \"P\".\"NOMPIL\": invalid identifier - P n'est ni une table ni un alias du FROM (disponibles : Pilote)."
+ },
+ "SQL - nom de table masqué par son alias": {
+  "sql": "SELECT Pilote.nomPil FROM Pilote P",
+  "error": "ORA-00904: \"PILOTE\".\"NOMPIL\": invalid identifier - la table Pilote a reçu l'alias P dans le FROM : son nom n'est plus utilisable, écrivez P.nomPil."
+ },
+ "SQL - colonne de l'autre table": {
+  "sql": "SELECT P.nomAv FROM Pilote P, Avion A",
+  "error": "ORA-00904: \"P\".\"NOMAV\": invalid identifier - nomAv est une colonne de Avion, pas de Pilote : écrivez A.nomAv."
+ },
+ "SQL - colonne d'une sous-requête": {
+  "sql": "SELECT T.x FROM (SELECT numPil FROM Pilote) T",
+  "error": "ORA-00904: \"T\".\"X\": invalid identifier - la sous-requête T ne renvoie que numPil : ajoutez x à son SELECT (ou donnez cet alias à l'une de ses colonnes)."
+ },
+ "SQL - table mal écrite": {
+  "sql": "SELECT * FROM Pilotes",
+  "error": "ORA-00942: table or view \"PILOTES\" does not exist - vouliez-vous dire Pilote ?"
+ },
+ "SQL - chaîne entre guillemets doubles": {
+  "sql": "SELECT * FROM Pilote WHERE adresse = \"NICE\"",
+  "error": "ORA-00904: \"NICE\": invalid identifier - les chaînes s'écrivent entre apostrophes ('NICE') : entre guillemets doubles, \"NICE\" désigne une colonne."
+ },
+ "SQL - agrégat dans WHERE": {
+  "sql": "SELECT nomPil FROM Pilote WHERE salaire = MAX(salaire)",
+  "error": "ORA-00934: group function is not allowed here - WHERE teste les lignes une à une, avant tout calcul d'agrégat : MAX(…) n'y a pas de sens. Comparez à une sous-requête (… = (SELECT MAX(…) FROM …)) ou, pour une condition sur des groupes, utilisez HAVING après GROUP BY."
+ },
+ "SQL - agrégats imbriqués sans GROUP BY": {
+  "sql": "SELECT MAX(COUNT(*)) FROM Vol",
+  "error": "ORA-00978: nested group function without GROUP BY - un agrégat d'agrégat (MAX(COUNT(*))) porte sur les valeurs de chaque groupe : il faut un GROUP BY qui définit ces groupes."
+ },
+ "SQL - agrégats imbriqués avec GROUP BY (non simulé)": {
+  "sql": "SELECT MAX(COUNT(*)) FROM Vol GROUP BY numPil",
+  "error": "Agrégats imbriqués (MAX(COUNT(*))) : Oracle les accepte avec GROUP BY, mais la version web ne les simule pas. Passez par une sous-requête dans le FROM : SELECT MAX(nb) FROM (SELECT COUNT(*) AS nb FROM … GROUP BY …) T."
+ },
+ "SQL - sous-requête à 2 colonnes (IN)": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil, numAv FROM Vol)",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 2 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "SQL - sous-requête à 2 colonnes (=)": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)",
+  "error": "ORA-00913: too many values - une sous-requête comparée par =, <, > … doit renvoyer une seule colonne : gardez-en une dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "SQL - UNION de largeurs différentes": {
+  "sql": "SELECT numPil FROM Pilote UNION SELECT numPil, numAv FROM Vol",
+  "error": "ORA-01789: query block has incorrect number of result columns - les SELECT reliés par UNION doivent renvoyer le même nombre de colonnes, dans le même ordre et de types compatibles."
+ },
+ "SQL - MINUS de largeurs différentes": {
+  "sql": "SELECT numPil FROM Pilote MINUS SELECT numPil, numAv FROM Vol",
+  "error": "ORA-01789: query block has incorrect number of result columns - les SELECT reliés par MINUS doivent renvoyer le même nombre de colonnes, dans le même ordre et de types compatibles."
+ },
+ "SQL - ORDER BY hors du SELECT": {
+  "sql": "SELECT nomPil FROM Pilote ORDER BY 3",
+  "error": "ORA-01785: ORDER BY item must be the number of a SELECT-list expression - ORDER BY n désigne la n-ième colonne du SELECT, qui en a 1."
+ },
+ "SQL - fonction d'un autre SGBD": {
+  "sql": "SELECT LEN(nomPil) FROM Pilote",
+  "error": "ORA-00904: \"LEN\": invalid identifier - LEN n'existe pas en Oracle : utilisez LENGTH(texte)."
+ },
+ "SQL - fonction inconnue": {
+  "sql": "SELECT SUBSTRNG(nomPil, 1, 2) FROM Pilote",
+  "error": "ORA-00904: \"SUBSTRNG\": invalid identifier - SUBSTRNG n'est pas une fonction Oracle : vouliez-vous dire SUBSTR ?"
+ },
+ "SQL - trop peu d'arguments": {
+  "sql": "SELECT SUBSTR(nomPil) FROM Pilote",
+  "error": "ORA-00938: not enough arguments for function - SUBSTR s'écrit SUBSTR(texte, début [, longueur]) ; ici 1 argument."
+ },
+ "SQL - trop d'arguments": {
+  "sql": "SELECT SUBSTR(nomPil, 1, 2, 3) FROM Pilote",
+  "error": "ORA-00939: too many arguments for function - SUBSTR s'écrit SUBSTR(texte, début [, longueur]) ; ici 4 arguments."
+ },
+ "SQL - arité fixe": {
+  "sql": "SELECT NVL(adresse) FROM Pilote",
+  "error": "ORA-00909: invalid number of arguments - NVL s'écrit NVL(valeur, valeur si NULL) ; ici 1 argument."
+ },
+ "SQL - COUNT(DISTINCT a, b)": {
+  "sql": "SELECT COUNT(DISTINCT villeDep, villeArr) FROM Vol",
+  "error": "ORA-00909: invalid number of arguments - COUNT(DISTINCT …) ne prend qu'une colonne : pour compter les combinaisons distinctes de plusieurs colonnes, SELECT COUNT(*) FROM (SELECT DISTINCT a, b FROM …) T."
+ },
+ "SQL - instruction mal écrite": {
+  "sql": "SELCT nomPil FROM Pilote",
+  "error": "ORA-00900: invalid SQL statement - SELCT : vouliez-vous dire SELECT ?"
+ },
+ "SQL - FORM": {
+  "sql": "SELECT nomPil FORM Pilote",
+  "error": "ORA-00923: FROM keyword not found where expected - FORM n'est pas un mot-clé : vouliez-vous dire FROM ?"
+ },
+ "SQL - WHER": {
+  "sql": "SELECT * FROM Pilote WHER adresse = 'NICE'",
+  "error": "ORA-03049: SQL keyword 'ADRESSE' is not syntactically valid following 'SELECT * FROM Pilote WHER ' - WHER n'est pas un mot-clé : vouliez-vous dire WHERE ?"
+ },
+ "SQL - GROUPE BY": {
+  "sql": "SELECT villeDep, COUNT(*) FROM Vol GROUPE BY villeDep",
+  "error": "ORA-03048: SQL reserved word 'BY' is not syntactically valid following '..., COUNT(*) FROM Vol GROUPE ' - GROUPE n'est pas un mot-clé : vouliez-vous dire GROUP ?"
+ },
+ "SQL - alias ordre (pas une faute de frappe)": {
+  "sql": "SELECT villeDep AS ordre, COUNT(*) FROM Vol",
+  "error": "ORA-00937: not a single-group group function - « VILLEDEP » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT"
+ },
+ "SQL - alias groupe sans AS": {
+  "sql": "SELECT COUNT(*) groupe, villeDep FROM Vol",
+  "error": "ORA-00937: not a single-group group function - « VILLEDEP » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT"
+ },
+ "SQL - alias de table proche d'un mot-clé": {
+  "sql": "SELECT nomPil, COUNT(*) FROM Pilote groupe WHERE salaire > 0",
+  "error": "ORA-00937: not a single-group group function - « NOMPIL » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT"
+ },
+ "SQL - virgule en trop": {
+  "sql": "SELECT nomPil, FROM Pilote",
+  "error": "ORA-00936: missing expression - virgule en trop avant FROM."
+ },
+ "SQL - virgule manquante": {
+  "sql": "SELECT nomPil salaire adresse FROM Pilote",
+  "error": "ORA-00923: FROM keyword not found where expected - virgule manquante entre salaire et adresse ? (« nomPil salaire » se lit : la colonne nomPil renommée salaire)."
+ },
+ "SQL - WHERE avant FROM": {
+  "sql": "SELECT nomPil WHERE salaire > 1 FROM Pilote",
+  "error": "ORA-03048: SQL reserved word 'FROM' is not syntactically valid following '...T nomPil WHERE salaire > 1 ' - ordre des clauses : SELECT … FROM … WHERE … GROUP BY … HAVING … ORDER BY …"
+ },
+ "SQL - ORDER BY avant GROUP BY": {
+  "sql": "SELECT villeDep FROM Vol ORDER BY villeDep GROUP BY villeDep",
+  "error": "ORA-03048: SQL reserved word 'GROUP' is not syntactically valid following '...FROM Vol ORDER BY villeDep ' - ordre des clauses : SELECT … FROM … WHERE … GROUP BY … HAVING … ORDER BY …"
+ },
+ "SQL - DISTINCT mal placé": {
+  "sql": "SELECT nomPil, DISTINCT adresse FROM Pilote",
+  "error": "ORA-03045: DISTINCT or UNIQUE keyword in select_list of SELECT statement - DISTINCT se place juste après SELECT (SELECT DISTINCT a, b) et porte sur la ligne entière."
+ },
+ "SQL - IN sans parenthèses": {
+  "sql": "SELECT * FROM Pilote WHERE adresse IN 'NICE', 'PARIS'",
+  "error": "ORA-03048: SQL reserved word ',' is not syntactically valid following '...ote WHERE adresse IN 'NICE'' - la liste d'IN s'écrit entre parenthèses : IN ('A', 'B')."
+ },
+ "SQL - BETWEEN sans AND": {
+  "sql": "SELECT * FROM Pilote WHERE salaire BETWEEN 1000 OR 2000",
+  "error": "ORA-02000: missing AND keyword - BETWEEN s'écrit BETWEEN borne1 AND borne2."
+ },
+ "SQL - AND manquant": {
+  "sql": "SELECT * FROM Pilote WHERE salaire > 1000 adresse = 'NICE'",
+  "error": "ORA-03049: SQL keyword 'ADRESSE' is not syntactically valid following '...ilote WHERE salaire > 1000 ' - il manque AND (ou OR) entre deux conditions, avant adresse."
+ },
+ "SQL - parenthèse manquante": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol",
+  "error": "ORA-00907: missing right parenthesis - il manque 1 parenthèse fermante."
+ },
+ "SQL - parenthèse en trop": {
+  "sql": "SELECT nomPil FROM Pilote WHERE (salaire > 1000))",
+  "error": "ORA-03048: SQL reserved word ')' is not syntactically valid following '...lote WHERE (salaire > 1000)' - parenthèse fermante en trop."
+ },
+ "SQL - requête interrompue": {
+  "sql": "SELECT * FROM Pilote WHERE",
+  "error": "ORA-00936: missing expression - la requête s'arrête après WHERE : il manque la suite."
+ },
+ "SQL - apostrophe non fermée": {
+  "sql": "SELECT * FROM Pilote WHERE adresse = 'NICE",
+  "error": "ORA-01756: quoted string not properly terminated - l'apostrophe ouverte devant 'NICE n'est pas refermée (pour une apostrophe dans le texte, doublez-la : 'O''NEIL')."
+ },
+ "SQL - guillemet double non fermé": {
+  "sql": "SELECT \"nomPil FROM Pilote",
+  "error": "ORA-01740: missing double quote in identifier - guillemet double fermant manquant (pour une chaîne, utilisez des apostrophes : 'texte')."
+ },
+ "SQL - apostrophe typographique": {
+  "sql": "SELECT * FROM Pilote WHERE adresse = ’NICE’",
+  "error": "ORA-01756: quoted string not properly terminated - ’ est une apostrophe typographique (copiée d'un PDF ou d'un traitement de texte) : retapez-la au clavier, 'texte'."
+ },
+ "SQL - guillemets typographiques": {
+  "sql": "SELECT * FROM Pilote WHERE adresse = « NICE »",
+  "error": "ORA-00911: invalid character - « est un guillemet typographique : une chaîne s'écrit entre apostrophes droites, 'texte'."
+ },
+ "SQL - ROWNUM": {
+  "sql": "SELECT nomPil FROM Pilote WHERE ROWNUM <= 1",
+  "error": "ROWNUM n'est pas simulé : utilisez FETCH FIRST n ROWS ONLY (après ORDER BY)."
+ },
+ "SQL - (+)": {
+  "sql": "SELECT nomPil FROM Pilote P, Vol V WHERE P.numPil = V.numPil(+)",
+  "error": "La jointure externe (+) n'est pas simulée : utilisez LEFT JOIN … ON …."
+ },
+ "Session - INSERT INTO Client VALUES (1, 'MARTIN', 40, 'B')": {
+  "sql": "INSERT INTO Client VALUES (1, 'MARTIN', 40, 'B')",
+  "error": "ORA-00001: unique constraint (SYS_C008001) violated - une ligne de CLIENT a déjà cette valeur de (IDC) : une contrainte de clé primaire n'admet pas de doublon."
+ },
+ "Session - INSERT INTO Client VALUES (2, 'DUPONT', 30, 'A')": {
+  "sql": "INSERT INTO Client VALUES (2, 'DUPONT', 30, 'A')",
+  "error": "ORA-00001: unique constraint (UQ_CODE) violated - une ligne de CLIENT a déjà cette valeur de (NOM, CODE) : une contrainte UNIQUE n'admet pas de doublon."
+ },
+ "Session - INSERT INTO Client VALUES (3, NULL, 40, 'C')": {
+  "sql": "INSERT INTO Client VALUES (3, NULL, 40, 'C')",
+  "error": "ORA-01400: cannot insert NULL into (\"CLIENT\".\"NOM\") - la colonne NOM est obligatoire (NOT NULL ou clé primaire) : donnez-lui une valeur, ou nommez les colonnes de l'INSERT"
+ },
+ "Session - INSERT INTO Client VALUES (4, 'DURAND', 12, 'D')": {
+  "sql": "INSERT INTO Client VALUES (4, 'DURAND', 12, 'D')",
+  "error": "ORA-02290: check constraint (SYS_C008003) violated - la ligne ne vérifie pas la condition CHECK (age >= 18)"
+ },
+ "Session - INSERT INTO Client VALUES (5, 'UNNOMBIENTROPLONG', 40, 'E')": {
+  "sql": "INSERT INTO Client VALUES (5, 'UNNOMBIENTROPLONG', 40, 'E')",
+  "error": "ORA-12899: value too large for column \"CLIENT\".\"NOM\" (maximum: 10)"
+ },
+ "Session - INSERT INTO Client VALUES (6, 'X', 'abc', 'F')": {
+  "sql": "INSERT INTO Client VALUES (6, 'X', 'abc', 'F')",
+  "error": "ORA-01722: invalid number - la colonne AGE est numérique : la valeur doit être un nombre, pas un texte"
+ },
+ "Session - INSERT INTO Client VALUES (7, 'Y', 1234, 'G')": {
+  "sql": "INSERT INTO Client VALUES (7, 'Y', 1234, 'G')",
+  "error": "ORA-01438: value larger than specified precision allowed for this column - la colonne AGE est NUMBER(3) : au plus 3 chiffre(s) avant la virgule"
+ },
+ "Session - INSERT INTO Client VALUES (8, 'Z')": {
+  "sql": "INSERT INTO Client VALUES (8, 'Z')",
+  "error": "ORA-00947: not enough values - CLIENT a 4 colonnes (IDC, NOM, AGE, CODE) et VALUES fournit 2 valeur(s) : donnez une valeur par colonne, dans l'ordre, ou nommez les colonnes remplies, INSERT INTO CLIENT (IDC, NOM) VALUES (…)."
+ },
+ "Session - INSERT INTO Client (idC, nom) VALUES (9, 'Z', 40)": {
+  "sql": "INSERT INTO Client (idC, nom) VALUES (9, 'Z', 40)",
+  "error": "ORA-00913: too many values - la liste de colonnes en nomme 2 et VALUES fournit 3 valeur(s) : il en faut autant, dans le même ordre."
+ },
+ "Session - INSERT INTO Client VALUES (10, 'A', 20, 'B', 99)": {
+  "sql": "INSERT INTO Client VALUES (10, 'A', 20, 'B', 99)",
+  "error": "ORA-00913: too many values - CLIENT a 4 colonnes (IDC, NOM, AGE, CODE) et VALUES fournit 5 valeur(s) : une valeur par colonne, pas davantage."
+ },
+ "Session - INSERT INTO Resa VALUES (1, 99, NULL)": {
+  "sql": "INSERT INTO Resa VALUES (1, 99, NULL)",
+  "error": "ORA-02291: integrity constraint violated - parent key not found - la valeur de la clé étrangère IDC → CLIENT ne correspond à aucune ligne de CLIENT : insérez d'abord la ligne référencée."
+ },
+ "Session - INSERT INTO Resa VALUES (2, 1, 'pas une date')": {
+  "sql": "INSERT INTO Resa VALUES (2, 1, 'pas une date')",
+  "error": "ORA-01861: literal does not match format string - la colonne JOUR est de type DATE : écrivez TO_DATE('texte', 'format') ou DATE 'AAAA-MM-JJ'"
+ },
+ "Session - DELETE FROM Client WHERE idC = 1": {
+  "sql": "DELETE FROM Client WHERE idC = 1",
+  "error": "ORA-02292: integrity constraint violated - child record found - des lignes de RESA (IDC) référencent encore cette ligne : supprimez-les ou modifiez-les d'abord (ou déclarez la clé étrangère ON DELETE CASCADE)."
+ },
+ "Session - UPDATE Client SET nom = NULL WHERE idC = 1": {
+  "sql": "UPDATE Client SET nom = NULL WHERE idC = 1",
+  "error": "ORA-01407: cannot update (\"CLIENT\".\"NOM\") to NULL - la colonne NOM est obligatoire (NOT NULL ou clé primaire)"
+ },
+ "Session - SELECT nomm FROM Client": {
+  "sql": "SELECT nomm FROM Client",
+  "error": "ORA-00904: \"NOMM\": invalid identifier - aucune table du FROM n'a de colonne nomm : vouliez-vous dire nom (Client) ?"
+ },
+ "Session - SELECT nom FROM Client WHERE age = MAX(age)": {
+  "sql": "SELECT nom FROM Client WHERE age = MAX(age)",
+  "error": "ORA-00934: group function is not allowed here - WHERE teste les lignes une à une, avant tout calcul d'agrégat : MAX(…) n'y a pas de sens. Comparez à une sous-requête (… = (SELECT MAX(…) FROM …)) ou, pour une condition sur des groupes, utilisez HAVING après GROUP BY."
+ },
+ "Session - SELECT nom, FROM Client": {
+  "sql": "SELECT nom, FROM Client",
+  "error": "ORA-00936: missing expression - virgule en trop avant FROM."
+ },
+ "Session - SELECT nom FROM Client WHERE ROWNUM <= 1": {
+  "sql": "SELECT nom FROM Client WHERE ROWNUM <= 1",
+  "error": "ROWNUM n'est pas simulé : utilisez FETCH FIRST n ROWS ONLY (après ORDER BY)."
+ },
+ "Session - INSERT INTO Clients VALUES (11, 'A', 20, 'H')": {
+  "sql": "INSERT INTO Clients VALUES (11, 'A', 20, 'H')",
+  "error": "ORA-00942: table or view \"CLIENTS\" does not exist - vouliez-vous dire Client ?"
+ },
+ "Session - CREATE VIEW V AS SELECT zz FROM Client": {
+  "sql": "CREATE VIEW V AS SELECT zz FROM Client",
+  "error": "ORA-00904: \"ZZ\": invalid identifier - aucune table du FROM n'a de colonne zz. Colonnes : Client (idC, nom, age, code)."
+ }
+}

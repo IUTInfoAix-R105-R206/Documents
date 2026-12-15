@@ -82,6 +82,10 @@ jobs:
         if: matrix.td == 'r206-td2'
         run: node scripts/test-oracle-session.mjs
 
+      - name: Messages d'erreur expliqués (valeurs attendues)
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-error-explain.mjs
+
       - name: Logique d'autocomplétion contextuelle
         if: matrix.td == 'r206-td2'
         run: node scripts/test-autocomplete.mjs
