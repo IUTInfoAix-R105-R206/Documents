@@ -9,12 +9,15 @@ const sheet = (mode) => ({
   sections: [
     { name: "A", items: [q(1, "Les « avions » ?"), { type: "instruction", text: "…" }, q(2, "Cours", { expectedCols: null })] },
     { name: "B", items: [q(3, "Vols desservant Paris ?"), q(4, "Sans réponse"), q(10, "Dernière")] },
+    // Question LDD/LMD : pas de résultat attendu (expectedCols null), mais notée sur l'état.
+    { name: "C", items: [q(11, "Ajoutez une colonne", { expectedCols: null, session: { requires: [], mode: "state" } })] },
   ],
 });
 const answers = {
   q1: "SELECT *\n\nFROM Avion -- tous;",
   q3: "-- Q1 - je repars de la question 1\nSELECT COUNT(*) FROM Vol;",
   q10: "SELECT 'é' FROM DUAL;",
+  q11: "ALTER TABLE Avion ADD (couleur VARCHAR2(10));",
 };
 const sql = sheet("sql"), state = { answers, name: "Élodie Martin-Nevot" };
 const text = buildExport(sql, state);
