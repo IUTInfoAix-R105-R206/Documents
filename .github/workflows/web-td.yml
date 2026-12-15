@@ -28,6 +28,7 @@ on:
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/test-store.mjs'
       - 'scripts/test-engine-client.mjs'
+      - 'scripts/test-sheet.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -74,6 +75,7 @@ on:
       - 'scripts/test-autocomplete.mjs'
       - 'scripts/test-store.mjs'
       - 'scripts/test-engine-client.mjs'
+      - 'scripts/test-sheet.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -155,6 +157,10 @@ jobs:
       - name: Notation LDD/LMD sur des réponses d'étudiant
         if: matrix.td == 'r206-td1' || matrix.td == 'r206-td6'
         run: node scripts/test-session-grading.mjs output/web/${{ matrix.td }}
+
+      - name: Feuille de réponses (verdicts, verrous, file d'exécution)
+        if: matrix.td == 'r206-td1'
+        run: node scripts/test-sheet.mjs output/web/${{ matrix.td }}
 
       - name: Publie le site comme artefact
         uses: actions/upload-artifact@v7
