@@ -29,6 +29,10 @@ on:
       - 'scripts/sqlite_compat.py'
       - 'scripts/webtd_canon.py'
       - 'scripts/td_correction.py'
+      - 'scripts/webtd-run.mjs'
+      - 'scripts/webtd_js.py'
+      - 'templates/web-td/js/**'
+      - 'templates/web-td/vendor/sqljs/**'
       - '.sqlfluff'
       - '.sqlfluffignore'
       - 'requirements.txt'
@@ -56,6 +60,10 @@ on:
       - 'scripts/sqlite_compat.py'
       - 'scripts/webtd_canon.py'
       - 'scripts/td_correction.py'
+      - 'scripts/webtd-run.mjs'
+      - 'scripts/webtd_js.py'
+      - 'templates/web-td/js/**'
+      - 'templates/web-td/vendor/sqljs/**'
       - '.sqlfluff'
       - '.sqlfluffignore'
       - 'requirements.txt'
@@ -144,6 +152,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      # Les contrôles Oracle jugent le moteur JavaScript des pages (scripts/webtd-run.mjs).
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
 
       - name: Cache Oracle Free Docker image
         uses: actions/cache@v6

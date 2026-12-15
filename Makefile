@@ -203,7 +203,7 @@ endef
 # Aide des cibles de td-sql (libellés de R1.05 et de R2.06 repris tels quels)
 define td-sql-help
 $(call help-entry,web-$(1),Génère le site web du $(call td-name,$(2)) $(call res-name,$(2)) (output/web/$(1)))
-$(call help-entry,verify-web-$(1),Vérifie hash Python == hash WASM pour $(if $(call r105,$(2)),toutes les questions du $(call td-name,$(2)),le $(call td-name,$(2)) $(call res-name,$(2))))
+$(call help-entry,verify-web-$(1),Rejoue les corrigés dans le site généré pour $(if $(call r105,$(2)),toutes les questions du $(call td-name,$(2)),le $(call td-name,$(2)) $(call res-name,$(2))))
 $(call help-entry,serve-web-$(1),Sert $(if $(call r105,$(2)),le site du $(call td-name,$(2)),le $(call td-name,$(2)) $(call res-name,$(2))) en local (http://localhost:8000))
 $(call help-entry,publish-web-$(1),Publie $(if $(call r105,$(2)),le site du $(call td-name,$(2)) dans le dépôt étudiant,le $(call td-name,$(2)) $(call res-name,$(2))) ($(4)=chemin))
 endef
@@ -568,7 +568,7 @@ web-td1-algebre: ## Génère le site web d'algèbre du TD1 R1.05 (output/web/td1
 		--manifest docs/r1.05/td1/web-td.json --template-dir $(WEB_TD_TEMPLATE) \
 		$(call pdf-arg,$(WEB_TD1_ALGEBRE_PDF))
 
-verify-web-td1-algebre: web-td1-algebre ## Vérifie hash Python == hash WASM pour le TD1 algèbre
+verify-web-td1-algebre: web-td1-algebre ## Rejoue les corrigés dans le site généré pour le TD1 algèbre
 	$(NODE) scripts/verify-web-td-algebra.mjs $(OUTPUT_DIR)/web/td1-algebre $(OUTPUT_DIR)/web-verify/td1-algebre
 
 serve-web-td1-algebre: web-td1-algebre ## Sert le site du TD1 algèbre en local (http://localhost:8000)
@@ -591,7 +591,7 @@ web-td2-immobilier: ## Génère le site d'algèbre du TD2 R1.05 exercice 2 (agen
 		--manifest docs/r1.05/td2/web-td-ex2.json --template-dir $(WEB_TD_TEMPLATE) \
 		$(call pdf-arg,$(WEB_TD2_PDF))
 
-verify-web-td2-immobilier: web-td2-immobilier ## Vérifie hash Python == hash WASM pour le TD2 immobilier
+verify-web-td2-immobilier: web-td2-immobilier ## Rejoue les corrigés dans le site généré pour le TD2 immobilier
 	$(NODE) scripts/verify-web-td-algebra.mjs $(OUTPUT_DIR)/web/td2-immobilier $(OUTPUT_DIR)/web-verify/td2-immobilier
 
 serve-web-td2-immobilier: web-td2-immobilier ## Sert le site du TD2 immobilier en local (http://localhost:8000)
@@ -614,7 +614,7 @@ web-td2-airbase: ## Génère le site d'algèbre du TD2 R1.05 exercice 1 (Airbase
 		--manifest docs/r1.05/td2/web-td-ex1.json --template-dir $(WEB_TD_TEMPLATE) \
 		$(call pdf-arg,$(WEB_TD2_PDF))
 
-verify-web-td2-airbase: web-td2-airbase ## Vérifie hash Python == hash WASM pour le TD2 Airbase
+verify-web-td2-airbase: web-td2-airbase ## Rejoue les corrigés dans le site généré pour le TD2 Airbase
 	$(NODE) scripts/verify-web-td-algebra.mjs $(OUTPUT_DIR)/web/td2-airbase $(OUTPUT_DIR)/web-verify/td2-airbase
 
 serve-web-td2-airbase: web-td2-airbase ## Sert le site du TD2 Airbase en local (http://localhost:8000)

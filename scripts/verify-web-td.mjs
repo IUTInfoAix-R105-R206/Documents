@@ -1,10 +1,11 @@
-// verify-web-td.mjs - preuve que hash Python (générateur) == hash WASM (navigateur).
+// verify-web-td.mjs - test de fumée d'un site généré : chaque corrigé y est noté exact.
 //
 // Note chaque variante de correction (output/web-verify/<td>/solutions.json, texte Oracle
-// d'origine) avec l'évaluateur LIVRÉ (evaluator.js, engine.js, canon.js, sql.js du site),
-// comme une saisie d'étudiant, et exige un verdict exact sans tolérance : les empreintes JS
-// sont alors celles que Python a calculées dans questions.json. Vérifie aussi la parité
-// des fixtures de canonicalisation. Code de sortie ≠ 0 en cas de divergence.
+// d'origine) avec l'évaluateur du SITE GÉNÉRÉ (evaluator.js, engine.js, canon.js, sql.js et
+// données recopiés dans le site), comme une saisie d'étudiant, et exige un verdict exact sans
+// tolérance. Les empreintes de questions.json ont été calculées par le même code JavaScript
+// (scripts/webtd-run.mjs) : ce test repère une erreur d'emballage (fichier mal recopié,
+// données filtrées autrement, questions.json incohérent). Code de sortie ≠ 0 en cas d'écart.
 //
 // Usage : node scripts/verify-web-td.mjs <site_dir> <verify_dir>
 
@@ -25,9 +26,6 @@ const verifyDir = resolve(verifyDirArg);
 const RED = "\x1b[31m", GREEN = "\x1b[32m", DIM = "\x1b[2m", NC = "\x1b[0m";
 function readJson(p) { return JSON.parse(readFileSync(p, "utf8")); }
 
-// ── Charger le canon.js LIVRÉ (contrat partagé) ──────────────────────────────
-const canon = await import(resolve(siteDir, "js/canon.js"));
-
 // ── Moteur et évaluateur LIVRÉS ──────────────────────────────────────────────
 // engine.js (sql.js, couche Oracle, clés étrangères) et evaluator.js (la notation que voit
 // l'étudiant), appelés directement : sql.js en global et fichiers lus sur disque, comme
@@ -41,7 +39,6 @@ const { makeEvaluator } = await import(resolve(siteDir, "js/evaluator.js"));
 // ── Données de référence ─────────────────────────────────────────────────────
 const questions = readJson(resolve(siteDir, "questions.json"));
 const { solutions } = readJson(resolve(verifyDir, "solutions.json"));
-const fixtures = readJson(resolve(verifyDir, "canon-fixtures.json"));
 
 const qById = new Map();
 for (const s of questions.sections)
@@ -51,43 +48,10 @@ for (const s of questions.sections)
 let fails = 0;
 let checks = 0;
 
-// ── 1. Parité des fixtures de canonicalisation ───────────────────────────────
-function decodeFixture(fx) {
-  switch (fx.k) {
-    case "null": return null;
-    case "int": return fx.v;
-    case "real": return fx.v;
-    case "negzero": return -0;
-    case "div": return fx.a / fx.b;
-    case "text": return fx.v;
-    default: throw new Error("fixture inconnue: " + fx.k);
-  }
-}
-
-fixtures.cellFixtures.forEach((fx, i) => {
-  checks++;
-  const got = canon.canonCell(decodeFixture(fx));
-  if (got !== fixtures.cells[i]) {
-    fails++;
-    console.log(`${RED}✗${NC} fixture cellule[${i}] ${JSON.stringify(fx)} py=${JSON.stringify(fixtures.cells[i])} js=${JSON.stringify(got)}`);
-  }
-});
-for (let i = 0; i < fixtures.resultFixtures.length; i++) {
-  checks++;
-  const rf = fixtures.resultFixtures[i];
-  const rows = rf.rows.map((row) => row.map(decodeFixture));
-  const got = await canon.hashResult(rf.ncols, rows, rf.ordered);
-  if (got !== fixtures.results[i]) {
-    fails++;
-    console.log(`${RED}✗${NC} fixture résultat[${i}] py=${fixtures.results[i].slice(0, 12)} js=${got.slice(0, 12)}`);
-  }
-}
-console.log(`${DIM}Fixtures de canonicalisation : ${fixtures.cellFixtures.length} cellules + ${fixtures.resultFixtures.length} résultats${NC}`);
-
-// ── 2. Rejeu de toutes les variantes de correction ───────────────────────────
+// ── Rejeu de toutes les variantes de correction ───────────────────────────
 // Chaque variante est notée par l'évaluateur LIVRÉ comme une saisie d'étudiant : texte Oracle
 // d'origine, contrôles stricts, traduction, exécution, notation. Le corrigé doit être exact
-// SANS tolérance ; l'empreinte JS doit être l'une de celles calculées par Python.
+// SANS tolérance ; son empreinte doit être l'une de celles de questions.json.
 await engine.initEngine(questions.database.schemaFile, questions.database.insertFile);
 if (questions.database.oracleFile) await engine.initSession(questions.database.oracleFile);
 const { evaluate } = makeEvaluator({ engine, mode: "sql" });
@@ -149,7 +113,7 @@ for (const sol of solutions) {
 const nq = solutions.length;
 console.log("");
 if (fails === 0) {
-  console.log(`${GREEN}${nq}/${nq} OK${NC} - ${checks} vérifications, hash Python == hash WASM pour toutes les variantes et fixtures.`);
+  console.log(`${GREEN}${nq}/${nq} OK${NC} - ${checks} vérifications, chaque corrigé est noté exact par le site généré.`);
   process.exit(0);
 } else {
   console.log(`${RED}ÉCHEC${NC} - ${fails} divergence(s) sur ${checks} vérifications.`);

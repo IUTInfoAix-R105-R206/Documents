@@ -32,6 +32,7 @@ from oracle_session import Session, split_script  # noqa: E402
 import session_questions  # noqa: E402
 import td_correction  # noqa: E402
 import webtd_canon as canon  # noqa: E402
+from oracle_compat import hour_only  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("verify_parity", SCRIPT_DIR / "verify-oracle-parity.py")
 parity = importlib.util.module_from_spec(spec)
@@ -66,7 +67,7 @@ def mask(value, days):
 
 
 def signature(rows, days):
-    return sorted(canon.US.join(canon.canon_cell(mask(parity.hour_only(v), days)) for v in row) for row in rows)
+    return sorted(canon.US.join(canon.canon_cell(mask(hour_only(v), days)) for v in row) for row in rows)
 
 
 def parse_describe(block):
