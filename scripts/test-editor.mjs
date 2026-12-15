@@ -27,6 +27,7 @@ check("Maj+Entrée", keyAction("Enter", { shift: true }), null);
 check("Tab", keyAction("Tab", {}), "indent");
 check("Maj+Tab", keyAction("Tab", { shift: true }), null);
 check("Ctrl+Tab (changement d'onglet)", keyAction("Tab", { ctrl: true }), null);
+check("Alt+Tab (changement de fenêtre)", keyAction("Tab", { alt: true }), null);
 check("lettre", keyAction("a", {}), null);
 check("sans modificateurs", keyAction("Tab"), "indent");
 
@@ -35,7 +36,7 @@ for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
   for (const file of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith(".js"))) {
     if (dir === "templates/web-td/js" && file === "editor.js") continue;
     const text = fs.readFileSync(path.join(root, dir, file), "utf8");
-    check(`${dir}/${file} ne crée pas d'éditeur`, /el\(\s*"textarea"|createElement\(\s*"textarea"|"q-input"/.test(text), false);
+    check(`${dir}/${file} ne crée pas d'éditeur`, /el\(\s*["']textarea["']|createElement\(\s*["']textarea["']|class:\s*["'][^"']*\bq-input\b/.test(text), false);
   }
 }
 

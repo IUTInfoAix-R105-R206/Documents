@@ -10,10 +10,11 @@ import { attachAutocomplete } from "./autocomplete.js";
 const INDENT = "    ";
 
 // Ce que fait une touche : "run" (exécuter), "indent" (insérer INDENT) ou null (comportement
-// du navigateur). Maj+Tab reste au navigateur : il fait sortir du champ au clavier.
-export function keyAction(key, { ctrl = false, meta = false, shift = false } = {}) {
+// du navigateur). Maj+Tab reste au navigateur : il fait sortir du champ au clavier ;
+// Ctrl+Tab et Alt+Tab aussi (onglets, fenêtres).
+export function keyAction(key, { ctrl = false, meta = false, shift = false, alt = false } = {}) {
   if (key === "Enter" && (ctrl || meta)) return "run";
-  if (key === "Tab" && !shift && !ctrl && !meta) return "indent";
+  if (key === "Tab" && !shift && !ctrl && !meta && !alt) return "indent";
   return null;
 }
 
@@ -23,7 +24,7 @@ function insertText(textarea, text) {
   textarea.focus();
   if (document.execCommand && document.execCommand("insertText", false, text)) return;
   textarea.setRangeText(text, textarea.selectionStart, textarea.selectionEnd, "end");
-  textarea.dispatchEvent(new Event("input"));
+  textarea.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 // createEditor({ mode, text, placeholder, rows, label, getSchema, onChange, onRun })
@@ -53,7 +54,7 @@ export function createEditor({ mode = "sql", text = "", placeholder = "", rows =
   textarea.addEventListener("scroll", scroll);
   textarea.addEventListener("keydown", (e) => {
     if (completion && completion.handleKeydown(e)) return; // la liste a pris la touche
-    const action = keyAction(e.key, { ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey });
+    const action = keyAction(e.key, { ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey });
     if (!action) return;
     e.preventDefault();
     if (action === "run") onRun();
