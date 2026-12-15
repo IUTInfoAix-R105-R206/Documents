@@ -20,7 +20,7 @@ export function makeSheet({ questions, answers = {}, evaluate, execute, save = (
   const verdicts = new Map();      // id -> verdict ; absent = sans verdict
   const tooLong = new Map();       // id -> texte interrompu, à ne pas relancer au chargement
   const running = new Set();
-  const listeners = [];
+  const listeners = new Set();
   let saveTimer = null;
 
   // Exécutions et réévaluations passent une par une : une question LDD/LMD lit l'état
@@ -143,8 +143,8 @@ export function makeSheet({ questions, answers = {}, evaluate, execute, save = (
   }
 
   function subscribe(fn) {
-    listeners.push(fn);
-    return () => listeners.splice(listeners.indexOf(fn), 1);
+    listeners.add(fn);
+    return () => listeners.delete(fn);
   }
 
   return { answer: (id) => answers[id] || "", edit, run, runSelection, reevaluateAll, verdict, missing, progress, subscribe };

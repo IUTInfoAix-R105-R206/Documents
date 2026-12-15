@@ -220,6 +220,15 @@ test("une frappe est enregistrée après le délai, sans changer le verdict", as
   assert.equal(sheet.answer("q10"), "ok modifié");
 });
 
+test("se désabonner deux fois ne retire pas un autre abonné", async () => {
+  const { sheet, events } = setup();
+  const off = sheet.subscribe(() => {});
+  off(); off();
+  sheet.edit("q10", "ok");
+  await sheet.run("q10");
+  assert.deepEqual(events.at(-1), ["q10", "exacte", "exécution"]);
+});
+
 // ── Vrai moteur, vraies questions (R2.06 TD1) ───────────────────────────────
 const site = process.argv[2] && resolve(process.argv[2]);
 if (site) {

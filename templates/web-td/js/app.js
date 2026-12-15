@@ -591,7 +591,7 @@ function renderQuestion(container, question) {
       const out = await (part ? sheet.runSelection(question.id, part) : sheet.run(question.id));
       stopWaiting();
       if (part && out) showSelection(out);
-    } finally { busy = false; }
+    } finally { stopWaiting(); busy = false; }
   }
 
   runBtn.addEventListener("click", run);
