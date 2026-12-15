@@ -45,13 +45,16 @@ function endsOperand(r, k) {
 }
 
 // Nom de la colonne unique de la projection, tel qu'écrit : alias (avec ou sans AS) ou colonne
-// seule, qualifiée ou non ; null pour une autre expression.
+// seule, qualifiée ou non ; null pour une autre expression. Un mot-clé non réservé d'Oracle
+// (FIRST, NEXT, KEY…) peut être un alias ; seuls END (fin d'un CASE) et NULL, derniers
+// mots d'une expression, ne sont pas pris pour un alias écrit sans AS.
 function projColname({ r, a, b }) {
   const t = r.t, last = b - 1;
-  if (!NAME.includes(t[last][0]) || (t[last][0] === "id" && KEYWORDS.has(t[last][1].toUpperCase()))) return null;
-  if (last === a) return t[last][1];                                         // colonne
-  if (last === a + 2 && NAME.includes(t[a][0]) && r.isOp(a + 1, ".")) return t[last][1]; // t.colonne
+  if (!NAME.includes(t[last][0])) return null;
   if (r.isWord(last - 1, "AS")) return last - 1 > a ? t[last][1] : null;      // expr AS alias
+  if (r.isWord(last, "END", "NULL")) return null;
+  if (last === a) return t[last][0] === "id" && KEYWORDS.has(t[last][1].toUpperCase()) ? null : t[last][1]; // colonne
+  if (last === a + 2 && NAME.includes(t[a][0]) && r.isOp(a + 1, ".")) return t[last][1]; // t.colonne
   return endsOperand(r, last - 1) ? t[last][1] : null;                        // expr alias
 }
 

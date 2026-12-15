@@ -464,6 +464,21 @@
       "sql": "SELECT COUNT(*) FROM Pilote WHERE nomPil <> '>= ALL (SELECT salaire FROM Pilote)'"
     },
     {
+      "id": "all-keyword-alias",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire >= ALL (SELECT salaire AS first FROM Pilote)"
+    },
+    {
+      "id": "all-keyword-alias-key",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire <= ALL (SELECT salaire AS key FROM Pilote)"
+    },
+    {
+      "id": "any-keyword-alias-without-as",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire > ANY (SELECT salaire next FROM Pilote)"
+    },
+    {
       "id": "rownum",
       "db": "voyages",
       "sql": "SELECT COUNT(*) FROM Planning WHERE ROWNUM <= 3"
