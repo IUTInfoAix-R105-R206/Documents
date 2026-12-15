@@ -1775,6 +1775,8 @@ export function scalarHeader(name) {
 // Message d'erreur de SQLite → celui de la requête écrite, sans le nom de l'enveloppe (il peut
 // venir du SQL d'une vue, traduit à sa création). written : texte de l'étudiant ; un nom qu'il y
 // a écrit lui-même (CTE "ora-01427 #1") reste cité.
+// (Limite : si l'étudiant écrit le nom même de l'enveloppe d'une vue qu'il lit, un message venu de
+// cette vue le cite tel quel.)
 const SCALAR_NAME = /\[?(ora-01427_* #\d+)\]?/g;
 export function scalarMessage(message, written = "") {
   if (!message.includes("ora-01427")) return message;
