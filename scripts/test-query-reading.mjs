@@ -110,5 +110,19 @@ const at = (q, text, nth = 0) => {
   check("table dérivée : ses parenthèses", q.tokens[s0.from[1].open][1] === "(");
 }
 
+{
+  // Relations nommées après FROM, JOIN, INTO et UPDATE, à tout niveau (lecture tolérante des
+  // explications d'erreurs : AS admis devant l'alias, la liste s'arrête au premier élément illisible).
+  const q = readQuery("INSERT INTO s.t SELECT a FROM (SELECT b FROM u) AS d, v w JOIN x ON 1 = 1; " +
+    "UPDATE y z SET a = 1");
+  const show = (r) => [r.open === null ? q.tokens[r.table][1] : "()", r.schema === null ? "" : q.tokens[r.schema][1],
+    r.alias === null ? "" : q.tokens[r.alias][1]].join("/");
+  check("relations", q.relations.map(show).join() === "t/s/,()//d,v//w,u//,x//,y//z", q.relations.map(show).join());
+  const d = q.relations[1];
+  check("table dérivée : ses parenthèses", q.tokens[d.open][1] === "(" && q.tokens[d.close][1] === ")");
+  check("élément illisible : fin de la liste", readQuery("SELECT a FROM t, 1, u").relations.length === 1);
+  check("parenthèse non fermée : fin de la liste", readQuery("SELECT a FROM (SELECT b").relations.length === 0);
+}
+
 console.log(`${ko ? "✗" : "✓"} ${ok}/${ok + ko} - lecture d'une requête`);
 process.exit(ko ? 1 : 0);

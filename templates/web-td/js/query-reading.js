@@ -44,7 +44,12 @@ const OTHER_CLAUSES = ["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT",
 //   une table dérivée dont open est la « ( » ; after : position qui suit la relation ;
 //   alias : after si c'est un nom qui n'est pas un mot clé, null sinon), ons ([début, fin[ des
 //   conditions ON des jointures) } ;
-// - selectOf(k) : la requête SELECT la plus intérieure qui contient k (mot SELECT exclu), null.
+// - selectOf(k) : la requête SELECT la plus intérieure qui contient k (mot SELECT exclu), null ;
+// - relations : [{ start, schema, table, open, close, alias }], relations nommées après FROM, JOIN,
+//   INTO et UPDATE, à tout niveau, dans l'ordre de ces mots puis des virgules qui les
+//   suivent ; lecture tolérante, celle des explications d'erreurs : AS admis devant l'alias,
+//   la liste s'arrête au premier élément qui n'est ni un nom ni une parenthèse fermée ;
+//   table dérivée : open et close (ses parenthèses), table null.
 export function readQuery(source) {
   const rw = typeof source === "string" ? new Rewriter(source) : source;
   const t = rw.t;
@@ -159,7 +164,42 @@ export function readQuery(source) {
     afterSetOp: (k) => afterSet[k],
     selects,
     selectOf: (k) => selectAt[k] ?? null,
+    relations: readRelations(rw),
   };
+}
+
+function readRelations(rw) {
+  const t = rw.t;
+  const word = (k) => (k >= 0 && k < t.length && t[k][0] === "id" ? t[k][1].toUpperCase() : null);
+  const isName = (k) => k < t.length && ["id", "qid"].includes(t[k][0]) && !KEYWORDS.has(t[k][1].toUpperCase());
+  const relations = [];
+  const relation = (m) => {
+    const item = { start: m, schema: null, table: null, open: null, close: null, alias: null };
+    if (rw.isOp(m, "(")) {
+      const close = rw.matchParen(m, t.length);
+      if (close === null) return null;
+      Object.assign(item, { open: m, close });
+      m = close + 1;
+    } else if (isName(m)) {
+      item.table = m++;
+      if (rw.isOp(m, ".") && isName(m + 1)) { item.schema = item.table; item.table = m + 1; m += 2; }   // schéma.table
+    } else {
+      return null;
+    }
+    if (word(m) === "AS") m++;
+    if (isName(m)) item.alias = m++;
+    relations.push(item);
+    return m;
+  };
+  for (let k = 0; k < t.length; k++) {
+    if (!["FROM", "JOIN", "INTO", "UPDATE"].includes(word(k))) continue;
+    for (let m = k + 1; ;) {
+      m = relation(m);
+      if (m === null || !rw.isOp(m, ",")) break;
+      m++;
+    }
+  }
+  return relations;
 }
 
 // Requête SELECT dont le mot SELECT est en k (voir selects ci-dessus).
