@@ -343,6 +343,23 @@ check("UPDATE Client SET v -> colonnes de Client", eq(labels(suggest("sql", "UPD
 check("DELETE F -> FROM", eq(labels(suggest("sql", "DELETE F", SCHEMA)), ["FROM"]));
 check("CREATE V -> VIEW", eq(labels(suggest("sql", "CREATE V", SCHEMA)), ["VIEW"]));
 check("DROP TABLE Cl -> CLIENT", eq(labels(suggest("sql", "DROP TABLE Cl", SCHEMA)), ["CLIENT"]));
+// Relecture PR #54 : mots-clés LDD seulement en tête d'instruction ; commentaires ignorés.
+check("ON DELETE (contrainte) -> pas FROM",
+  !labels(suggest("sql", "CREATE TABLE T (x INT REFERENCES Client ON DELETE ", SCHEMA, true)).includes("FROM"));
+check("ALTER TABLE Client DROP -> pas TABLE/VIEW",
+  !labels(suggest("sql", "ALTER TABLE Client DROP ", SCHEMA, true)).includes("VIEW"));
+check("commentaire -- en tête -> SELECT", eq(labels(suggest("sql", "-- Q1\nSE", SB)), ["SELECT"]));
+check("commentaire après « ; » -> SELECT", eq(labels(suggest("sql", "SELECT * FROM Client; -- suite\nSE", SB)), ["SELECT"]));
+check("commentaire puis UPDATE Client S -> SET", eq(labels(suggest("sql", "-- note\nUPDATE Client S", SCHEMA)), ["SET"]));
+check("commentaire bloc en tête -> SELECT", eq(labels(suggest("sql", "/* Q1 */ SE", SB)), ["SELECT"]));
+check("« ; » dans /* */ ne coupe pas",
+  labels(suggest("sql", "SELECT * /* a;b */ FROM Cl", SCHEMA)).includes("CLIENT"));
+check("dans un commentaire -> rien", suggest("sql", "-- SE", SB).items.length === 0);
+check("apostrophe dans un commentaire -> SELECT", eq(labels(suggest("sql", "-- l'étudiant\nSE", SB)), ["SELECT"]));
+check("completionAction : apostrophe dans un commentaire -> SELECT",
+  eq(completionAction("sql", "-- l'étudiant\nSE", SB).items?.map((i) => i.label), ["SELECT"]));
+check("CREATE OR REPLACE V -> VIEW", eq(labels(suggest("sql", "CREATE OR REPLACE V", SCHEMA)), ["VIEW"]));
+check("CREATE OR R -> REPLACE", eq(labels(suggest("sql", "CREATE OR R", SCHEMA)), ["REPLACE"]));
 check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", SCHEMA)).includes("NOM"));
 
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);

@@ -44,9 +44,10 @@ const SQL_FUNCS_SET = new Set(SQL_FUNCTIONS);
 const SQL_STATEMENT_START = ["SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP",
   "ALTER", "COMMIT", "ROLLBACK"];
 const SQL_SET_OPS = ["UNION", "INTERSECT", "EXCEPT", "MINUS", "ALL"]; // ALL : UNION ALL
-// Mot suivant imposé par le jeton précédent (LDD/LMD).
-const SQL_NEXT_KW = { INSERT: ["INTO"], DELETE: ["FROM"], CREATE: ["TABLE", "VIEW"],
-  DROP: ["TABLE", "VIEW"], ALTER: ["TABLE"] };
+// Mot suivant imposé par la TÊTE de l'instruction (LDD/LMD), espaces normalisés. Seulement en
+// tête : « ON DELETE » d'une contrainte ou « ALTER TABLE T DROP » n'attendent pas FROM / TABLE.
+const SQL_NEXT_KW = { INSERT: ["INTO"], DELETE: ["FROM"], CREATE: ["TABLE", "VIEW", "OR"],
+  "CREATE OR": ["REPLACE"], "CREATE OR REPLACE": ["VIEW"], DROP: ["TABLE", "VIEW"], ALTER: ["TABLE"] };
 // Opérateurs relationnels (proposés en début d'expression). Les connecteurs ET/OU ne
 // sont proposés qu'après une comparaison complète (jamais pour ouvrir une condition).
 // Graphie française (accentuée), acceptée par le compilateur comme la forme sans accent.
@@ -234,7 +235,8 @@ function sqlCandidates(textBefore, start, qualifier, schema, fullText) {
   if (!beforeCur.trim()) return kws(SQL_STATEMENT_START);
   // UNION / MINUS [ALL] … : une autre requête suit.
   if (["UNION", "INTERSECT", "EXCEPT", "MINUS"].includes(ctx) && SQL_SET_OPS.includes(pt)) return kws(["SELECT"]);
-  if (SQL_NEXT_KW[pt]) return kws(SQL_NEXT_KW[pt]);
+  const headWords = beforeCur.trim().toUpperCase().split(/\s+/).join(" ");
+  if (SQL_NEXT_KW[headWords]) return kws(SQL_NEXT_KW[headWords]);
   // Après « ( » : une sous-requête peut commencer (IN (SELECT…), FROM (SELECT…)).
   const subquery = pt === "(" ? kws(["SELECT"]) : [];
   const head = new RegExp("^\\s*(?:INSERT\\s+INTO|UPDATE|(?:DROP|ALTER)\\s+(?:TABLE|VIEW))\\s+$", "i");
@@ -529,7 +531,7 @@ export function pendingSeparator(textBefore, schema) {
 //   { type:"list", start, word, items } : affiche la popup ; { type:"none" }.
 export function completionAction(mode, textBefore, schema, force = false, fullText = null) {
   if (mode === "algebra") textBefore = prepareAlgebra(textBefore);
-  if (inString(textBefore)) return { type: "none" };
+  if (inString(mode === "algebra" ? textBefore : blankComments(textBefore))) return { type: "none" };
   if (force && mode === "algebra") {
     const sep = pendingSeparator(textBefore, schema);
     if (sep) return { type: "separator", text: sep };
@@ -550,16 +552,32 @@ function inString(text) {
   return inStr;
 }
 
-// Positions des « ; » qui séparent les instructions SQL (hors chaînes et commentaires « -- »).
-function statementSeparators(text) {
-  const out = [];
-  let inStr = false, inComment = false;
+// Commentaires SQL (« -- » jusqu'à la fin de ligne, « /* … */ ») remplacés par des espaces,
+// à longueur égale (les positions ne bougent pas) ; un commentaire non fermé va jusqu'au bout.
+function blankComments(text) {
+  let out = "", inStr = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (inComment) { if (c === "\n") inComment = false; continue; }
+    if (inStr) { out += c; if (c === "'") { if (text[i + 1] === "'") { out += "'"; i++; } else inStr = false; } continue; }
+    if (c === "'") { inStr = true; out += c; continue; }
+    let end = -1;
+    if (c === "-" && text[i + 1] === "-") { end = text.indexOf("\n", i); if (end < 0) end = text.length; }
+    else if (c === "/" && text[i + 1] === "*") { end = text.indexOf("*/", i + 2); end = end < 0 ? text.length : end + 2; }
+    if (end < 0) { out += c; continue; }
+    out += text.slice(i, end).replace(/[^\n]/g, " ");
+    i = end - 1;
+  }
+  return out;
+}
+
+// Positions des « ; » qui séparent les instructions SQL (texte sans commentaires ; hors chaînes).
+function statementSeparators(text) {
+  const out = [];
+  let inStr = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
     if (inStr) { if (c === "'") { if (text[i + 1] === "'") i++; else inStr = false; } continue; }
     if (c === "'") inStr = true;
-    else if (c === "-" && text[i + 1] === "-") inComment = true;
     else if (c === ";") out.push(i);
   }
   return out;
@@ -568,6 +586,11 @@ function statementSeparators(text) {
 // Renvoie { start, word, items:[{label, kind}] } ; items filtrés par préfixe (casse ignorée).
 export function suggest(mode, textBefore, schema, force = false, fullText = null) {
   if (mode === "algebra") { textBefore = prepareAlgebra(textBefore); if (fullText) fullText = prepareAlgebra(fullText); }
+  if (mode !== "algebra") {
+    // Commentaires ignorés (à longueur égale) : ni contexte, ni « ; », ni complétion dedans.
+    textBefore = blankComments(textBefore);
+    if (fullText) fullText = blankComments(fullText);
+  }
   if (inString(textBefore)) return { start: textBefore.length, word: "", items: [] };
   if (mode !== "algebra") {
     // Seule l'instruction qui contient le curseur compte : texte entre le « ; » précédent et le suivant.
