@@ -118,6 +118,8 @@ const FIXTURES = [
   "SELECT a FROM t WHERE a IN ((SELECT a FROM u) UNION (WITH w AS (SELECT 1 AS a FROM DUAL) SELECT a FROM w))",
   "SELECT a FROM t WHERE a IN (SELECT a FROM u) UNION SELECT a FROM v WHERE a IN ((SELECT MAX(a) FROM u), 2)",
   "SELECT a FROM v WHERE a >= ALL ((SELECT a FROM t) UNION ALL (SELECT a FROM u))",
+  "SELECT a FROM v WHERE a >= ALL ((SELECT a FROM t MINUS SELECT a FROM u) UNION ALL (SELECT a FROM u)) AND a < ANY (SELECT * FROM u)",
+  "SELECT a FROM v UNION ALL (SELECT a FROM t START WITH p IS NULL CONNECT BY PRIOR a = p) ORDER BY 1 FETCH FIRST 2 ROWS ONLY",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].

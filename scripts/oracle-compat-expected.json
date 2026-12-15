@@ -80,7 +80,9 @@
   "SELECT a FROM t UNION SELECT * FROM (SELECT a FROM u EXCEPT SELECT a FROM v) INTERSECT SELECT * FROM (SELECT a FROM w ORDER BY a NULLS LAST LIMIT 2)",
   "SELECT a FROM t WHERE a IN (SELECT a FROM u UNION SELECT * FROM (WITH w AS (SELECT 1 AS a FROM DUAL) SELECT a FROM w))",
   "SELECT a FROM t WHERE a IN (SELECT a FROM u) UNION SELECT a FROM v WHERE a IN ((SELECT MAX(a) FROM u), 2)",
-  "SELECT a FROM v WHERE a >= (SELECT CASE WHEN ORA_AS_NUM(COUNT(*)) = 0 THEN -9e999 WHEN COUNT(a) < COUNT(*) THEN NULL ELSE MAX(a) END FROM (SELECT a FROM t UNION ALL SELECT a FROM u))"
+  "SELECT a FROM v WHERE a >= (SELECT CASE WHEN ORA_AS_NUM(COUNT(*)) = 0 THEN -9e999 WHEN COUNT(a) < COUNT(*) THEN NULL ELSE MAX(a) END FROM (SELECT a FROM t UNION ALL SELECT a FROM u))",
+  "SELECT a FROM v WHERE a >= (WITH q_(q_) AS (SELECT * FROM (SELECT a FROM t EXCEPT SELECT a FROM u) UNION ALL SELECT a FROM u) SELECT CASE WHEN ORA_AS_NUM(COUNT(*)) = 0 THEN -9e999 WHEN COUNT(q_) < COUNT(*) THEN NULL ELSE MAX(q_) END FROM q_) AND a < (WITH q_(q_) AS (SELECT * FROM u) SELECT MAX(q_) FROM q_)",
+  "SELECT a FROM v UNION ALL SELECT * FROM (WITH RECURSIVE _h1 AS (SELECT t.*, 1 AS LEVEL_, printf('%010d', t.rowid) AS _path FROM t t WHERE p IS NULL UNION ALL SELECT _c.*, ORA_ADD(_p.LEVEL_, 1), ORA_CONCAT(ORA_CONCAT(_p._path, '/'), printf('%010d', _c.rowid)) FROM t _c JOIN _h1 _p ON _p.a = _c.p WHERE ORA_AS_NUM(ORA_INSTR(ORA_CONCAT(ORA_CONCAT('/', _p._path), '/'), ORA_CONCAT(ORA_CONCAT('/', printf('%010d', _c.rowid)), '/'), 1, 1)) = 0 ORDER BY _path NULLS LAST) SELECT a FROM _h1 t) ORDER BY 1 NULLS LAST LIMIT 2"
  ],
  "calls": [
   {
@@ -958,6 +960,8 @@
   null,
   null,
   "ORA-00937: not a single-group group function - « X » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
+  null,
+  null,
   null,
   null,
   null,

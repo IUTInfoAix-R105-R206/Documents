@@ -374,6 +374,21 @@
       "sql": "SELECT idV FROM Voyage WHERE idV >= ALL ((SELECT idV FROM Planning) UNION ALL (SELECT idV FROM Reservation))"
     },
     {
+      "id": "set-members-quantifier-wrapped",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage WHERE idV >= ALL ((SELECT idV FROM Planning MINUS SELECT idV FROM Reservation) UNION ALL (SELECT idV FROM Reservation))"
+    },
+    {
+      "id": "set-members-quantifier-fetch",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage WHERE idV >= ALL ((SELECT idV FROM Planning ORDER BY idV DESC FETCH FIRST 3 ROWS ONLY) UNION ALL (SELECT idV FROM Reservation WHERE nbPers > 2))"
+    },
+    {
+      "id": "set-member-hierarchical",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT code FROM MODULE WHERE code LIKE 'Z%' UNION ALL (SELECT code FROM MODULE START WITH codePere IS NULL CONNECT BY codePere = PRIOR code) ORDER BY 1 FETCH FIRST 2 ROWS ONLY"
+    },
+    {
       "id": "fetch-first",
       "db": "voyages",
       "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif, idV, dateDep FETCH FIRST 3 ROWS ONLY"

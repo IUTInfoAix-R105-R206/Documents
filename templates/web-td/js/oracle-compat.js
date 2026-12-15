@@ -995,7 +995,9 @@ export function rewriteHierarchical(sql) {
 // refuse. Passe préalable, avant les quantificateurs et la hiérarchie qui doivent voir des
 // membres normaux : les parenthèses sont retirées quand le membre est un SELECT simple ;
 // s'il porte un ORDER BY, un FETCH, une opération ensembliste ou un WITH, il devient
-// SELECT * FROM (…), ce qui garde son regroupement (t MINUS (u MINUS v)) et sa limite.
+// SELECT * FROM (…), ce qui garde son regroupement (t MINUS (u MINUS v)) et sa limite ; un
+// membre hiérarchique (CONNECT BY) aussi : sans parenthèses, la traduction en WITH RECURSIVE
+// prendrait l'ORDER BY et le FETCH de toute l'opération pour les siens.
 
 class QueryMembers extends Rewriter {
   startsQuery(k) {
@@ -1023,7 +1025,8 @@ class QueryMembers extends Rewriter {
       if (this.isOp(p, "(")) depth++;
       else if (this.isOp(p, ")")) depth--;
       else if (depth === 0 && (this.isWord(p, ...SET_OPS, "FETCH", "OFFSET", "LIMIT") ||
-          (this.isWord(p, "ORDER") && this.isWord(p + 1, "BY")))) simple = false;
+          (this.isWord(p, "ORDER", "CONNECT") && this.isWord(p + 1, "BY")) ||
+          (this.isWord(p, "START") && this.isWord(p + 1, "WITH")))) simple = false;
     }
     return [a, b, m, simple];
   }

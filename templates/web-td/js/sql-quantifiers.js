@@ -85,6 +85,15 @@ function aliasProjection(subq) {
   return subq.slice(0, m[0].length) + proj + " AS q_ " + body.slice(f);
 }
 
+// Projection `*` ou `t.*` : pas d'alias possible.
+function isStar(subq) {
+  const m = /^\s*SELECT\s+(DISTINCT\s+)?/i.exec(subq);
+  if (!m) return false;
+  const body = subq.slice(m[0].length);
+  const f = firstTopLevelFrom(body);
+  return f >= 0 && /^(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?\*$/.test(body.slice(0, f).trim());
+}
+
 function build(op, kw, subq) {
   subq = rewriteQuantifiers(subq); // quantificateurs imbriqués
   if (op === "=" && (kw === "ANY" || kw === "SOME")) return `IN (${subq})`;
@@ -93,18 +102,27 @@ function build(op, kw, subq) {
     let agg;
     if (kw === "ALL") agg = (op === ">" || op === ">=") ? "MAX" : "MIN";
     else agg = (op === ">" || op === ">=") ? "MIN" : "MAX";
-    let name = projColname(subq);
-    if (!name) {
-      subq = aliasProjection(subq);
-      name = subq ? projColname(subq) : null;
+    let name = projColname(subq), head = "", from;
+    if (!name && isStar(subq)) {
+      // SELECT * FROM (…) (membre entre parenthèses enveloppé par oracle-compat.js) : la
+      // colonne unique est nommée par la liste de colonnes d'une CTE.
+      name = "q_";
+      head = `WITH q_(q_) AS (${subq}) `;
+      from = "q_";
+    } else {
+      if (!name) {
+        subq = aliasProjection(subq);
+        name = subq ? projColname(subq) : null;
+      }
+      if (!name) return null;
+      from = `(${subq})`;
     }
-    if (!name) return null;
     if (kw === "ALL") {
       const bound = (op === ">" || op === ">=") ? "-9e999" : "x'FF'";
-      return `${op} (SELECT CASE WHEN COUNT(*) = 0 THEN ${bound} ` +
-        `WHEN COUNT(${name}) < COUNT(*) THEN NULL ELSE ${agg}(${name}) END FROM (${subq}))`;
+      return `${op} (${head}SELECT CASE WHEN COUNT(*) = 0 THEN ${bound} ` +
+        `WHEN COUNT(${name}) < COUNT(*) THEN NULL ELSE ${agg}(${name}) END FROM ${from})`;
     }
-    return `${op} (SELECT ${agg}(${name}) FROM (${subq}))`;
+    return `${op} (${head}SELECT ${agg}(${name}) FROM ${from})`;
   }
   return null;
 }
