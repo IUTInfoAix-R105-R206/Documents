@@ -26,6 +26,7 @@
 import { createRequire } from "module";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
+import { canonProblem } from "./canon-strict.mjs";
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -50,21 +51,6 @@ const job = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 const files = { schema: job.schema, insert: job.insert || "" };
 globalThis.fetch = async (name) => ({ text: async () => files[name] });
 await engine.initEngine("schema", "insert", SQL);
-
-// Les empreintes ne restent identiques d'un calcul à l'autre que pour des valeurs simples.
-const NUMERIC_LIMIT = 1e9;
-function canonProblem(rows) {
-  for (const row of rows) {
-    for (const v of row) {
-      if (v instanceof Uint8Array) return "BLOB non supporté";
-      if (typeof v === "number") {
-        if (!Number.isFinite(v)) return `valeur numérique non finie : ${v}`;
-        if (Math.abs(v) >= NUMERIC_LIMIT) return `valeur numérique hors plage (|v| >= 1e+09) : ${v}`;
-      }
-    }
-  }
-  return null;
-}
 
 // Garde de déterminisme : même requête, lignes non ordonnées produites dans l'ordre inverse.
 function runReversed(translated) {

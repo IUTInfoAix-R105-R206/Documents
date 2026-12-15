@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Tests de l'exécution des corrigés par le moteur des pages (webtd-run.mjs, webtd_js.py) et
-des contrôles du générateur SQL qui en dépendent (process_question).
+"""Tests de l'exécution des corrigés par le moteur des pages (webtd-run.mjs, webtd_js.py), des
+contrôles du générateur SQL qui en dépendent (process_question) et du calcul des questions
+LDD/LMD (session-run.mjs, session-expect.mjs).
 
     python3 scripts/test-webtd-run.py
 """
@@ -118,6 +119,40 @@ e2, _ = gwt.process_question(runs, question("SELECT a, b FROM T", "SELECT a FROM
 check(len(e2["hashesSorted"]) == 2, "--allow-multiple-hashes garde les deux empreintes")
 check(gwt.is_query("-- commentaire\n(SELECT 1 FROM DUAL);  -- noqa: AM04") and not gwt.is_query("UPDATE T SET b = 1"),
       "reconnaissance des requêtes d'interrogation")
+
+# ── Questions LDD/LMD : session-expect.mjs par session-run.mjs ──────────────────────────
+
+DATA = "CREATE TABLE P (id NUMBER PRIMARY KEY, prix NUMBER);\nINSERT INTO P VALUES (1, 10);\nINSERT INTO P VALUES (2, 20);"
+
+
+def q(num, sql, requires=(), rows=None, cols=None, raw=None):
+    return {"num": num, "variants": [{"sql": sql, "label": ""}], "requires": list(requires),
+            "rows": rows, "cols": cols, "raw_expected": raw}
+
+
+QS = [
+    q("1", "SELECT * FROM P"),                                                     # pas de session
+    q("2", "ALTER TABLE P ADD CONSTRAINT ck_prix CHECK (prix > 5);"),              # état + sondes
+    q("3", "UPDATE P SET prix = prix * 2;", requires=["2"], raw="`P` : 2 tuples"),
+    q("4", "DELETE FROM P;", raw="`P` : 1 tuples"),                                # annotation fausse
+    q("5", "UPDATE P SET prix = 0;", requires=["9"]),                              # prérequis inconnu
+    q("6", "UPDATE P SET prix = 1;", requires=["1"]),                              # prérequis sans session
+    q("7", "SELECT table_name FROM User_Tables", cols=1),                          # dictionnaire
+]
+S = webtd_js.session("expected", data=DATA, questions=QS)["sessions"]
+check(sorted(S) == ["2", "3", "4", "5", "6", "7"], f"questions de session reconnues : {sorted(S)}")
+check(S["2"]["mode"] == "state" and len(S["2"]["states"]) == 1 and set(S["2"]["states"][0]["objects"]) == {"P"},
+      f"état attendu par table : {S['2']}")
+check(any("SET PRIX = 5 " in p for p in S["2"]["probes"]) and S["2"]["probes"][0] == "UPDATE P SET PRIX = NULL WHERE ID = 1",
+      f"sondes de la contrainte CHECK ajoutée (valeur du corrigé, NULL d'abord) : {S['2']['probes'][:3]}")
+check(S["3"]["requires"] == ["2"] and S["3"]["prefix"] == [QS[1]["variants"][0]["sql"]], "prérequis rejoués")
+check("P annoté à 1 tuples, 0 obtenus" in S["4"].get("error", ""), f"annotation contrôlée : {S['4']}")
+check("prérequis Q9 inconnu" in S["5"].get("error", ""), f"prérequis inconnu : {S['5']}")
+check("ne modifie pas la base" in S["6"].get("error", ""), f"prérequis sans session : {S['6']}")
+check(S["7"]["mode"] == "result" and S["7"]["result"]["expectedCols"] == 1 and S["7"]["states"] == [],
+      f"interrogation du dictionnaire notée sur son résultat : {S['7']}")
+check(S["2"]["statements"] == ["ALTER TABLE P ADD CONSTRAINT ck_prix CHECK (prix > 5)"],
+      f"instructions du corrigé pour l'audit anti-fuite : {S['2']['statements']}")
 
 print(f"{GREEN if ko == 0 else RED}{ok}/{ok + ko} OK{NC} - exécution des corrigés par le moteur des pages.")
 sys.exit(0 if ko == 0 else 1)

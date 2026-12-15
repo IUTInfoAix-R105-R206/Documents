@@ -1,5 +1,5 @@
 {
-  "_comment": "Manifeste de la page web interactive du TD5 R2.06. oracleOnlyQuestions : questions de recherche hiérarchique (START WITH / CONNECT BY). Elles sont désormais auto-évaluées : la couche de compatibilité (scripts/oracle_compat.py) traduit CONNECT BY en requête récursive WITH, et leur variante récursive s'exécute aussi ; les deux donnent le résultat d'Oracle (make verify-oracle-parity-*). La liste reste un filet de sécurité : si aucune variante ne s'exécutait plus, la question serait rendue non évaluable au lieu de faire échouer la génération.",
+  "_comment": "Manifeste de la page web interactive du TD5 R2.06. oracleOnlyQuestions : questions de recherche hiérarchique (START WITH / CONNECT BY). Elles sont désormais auto-évaluées : la couche de compatibilité (templates/web-td/js/oracle-compat.js) traduit CONNECT BY en requête récursive WITH, et leur variante récursive s'exécute aussi ; les deux donnent le résultat d'Oracle (make verify-oracle-parity-*). La liste reste un filet de sécurité : si aucune variante ne s'exécutait plus, la question serait rendue non évaluable au lieu de faire échouer la génération.",
   "oracleOnlyQuestions": [
     "10",
     "11",

@@ -37,8 +37,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import td_correction
 import webtd_js
 from sqlite_compat import filter_schema, filter_insert, oracle_times
-from oracle_session import split_script
-import session_questions
 from webtd_site import GenError, emit_site, write_solutions
 
 RE_ORDER_BY = re.compile(r'\border\s+by\b', re.IGNORECASE)
@@ -202,13 +200,24 @@ def theory_entry(q, note):
     }
 
 
-def session_entry(parsed, q, data_script):
-    """Question LDD/LMD (voir session_questions.py) : notée sur l'état de la base.
-    Renvoie (entrée publiée, solution du sidecar)."""
+def session_expectations(parsed, data_script):
+    """Questions LDD/LMD du corrigé (session-expect.mjs, un appel à Node) : dict numéro →
+    attendu, ou {error}. Vide sans script Oracle des données."""
+    if data_script is None:
+        return {}
+    questions = [item for section in parsed["sections"] for item in section["items"]
+                 if item["type"] == "question"]
     try:
-        e = session_questions.expected(parsed, data_script, q["num"])
-    except session_questions.SessionQuestionError as err:
-        raise GenError(str(err))
+        return webtd_js.session("expected", data=data_script, questions=questions)["sessions"]
+    except webtd_js.RunnerError as e:
+        raise GenError(str(e))
+
+
+def session_entry(q, e):
+    """Question LDD/LMD (voir scripts/session-expect.mjs) : notée sur l'état de la base.
+    `e` : son attendu. Renvoie (entrée publiée, solution du sidecar)."""
+    if "error" in e:
+        raise GenError(e["error"])
     entry = theory_entry(q, None)
     entry.pop("theoryNote")
     entry.update(
@@ -222,19 +231,19 @@ def session_entry(parsed, q, data_script):
     solution = {
         "id": entry["id"], "num": q["num"],
         # Instructions du corrigé, pour l'audit anti-fuite.
-        "variants": [s for script in e["variants"] for s in split_script(script)],
+        "variants": e["statements"],
         "session": {"prefix": e["prefix"], "variants": e["variants"], "mode": e["mode"]},
     }
     return entry, solution
 
 
-def graded_by_result(item, theory, data_script):
+def graded_by_result(item, theory, sessions):
     """Vrai si la question est notée sur le résultat de ses variantes SELECT (ni cours, ni
     LDD/LMD simulée, ni modification sans script Oracle des données)."""
     variants = item.get("variants", [])
     if item["num"] in theory or not any(v.get("sql", "").strip() for v in variants):
         return False
-    if data_script is not None and session_questions.is_session_question(item):
+    if item["num"] in sessions:
         return False
     return any(is_query(v.get("sql", "")) for v in variants)
 
@@ -243,9 +252,11 @@ def build_questions_json(parsed, data, meta, allow_multiple, oracle_only=None, t
                          data_script=None, template_dir=None):
     oracle_only = oracle_only or set()
     theory = theory or set()
-    # Toutes les variantes notées sur leur résultat, exécutées en un seul appel à Node.
+    # Questions LDD/LMD, puis toutes les variantes notées sur leur résultat : un appel à Node
+    # pour chacun.
+    sessions = session_expectations(parsed, data_script)
     queries = [v["sql"] for section in parsed["sections"] for item in section["items"]
-               if item["type"] == "question" and graded_by_result(item, theory, data_script)
+               if item["type"] == "question" and graded_by_result(item, theory, sessions)
                for v in item.get("variants", []) if is_query(v.get("sql", ""))]
     runs = run_queries(*data, queries, template_dir)
     sections_out = []
@@ -269,9 +280,9 @@ def build_questions_json(parsed, data, meta, allow_multiple, oracle_only=None, t
                     items_out.append(theory_entry(
                         item, "Question de cours - pas d'auto-évaluation."))
                     continue
-                if data_script is not None and session_questions.is_session_question(item):
+                if num in sessions:
                     # LDD / LMD (ALTER, CREATE, UPDATE, bloc…) ou dictionnaire : session simulée.
-                    entry, solution = session_entry(parsed, item, data_script)
+                    entry, solution = session_entry(item, sessions[num])
                     items_out.append(entry)
                     solutions.append(solution)
                     nquestions += 1
