@@ -173,7 +173,7 @@
  },
  "SQL - WHERE avant FROM": {
   "sql": "SELECT nomPil WHERE salaire > 1 FROM Pilote",
-  "error": "ORA-03048: SQL reserved word 'FROM' is not syntactically valid following '...T nomPil WHERE salaire > 1 ' - ordre des clauses : SELECT … FROM … WHERE … GROUP BY … HAVING … ORDER BY …"
+  "error": "ORA-03048: SQL reserved word 'FROM' is not syntactically valid following '...nomPil WHERE salaire > 1 ' - ordre des clauses : SELECT … FROM … WHERE … GROUP BY … HAVING … ORDER BY …"
  },
  "SQL - ORDER BY avant GROUP BY": {
   "sql": "SELECT villeDep FROM Vol ORDER BY villeDep GROUP BY villeDep",
@@ -185,7 +185,7 @@
  },
  "SQL - IN sans parenthèses": {
   "sql": "SELECT * FROM Pilote WHERE adresse IN 'NICE', 'PARIS'",
-  "error": "ORA-03048: SQL reserved word ',' is not syntactically valid following '...ote WHERE adresse IN 'NICE'' - la liste d'IN s'écrit entre parenthèses : IN ('A', 'B')."
+  "error": "ORA-03048: SQL reserved word ',' is not syntactically valid following '...Pilote WHERE adresse IN 'NICE'' - la liste d'IN s'écrit entre parenthèses : IN ('A', 'B')."
  },
  "SQL - BETWEEN sans AND": {
   "sql": "SELECT * FROM Pilote WHERE salaire BETWEEN 1000 OR 2000",
@@ -193,7 +193,7 @@
  },
  "SQL - AND manquant": {
   "sql": "SELECT * FROM Pilote WHERE salaire > 1000 adresse = 'NICE'",
-  "error": "ORA-03049: SQL keyword 'ADRESSE' is not syntactically valid following '...ilote WHERE salaire > 1000 ' - il manque AND (ou OR) entre deux conditions, avant adresse."
+  "error": "ORA-03049: SQL keyword 'ADRESSE' is not syntactically valid following '...Pilote WHERE salaire > 1000 ' - il manque AND (ou OR) entre deux conditions, avant adresse."
  },
  "SQL - parenthèse manquante": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol",
@@ -201,7 +201,7 @@
  },
  "SQL - parenthèse en trop": {
   "sql": "SELECT nomPil FROM Pilote WHERE (salaire > 1000))",
-  "error": "ORA-03048: SQL reserved word ')' is not syntactically valid following '...lote WHERE (salaire > 1000)' - parenthèse fermante en trop."
+  "error": "ORA-03048: SQL reserved word ')' is not syntactically valid following '...Pilote WHERE (salaire > 1000)' - parenthèse fermante en trop."
  },
  "SQL - requête interrompue": {
   "sql": "SELECT * FROM Pilote WHERE",
