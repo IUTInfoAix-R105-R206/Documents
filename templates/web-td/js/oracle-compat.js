@@ -663,6 +663,48 @@ const ORA_00979 = (name, where) => `ORA-00979: "${name}": must appear in the GRO
   `aggregate function - ${where}`;
 
 class Checker extends Rewriter {
+  text(a, b) {
+    return b > a ? this.src.slice(this.t[a][2], this.t[b - 1][3]) : "";
+  }
+
+  // Texte de [a, b) où f(m, b) remplace les jetons qu'il reconnaît : [suivant, texte], ou null.
+  replace(a, b, f) {
+    let out = "";
+    for (let m = a; m < b;) {
+      if (m > a) out += this.gap(m - 1, m);
+      const r = f(m, b);
+      if (r) [m, out] = [r[0], out + r[1]];
+      else out += this.t[m++][1];
+    }
+    return out;
+  }
+
+  // Appels d'agrégat de [a, b), hors sous-requêtes et hors fonctions de fenêtrage (dont les
+  // arguments sont lus) : [{ k, close, inner }], inner = ceux de leurs arguments.
+  aggregateCalls(a, b) {
+    const out = [];
+    for (let m = a; m < b; m++) {
+      if (this.isOp(m, "(") && this.isSubquery(m)) {
+        m = this.matchParen(m, b) ?? b;
+        continue;
+      }
+      if (this.t[m][0] !== "id" || !AGGREGATES.has(this.t[m][1].toUpperCase()) || !this.isOp(m + 1, "(")) continue;
+      const close = this.matchParen(m + 1, b);
+      if (close === null) break;
+      if (this.isWord(close + 1, "OVER")) continue;
+      out.push({ k: m, close, inner: this.aggregateCalls(m + 2, close) });
+      m = close;
+    }
+    return out;
+  }
+
+  // Le bloc SELECT agrège-t-il des agrégats (MAX(COUNT(*))) dans sa liste ou son ORDER BY ?
+  // Dans ORDER BY, Oracle 23ai en fait aussi une requête d'une ligne (COUNT(*) y compte les groupes).
+  nestedAggregates(sel) {
+    const order = "ORDER" in sel.clauses && !this.isWord(sel.clauses.ORDER + 1, "SIBLINGS") ? [sel.region("ORDER", 2)] : [];
+    return [...sel.items, ...order].some(([s, e]) => this.aggregateCalls(s, e).some((c) => c.inner.length > 0));
+  }
+
   norm(a, b) {
     let s = "";
     for (let m = a; m < b; m++) s += this.t[m][0] === "str" ? this.t[m][1] : this.t[m][1].toUpperCase();
@@ -770,6 +812,18 @@ class Checker extends Rewriter {
     return false;
   }
 
+  // Nom en m qui n'est pas une référence de colonne : mot-clé, constante, CASE, type après AS
+  // (CAST), DATE '…', champ d'EXTRACT, unité d'INTERVAL '…' DAY. Rend le jeton suivant, ou null.
+  notColumn(m, b) {
+    const [kind, text] = this.t[m];
+    const up = text.toUpperCase();
+    if ((kind === "id" && (KEYWORDS.has(up) || CONSTANTS.has(up) || up === "CASE")) || this.isWord(m - 1, "AS")) return m + 1;
+    if (["DATE", "TIMESTAMP"].includes(up) && m + 1 < b && this.t[m + 1][0] === "str") return m + 2;
+    if (EXTRACT_FIELDS.includes(up) && this.isWord(m + 1, "FROM")) return m + 1;
+    if (TIME_UNITS.has(up) && m > 0 && (this.t[m - 1][0] === "str" || this.isWord(m - 1, "TO"))) return m + 1;
+    return null;
+  }
+
   // Première colonne de [a, b) hors agrégat et hors GROUP BY, ou null.
   uncovered(a, b, keys, columns) {
     let m = a;
@@ -803,16 +857,9 @@ class Checker extends Rewriter {
         continue;
       }
       if (kind === "id" || kind === "qid") {
-        if ((kind === "id" && (KEYWORDS.has(up) || CONSTANTS.has(up) || up === "CASE")) || this.isWord(m - 1, "AS")) {
-          m++;
-          continue;
-        }
-        if (up === "DATE" && m + 1 < b && this.t[m + 1][0] === "str") {
-          m += 2;
-          continue;
-        }
-        if (EXTRACT_FIELDS.includes(up) && this.isWord(m + 1, "FROM")) {
-          m++;
+        const skip = this.notColumn(m, b);
+        if (skip !== null) {
+          m = skip;
           continue;
         }
         let qual = null, name = up, end = m + 1;
@@ -852,6 +899,8 @@ class Checker extends Rewriter {
     const items = sel.items;
     const group = sel.region("GROUP", 2);
     const having = sel.region("HAVING");
+    const nested = this.nestedChecks(sel, group, having);
+    if (nested !== undefined) return nested;
     const aggregated = group !== null || items.some(([s, e]) => this.hasAggregate(s, e));
     if (!aggregated) return null;
     const keys = new Set(), columns = [];
@@ -893,6 +942,52 @@ class Checker extends Rewriter {
       const aliases = items.filter(([, , a]) => a).map(([, , a]) => [null, a.replace(/^"|"$/g, "")]);
       const name = this.uncovered(having[0], having[1], keys, columns.concat(aliases));
       if (name) return ORA_00979(name, "dans HAVING, une colonne doit être groupée ou agrégée");
+    }
+    return null;
+  }
+
+  // Agrégats imbriqués (codes d'Oracle 23ai) : trois niveaux ou un agrégat imbriqué dans HAVING
+  // (ORA-00935), sans GROUP BY (ORA-00978) ; la liste porte alors sur les groupes : une colonne
+  // hors agrégat est refusée, même groupée (ORA-00937), et un agrégat simple, ou l'agrégat
+  // extérieur hors de ses agrégats, ne lit que des expressions du GROUP BY (ORA-00979).
+  // Rend undefined si la liste n'a pas d'agrégat imbriqué (contrôles ordinaires).
+  nestedChecks(sel, group, having) {
+    const deep = "ORA-00935: group function is nested too deeply - ";
+    if (having && this.aggregateCalls(...having).some((c) => c.inner.length > 0)) {
+      return `${deep}HAVING compare la valeur de chaque groupe : un agrégat d'agrégat (MAX(COUNT(*))) ` +
+        "n'y a qu'une valeur pour tous les groupes ; comparez à une sous-requête (HAVING COUNT(*) = " +
+        "(SELECT MAX(COUNT(*)) FROM … GROUP BY …)).";
+    }
+    if (!this.nestedAggregates(sel)) return undefined;
+    const calls = sel.items.flatMap(([s, e]) => this.aggregateCalls(s, e));
+    if (calls.some((c) => c.inner.some((i) => i.inner.length > 0))) {
+      return `${deep}Oracle n'imbrique que deux agrégats (MAX(COUNT(*))), pas trois.`;
+    }
+    if (!group) {
+      return "ORA-00978: nested group function without GROUP BY - un agrégat d'agrégat (MAX(COUNT(*))) " +
+        "porte sur les valeurs de chaque groupe : il faut un GROUP BY qui définit ces groupes.";
+    }
+    for (const [s, e] of sel.items) {
+      const name = this.uncovered(s, e, new Set(), []);
+      if (name) {
+        return `ORA-00937: not a single-group group function - « ${name} » n'est pas agrégé : avec un ` +
+          "agrégat d'agrégat (MAX(COUNT(*))), le résultat est une seule ligne ; retirez cette colonne " +
+          "ou agrégez-la, ou utilisez une sous-requête pour retrouver le groupe.";
+      }
+    }
+    const keys = new Set(), columns = [];
+    for (const [s, e] of this.splitTop(...group)) {
+      keys.add(this.norm(s, e));
+      if (e - s === 1) columns.push([null, this.t[s][1].toUpperCase().replace(/^"|"$/g, "")]);
+      else if (e - s === 3 && this.isOp(s + 1, ".")) columns.push([this.t[s][1].toUpperCase(), this.t[s + 2][1].toUpperCase().replace(/^"|"$/g, "")]);
+    }
+    for (const c of calls) {
+      // Hors des agrégats intérieurs : uncovered les saute.
+      const name = this.uncovered(c.k + 2, c.close, keys, columns);
+      if (name) {
+        return ORA_00979(name, "à côté d'un agrégat d'agrégat, un agrégat porte sur les groupes : " +
+          "il ne lit que des colonnes du GROUP BY");
+      }
     }
     return null;
   }
@@ -1436,22 +1531,6 @@ class Hierarchy extends Checker {
     return "CONNECT" in sel.clauses && this.isWord(sel.clauses.CONNECT + 1, "BY");
   }
 
-  text(a, b) {
-    return b > a ? this.src.slice(this.t[a][2], this.t[b - 1][3]) : "";
-  }
-
-  // Texte de [a, b) où f(m, b) remplace les jetons qu'il reconnaît : [suivant, texte], ou null.
-  replace(a, b, f) {
-    let out = "";
-    for (let m = a; m < b;) {
-      if (m > a) out += this.gap(m - 1, m);
-      const r = f(m, b);
-      if (r) [m, out] = [r[0], out + r[1]];
-      else out += this.t[m++][1];
-    }
-    return out;
-  }
-
   // Référence de colonne en m, qualifiée ou non (opérande de PRIOR, CONNECT_BY_ROOT) : suivant.
   reference(m, b) {
     const name = (x) => x < b && ["id", "qid"].includes(this.t[x][0]);
@@ -1677,6 +1756,93 @@ export function untranslatedHierarchy(sql) {
   return r.t.some((_, m) => (r.isWord(m, "CONNECT") && r.isWord(m + 1, "BY")) || r.isWord(m, ...HIER_OPS));
 }
 
+// ── Agrégats imbriqués : MAX(COUNT(*)) … GROUP BY ─────────────────────────────
+// SQLite ne les connaît pas. Le bloc devient
+//   SELECT <liste> FROM (SELECT <agrégats intérieurs, colonnes lues> FROM … WHERE … GROUP BY …
+//     HAVING …) _gN [OFFSET/FETCH]
+// où chaque agrégat intérieur et chaque colonne lue par un agrégat extérieur (une colonne du
+// GROUP BY, nestedChecks) devient une colonne _gN_i de la table dérivée : une ligne par
+// groupe, que les agrégats extérieurs réduisent à une seule (COUNT(*) compte les groupes).
+// L'ORDER BY, sans effet sur une ligne, est retiré ; celui d'une opération ensembliste reste.
+class Nested extends Checker {
+  translateBlock(sel, n) {
+    const { k } = sel;
+    let { end } = sel;
+    const pos = { ...sel.clauses };
+    const member = k > 0 && (this.isWord(k - 1, ...SET_OPS) || (this.isWord(k - 1, "ALL") && this.isWord(k - 2, "UNION")));
+    const outerAt = !member ? Infinity : Math.min(...["ORDER", "FETCH", "OFFSET"].filter((c) => c in pos).map((c) => pos[c]));
+    let rest = "";
+    if (outerAt < end) {
+      rest = this.gap(outerAt - 1, outerAt) + this.src.slice(this.t[outerAt][2], this.t[end - 1][3]);
+      end = outerAt;
+      for (const c of Object.keys(pos)) if (pos[c] >= end) delete pos[c];
+    }
+    const g = `_g${n}`;
+    const carried = [];
+    const carry = (a, b) => {
+      const text = this.text(a, b);
+      const i = carried.indexOf(text);
+      return `${g}_${i >= 0 ? i + 1 : carried.push(text)}`;
+    };
+    const subquery = (m, b) => {
+      if (!this.isOp(m, "(") || !this.isSubquery(m)) return null;
+      const close = this.matchParen(m, b) ?? b - 1;
+      return [close + 1, this.text(m, close + 1)];
+    };
+    const call = (m) => this.t[m][0] === "id" && AGGREGATES.has(this.t[m][1].toUpperCase()) && this.isOp(m + 1, "(")
+      ? this.matchParen(m + 1, this.t.length) : null;
+    // Dans un agrégat extérieur : agrégats intérieurs, colonnes et sous-requêtes (qui ne lisent
+    // que des colonnes groupées) passent par la table dérivée, calculés pour chaque groupe.
+    const inside = (m, b) => {
+      if (this.isOp(m, "(") && this.isSubquery(m)) {
+        const close = this.matchParen(m, b) ?? b - 1;
+        return [close + 1, carry(m, close + 1)];
+      }
+      const close = call(m);
+      if (close !== null) return [close + 1, carry(m, close + 1)];
+      if (!["id", "qid"].includes(this.t[m][0]) || this.isOp(m + 1, "(")) return null;
+      const skip = this.notColumn(m, b);
+      if (skip !== null) return [skip, this.text(m, skip)];
+      const next = this.isOp(m + 1, ".") && m + 2 < b && ["id", "qid"].includes(this.t[m + 2][0]) ? m + 3 : m + 1;
+      return [next, carry(m, next)];
+    };
+    const outer = (m, b) => {
+      const sub = subquery(m, b);
+      if (sub) return sub;
+      const close = call(m);
+      if (close === null || this.isWord(close + 1, "OVER")) return null;
+      return [close + 1, `${this.text(m, m + 2)}${this.replace(m + 2, close, inside)})`];
+    };
+    const list = this.replace(k + 1, pos.FROM, outer);
+    const innerEnd = Math.min(end, ...["ORDER", "OFFSET", "FETCH"].filter((c) => c in pos).map((c) => pos[c]));
+    const limitAt = Math.min(end, ...["OFFSET", "FETCH"].filter((c) => c in pos).map((c) => pos[c]));
+    // Sans colonne à porter (agrégat imbriqué dans ORDER BY seulement) : une ligne par groupe.
+    const columns = carried.map((text, i) => `${text} AS ${g}_${i + 1}`).join(", ") || "1";
+    return `SELECT ${list} FROM (SELECT ${columns} ${this.text(pos.FROM, innerEnd)}) ${g}` +
+      (limitAt < end ? ` ${this.text(limitAt, end)}` : "") + rest;
+  }
+
+  rewriteOne(n) {
+    const blocks = this.reading().selects.filter((sel) => "GROUP" in sel.clauses && "FROM" in sel.clauses &&
+      this.nestedAggregates(sel));
+    for (const sel of blocks) {
+      if (blocks.some((b) => sel.k < b.k && b.k < sel.end)) continue;   // du plus imbriqué vers l'extérieur
+      const text = this.translateBlock(sel, n);
+      return this.src.slice(0, this.t[sel.k][2]) + text + this.src.slice(this.t[sel.end - 1][3]);
+    }
+    return null;
+  }
+}
+
+export function rewriteNestedAggregates(sql) {
+  for (let n = 1; n < 50; n++) {
+    const rewritten = new Nested(sql).rewriteOne(n);
+    if (rewritten === null) break;
+    sql = rewritten;
+  }
+  return sql;
+}
+
 // ── Requêtes entre parenthèses (membres ensemblistes, EXISTS, INSERT, CREATE … AS) ──
 // Oracle accepte un membre entre parenthèses (SELECT a FROM t UNION ALL (SELECT a FROM u),
 // (SELECT …) MINUS (SELECT …)), une instruction entière entre parenthèses et une requête
@@ -1776,8 +1942,8 @@ export function rewriteOracleSyntax(sql) {
 }
 
 export function translateOracle(sql) {
-  return rewriteOracleSyntax(rewriteHierarchical(rewriteQuantifiers(rewriteScalarSubqueries(
-    rewriteQueryMembers(rewriteDropPrefixed(sql))))));
+  return rewriteOracleSyntax(rewriteNestedAggregates(rewriteHierarchical(rewriteQuantifiers(
+    rewriteScalarSubqueries(rewriteQueryMembers(rewriteDropPrefixed(sql)))))));
 }
 
 // DROP TABLE|VIEW IF EXISTS S.T : la page n'a pas d'autre schéma, Oracle ne fait rien.

@@ -79,10 +79,6 @@
   "sql": "SELECT MAX(COUNT(*)) FROM Vol",
   "error": "ORA-00978: nested group function without GROUP BY - un agrégat d'agrégat (MAX(COUNT(*))) porte sur les valeurs de chaque groupe : il faut un GROUP BY qui définit ces groupes."
  },
- "SQL - agrégats imbriqués avec GROUP BY (non simulé)": {
-  "sql": "SELECT MAX(COUNT(*)) FROM Vol GROUP BY numPil",
-  "error": "Agrégats imbriqués (MAX(COUNT(*))) : Oracle les accepte avec GROUP BY, mais la version web ne les simule pas. Passez par une sous-requête dans le FROM : SELECT MAX(nb) FROM (SELECT COUNT(*) AS nb FROM … GROUP BY …) T."
- },
  "SQL - sous-requête à plusieurs lignes (=)": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol)",
   "error": "ORA-01427: single-row subquery returns more than one row - la sous-requête doit renvoyer au plus une ligne ici (comparaison par =, <, >…, ou valeur d'une colonne) : pour comparer à plusieurs valeurs, utilisez IN (ou = ANY, > ALL…) ; sinon, restreignez-la (condition plus précise, agrégat)"

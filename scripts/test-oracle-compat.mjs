@@ -229,6 +229,20 @@ const CHECKS = [
   ["SELECT numPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol WHERE numVol > 0) START WITH numPil = 1 " +
     "CONNECT BY PRIOR numPil = numPil", null],
   ["SELECT COUNT(*) FROM Pilote GROUP BY numPil HAVING COUNT(*) > 0 START WITH numPil = 1 CONNECT BY PRIOR numPil = numPil", null],
+  // Agrégats imbriqués (codes relevés sous Oracle 23ai) : GROUP BY obligatoire ; à côté, une
+  // colonne nue est refusée (même groupée), un agrégat simple porte sur une colonne groupée.
+  ["SELECT MAX(COUNT(*)) FROM Vol", "ORA-00978"],
+  ["SELECT numPil, MAX(COUNT(*)) FROM Vol GROUP BY numPil", "ORA-00937"],
+  ["SELECT villeDep, MAX(COUNT(*)) FROM Vol GROUP BY numPil", "ORA-00937"],
+  ["SELECT MAX(MAX(MAX(numVol))) FROM Vol GROUP BY numPil", "ORA-00935"],
+  ["SELECT numPil FROM Vol GROUP BY numPil HAVING COUNT(*) = MAX(COUNT(*))", "ORA-00935"],
+  ['SELECT SUM(numVol), MAX(COUNT(*)) FROM Vol GROUP BY numPil', 'ORA-00979: "NUMVOL"'],
+  ['SELECT MAX(numVol + COUNT(*)) FROM Vol GROUP BY numPil', 'ORA-00979: "NUMVOL"'],
+  ["SELECT MAX(numPil + COUNT(*)), SUM(V.numPil), COUNT(*), 'x', ROUND(AVG(COUNT(DISTINCT villeDep)), 2) " +
+    "FROM Vol V GROUP BY V.numPil HAVING COUNT(*) > 1 ORDER BY villeDep", null],
+  ["SELECT DISTINCT AVG(COUNT(*)) OVER () FROM Vol GROUP BY numPil", null],
+  ["SELECT MAX(numPil + COUNT(*) + INTERVAL '1' DAY), MAX(CASE WHEN numPil = 1 THEN COUNT(*) END) FROM Vol GROUP BY numPil", null],
+  ["SELECT numPil FROM Vol GROUP BY numPil ORDER BY MAX(COUNT(*))", "ORA-00937"],
   ["CREATE VIEW V AS SELECT nomPil FROM Pilote", null],
   ["SELECT * FROM (SELECT adresse FROM Pilote) AS X", "ORA-03048"],
   ["SELECT COUNT(*) FROM Pilote WHERE nomPil = \"Martin\"", "ORA-00904"],
