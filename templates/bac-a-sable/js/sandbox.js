@@ -123,7 +123,8 @@ function build(root, config, workspace) {
   const editor = createEditor({
     mode: config.mode, text: storage.get(textKey) || "", rows: 8, getSchema: workspace.schema,
     label: algebra ? "Expression algébrique" : "Instructions SQL",
-    placeholder: algebra ? "R1 = SÉLECTION (Etudiant / annee < 3)" : "SELECT * FROM Etudiant;",
+    // Une phrase, pas du code : une requête en grisé ressemble à une suggestion à valider par Tab.
+    placeholder: algebra ? "Écrivez ici votre expression algébrique…" : "Écrivez ici vos instructions SQL…",
     onChange: saveSoon, onRun: run,
   });
   window.addEventListener("pagehide", () => storage.set(textKey, editor.textarea.value));
