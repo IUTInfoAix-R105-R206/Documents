@@ -113,6 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in importes + commentes:
         module(web, name)
     # Un module dans un sous-dossier, qui importe son voisin (chemin relatif à lui).
+    os.mkdir(os.path.join(web, "archive.js"))  # un dossier au nom de module : ignoré
     os.mkdir(os.path.join(web, "sous"))
     module(web, os.path.join("sous", "entree.js"), 'import { v } from "./voisin.js";\nexport const i = v;\n')
     module(web, os.path.join("sous", "voisin.js"), "export const v = 1;\n")

@@ -46,7 +46,7 @@ def needed_modules(page_js, common_js):
     dynamique n'est pas suivi : le module qu'il charge se déclare dans ENTRIES (serve.js).
 
     Un module importé introuvable, ou hors de js/, arrête la génération."""
-    files = sorted(p for d in (page_js, common_js) for p in d.rglob("*") if p.suffix in MODULES)
+    files = sorted(p for d in (page_js, common_js) for p in d.rglob("*") if p.suffix in MODULES and p.is_file())
     imports = static_imports(files)
     seen, todo = set(), [(name, "points d'entrée") for name in ENTRIES]
     while todo:
