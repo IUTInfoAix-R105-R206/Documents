@@ -42,11 +42,23 @@ for (const dir of Object.values(sites)) {
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
   ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".sql": "text/plain",
   ".pdf": "application/pdf", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
+// Ne sert que des fichiers réellement dans le dossier des sites (liens symboliques résolus).
+const webReal = fs.realpathSync(web);
+const inside = (file) => {
+  const rel = path.relative(webReal, file);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+};
 const server = http.createServer((req, res) => {
-  let file = path.join(web, decodeURIComponent(new URL(req.url, "http://x").pathname));
-  if (!file.startsWith(web)) { res.writeHead(403); return res.end(); }
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
-  if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  const end = (status) => { res.writeHead(status); res.end(); };
+  let file;
+  try { file = path.join(webReal, decodeURIComponent(new URL(req.url, "http://x").pathname)); }
+  catch { return end(400); } // URL mal encodée
+  try {
+    if (fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+    file = fs.realpathSync(file);
+  } catch { return end(404); }
+  if (!inside(file)) return end(403);
+  if (!fs.statSync(file).isFile()) return end(404);
   res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
 });
@@ -75,10 +87,15 @@ async function open(site, probe) {
   await ta.waitFor();
   const listOpen = () => page.evaluate(() => [...document.querySelectorAll(".ac-popup")].some((e) => e.style.display !== "none"));
   if (probe) {
-    for (let i = 0; i < 40; i++) {
+    let ready = false;
+    for (let i = 0; i < 40 && !ready; i++) {
       await ta.fill(""); await ta.click(); await page.keyboard.type(probe);
-      if (await listOpen()) break;
-      await page.waitForTimeout(250);
+      ready = await listOpen();
+      if (!ready) await page.waitForTimeout(250);
+    }
+    if (!ready) {
+      console.error(`✗ ${site} : la complétion ne s'ouvre pas sur « ${probe} » (base non chargée ?).`);
+      await browser.close(); server.close(); process.exit(1);
     }
     await page.keyboard.press("Escape");
   }

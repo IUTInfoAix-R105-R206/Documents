@@ -84,15 +84,20 @@ function codeOnly(text, { strings = true } = {}) {
 }
 
 // Affectations interdites : « x.value = », « x.value += », « x["value"] = » (x hors liste).
+// Le point se cherche hors chaînes (une chaîne qui cite « x.value = » n'écrit rien) ; la forme
+// entre crochets, dont le nom est une chaîne, se cherche sur le code avec ses chaînes.
 function valueWrites(text) {
-  const code = codeOnly(text);
   const found = [];
-  for (const m of code.matchAll(/([A-Za-z_$][\w$]*)?\s*(?:\.\s*value|\[\s*(["'`])value\2\s*\])\s*(\+=|=(?!=))/g)) {
-    if (!VALUE_WRITERS_ALLOWED.has(m[1])) found.push(m[0].trim());
-  }
+  const scan = (code, re) => {
+    for (const m of code.matchAll(re)) if (!VALUE_WRITERS_ALLOWED.has(m[1])) found.push(m[0].trim());
+  };
+  scan(codeOnly(text, { strings: false }), /([A-Za-z_$][\w$]*)?\s*\.\s*value\s*(\+=|=(?!=))/g);
+  scan(codeOnly(text), /([A-Za-z_$][\w$]*)?\s*\[\s*["'`]value["'`]\s*\]\s*(\+=|=(?!=))/g);
   return found;
 }
-const editingCalls = (text) => /\b(?:execCommand|setRangeText)\b/.test(codeOnly(text, { strings: false }));
+// Appels interdits, par le point ou entre crochets (document["execCommand"](…)).
+const editingCalls = (text) => /\b(?:execCommand|setRangeText)\b/.test(codeOnly(text, { strings: false }))
+  || /\[\s*["'`](?:execCommand|setRangeText)["'`]\s*\]/.test(codeOnly(text));
 
 // La garde elle-même : alias, crochets, commentaires et chaînes.
 check("garde : alias de la zone de saisie", valueWrites("const input = editor.textarea; input.value = t;").length, 1);
@@ -104,6 +109,9 @@ check("garde : sélecteur de fichier permis", valueWrites('picker.value = "";').
 check("garde : commentaire ignoré", valueWrites("// textarea.value = t\n/* x.value = 1 */").length, 0);
 check("garde : apostrophe dans une expression régulière", valueWrites("const r = /'/g; x.value = 1;").length, 1);
 check("garde : division n'est pas une expression", valueWrites("const a = b / 2; x.value = c / 3;").length, 1);
+check("garde : chaîne qui cite une affectation", valueWrites('const aide = "input.value = t";').length, 0);
+check("garde : appel entre crochets", editingCalls('document["execCommand"]("insertText");'), true);
+check("garde : appel entre crochets (setRangeText)", editingCalls("textarea['setRangeText'](t, 0, 1);"), true);
 check("garde : chaîne ignorée", editingCalls('const s = "execCommand"; // setRangeText'), false);
 check("garde : appel repéré", editingCalls('document.execCommand("insertText");'), true);
 
