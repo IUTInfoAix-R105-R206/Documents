@@ -25,11 +25,12 @@ on:
       - '.github/workflows/web-td.yml'
 
 jobs:
-  # Les pages à vérifier viennent du catalogue du Makefile (pages SQL et algèbre).
+  # Les pages et les bacs à sable à vérifier viennent des catalogues du Makefile.
   catalogue:
     runs-on: ubuntu-latest
     outputs:
       pages: ${{ steps.list.outputs.pages }}
+      bacs: ${{ steps.list.outputs.bacs }}
     steps:
       - uses: actions/checkout@v7
 
@@ -37,12 +38,14 @@ jobs:
         id: list
         run: |
           pages=$(make -s list-web-tds)
-          echo "$pages"
+          bacs=$(make -s list-bacs-json)
+          echo "$pages $bacs"
           echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          echo "bacs=$bacs" >> "$GITHUB_OUTPUT"
 
       - name: Chaque page publiée a sa cible de publication
         run: |
-          make -s list-publish | while read -r org repo target var label; do
+          { make -s list-publish; make -s list-bacs; } | while read -r org repo target var label; do
             make -n "$target" "$var=/tmp/clone" > /dev/null || { echo "::error::$label : cible $target absente"; exit 1; }
           done
 
@@ -98,10 +101,11 @@ jobs:
           retention-days: 30
 
   bac-a-sable:
+    needs: catalogue
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        res: [r105, r206]
+        res: ${{ fromJSON(needs.catalogue.outputs.bacs) }}
 
     steps:
       - uses: actions/checkout@v7
