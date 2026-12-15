@@ -1097,7 +1097,51 @@ class Checker extends Rewriter {
     return null;
   }
 
+  // Relation préfixée d'un schéma (« S.T ») : la page n'a qu'un schéma, celui de l'étudiant, et
+  // n'en connaît pas le nom. Comme Oracle pour un schéma inexistant : ORA-01918 pour l'objet
+  // que crée un CREATE TABLE / VIEW / INDEX, ORA-00942 avec le nom complet partout ailleurs.
+  schemaPrefix() {
+    const t = this.t;
+    const n = t.length;
+    const up = (m) => (m >= 0 && m < n && t[m][0] === "id" ? t[m][1].toUpperCase() : "");
+    const op = (m, o) => m >= 0 && m < n && t[m][0] === "op" && t[m][1] === o;
+    const isName = (m) => m >= 0 && m < n && (t[m][0] === "id" || t[m][0] === "qid");
+    const CALLS = new Set(["EXTRACT", "TRIM", "SUBSTRING", "OVERLAY", "POSITION", "CAST"]);
+    const ENDS = new Set(["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT", "START", "UNION",
+      "INTERSECT", "MINUS", "EXCEPT", "SET", "VALUES", "FETCH", "OFFSET", "RETURNING"]);
+    const BEFORE = new Set(["FROM", "JOIN", "INTO", "UPDATE", "TABLE", "VIEW", "REFERENCES", "INDEX"]);
+    const frames = [];
+    let frame = { call: false, clause: null };
+    let start = 0;
+    for (let m = 0; m < n; m++) {
+      if (op(m, "(")) {
+        frames.push(frame);
+        frame = { call: CALLS.has(up(m - 1)), clause: null };
+        continue;
+      }
+      if (op(m, ")")) { frame = frames.pop() ?? { call: false, clause: null }; continue; }
+      if (op(m, ";")) { start = m + 1; frame = { call: false, clause: null }; continue; }
+      const w = up(m);
+      if (w === "FROM" && !frame.call) frame.clause = "from";
+      else if (w === "ON" && frame.clause === "from") frame.clause = "on";
+      else if (ENDS.has(w)) frame.clause = null;
+      else if (op(m, ",") && frame.clause === "on") frame.clause = "from";
+      if (!isName(m) || !op(m + 1, ".") || !isName(m + 2) || op(m + 3, ".")) continue;
+      const before = up(m - 1);
+      let k = start + (up(start + 1) === "OR" && up(start + 2) === "REPLACE" ? 3 : 1);
+      if (["UNIQUE", "BITMAP"].includes(up(k))) k++;
+      const creates = up(start) === "CREATE" && m === k + 1 && ["TABLE", "VIEW", "INDEX"].includes(up(k));
+      const relation = (BEFORE.has(before) && !(before === "FROM" && frame.call)) ||
+        (op(m - 1, ",") && frame.clause === "from") ||
+        (before === "ON" && up(start) === "CREATE" && up(k) === "INDEX");
+      if (creates || relation) return schemaPrefixError(t[m][1], t[m + 2][1], creates);
+    }
+    return null;
+  }
+
   runChecks() {
+    const prefixed = this.schemaPrefix();
+    if (prefixed) return prefixed;
     // Identifiants entre guillemets avec des minuscules, inconnus là où ils sont employés.
     // Comme Oracle, les relations d'abord (ORA-00942), puis les colonnes (ORA-00904).
     let names = null;
@@ -1138,6 +1182,17 @@ class Checker extends Rewriter {
     }
     return null;
   }
+}
+
+// Erreur d'Oracle pour un objet préfixé d'un schéma inexistant (schema, name : texte des
+// jetons, entre guillemets ou non) ; created : l'objet est celui que crée l'instruction.
+export function schemaPrefixError(schema, name, created) {
+  const norm = (s) => (s.startsWith('"') ? s.slice(1, -1) : s.toUpperCase());
+  const hint = " - le préfixe de schéma n'est pas simulé : les tables du TD sont dans votre propre " +
+    "schéma, nommez-les sans préfixe";
+  return created
+    ? `ORA-01918: user '${norm(schema)}' does not exist${hint}`
+    : `ORA-00942: table or view "${norm(schema)}"."${norm(name)}" does not exist${hint}`;
 }
 
 // Message d'erreur Oracle (ORA-… + explication) si la requête serait refusée par Oracle
