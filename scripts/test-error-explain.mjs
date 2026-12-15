@@ -41,6 +41,10 @@ const QUERIES = [
   ["ambiguë (alias)", "SELECT numPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil"],
   ["ambiguë (auto-jointure)", "SELECT villeDep FROM Vol, Vol WHERE numVol = 10"],
   ["même alias deux fois", "SELECT * FROM Pilote P, Vol P"],
+  ["ambiguë dans une sous-requête", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol, Pilote P WHERE P.numPil = Vol.numPil)"],
+  ["ambiguë dans une sous-requête de sous-requête", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol WHERE numAv IN (SELECT numAv FROM Avion, Vol V2))"],
+  ["colonne d'une table que le bloc ne lit pas", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol) AND numVol = 10"],
+  ["ambiguë dans la requête englobante (corrélée)", "SELECT nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil AND EXISTS (SELECT * FROM Avion WHERE numPil = 1)"],
   ["colonne mal écrite", "SELECT nomPilote FROM Pilote"],
   ["colonne d'une table absente du FROM", "SELECT nomAv FROM Pilote"],
   ["pas de FROM", "SELECT nomPil"],
@@ -146,6 +150,28 @@ UPDATE Resa SET idC = (SELECT * FROM Client WHERE idC = 2);
 UPDATE Resa SET idC = (SELECT idCx FROM Client WHERE idC = 2);
 DELETE FROM Resa WHERE idC = (SELECT idC FROM Clients);
 SELECT nom, (SELECT * FROM Resa) FROM Client;
+UPDATE Resa SET idC = (SELECT idC FROM Client WHERE nomx = 'A');
+UPDATE Resa SET jour = NULL WHERE idC IN (SELECT idC FROM Client, Resa R2 WHERE R2.idR = 1);
+INSERT INTO Resa (idR, idC) SELECT idR, idC FROM Client;
+SELECT nom FROM Client WHERE idC IN (SELECT idC FROM Resa) AND age = (SELECT jourr FROM Client C2);
+DELETE Client WHERE nomx = 'A';
+SELECT nom FROM Client WHERE idC IN (SELECT idR FROM Resa) AND idR = 1;
+INSERT INTO Resa VALUES (5, (SELECT idCx FROM Client WHERE nom = 'A'), NULL);
+INSERT INTO Resa (idR, idC) SELECT idCx, idC FROM Client;
+UPDATE Client SET agex = (SELECT COUNT(*) FROM Resa WHERE Resa.idC = Client.idC);
+INSERT INTO Client (idC, nomx) VALUES (12, 'A');
+UPDATE Client SET age = 20 WHERE nomx = 'A';
+CREATE VIEW VR AS SELECT idR, jour FROM Resa;
+ALTER TABLE Resa DROP COLUMN jour;
+UPDATE Client SET age = (SELECT MAX(idRx) FROM Resa);
+CREATE TABLE TV (a NUMBER, b NUMBER);
+CREATE VIEW VV AS SELECT a, b FROM TV;
+CREATE VIEW VVT AS SELECT a FROM VV;
+ALTER TABLE TV DROP COLUMN b;
+SELECT * FROM VV;
+SELECT zz FROM VV;
+SELECT * FROM VVT;
+UPDATE VV SET a = 1;
 CREATE VIEW V AS SELECT zz FROM Client;`;
 
 const results = {};
@@ -157,6 +183,48 @@ for (const step of session.run(SESSION)) {
   if (step.error !== undefined) results[`Session - ${step.sql.split("\n")[0]}`] = { sql: step.sql, error: step.error };
 }
 session.close();
+
+// ORA-00918 : début du message tel qu'Oracle 23ai l'écrit (relevé sous gvenzl/oracle-free:23.26.4).
+// Oracle cite les deux dernières sources du FROM (éléments séparés par des virgules) qui ont la
+// colonne, la dernière d'abord ; une jointure ANSI est une source sans nom, une vue en ligne aussi ;
+// une jointure qui a elle-même deux tables avec la colonne donne « appears in  and ».
+const APPEARS = [
+  ["SELECT x FROM A1, B1", "appears in B1 and A1"],
+  ["SELECT x FROM B1, A1", "appears in A1 and B1"],
+  ["SELECT x FROM A1, B1, C1", "appears in C1 and B1"],
+  ["SELECT x FROM A1, E1, B1", "appears in B1 and A1"],
+  ["SELECT x FROM A1 P, B1 Q", "appears in B1 and A1"],
+  ["SELECT x FROM A1, A1 Z", "appears in A1 and A1"],
+  ["SELECT x FROM A1, \"Mix\"", "appears in Mix and A1"],
+  ["SELECT x FROM A1 JOIN B1 ON A1.a = B1.b", "appears in  and "],
+  ["SELECT x FROM A1 JOIN E1 ON A1.a = E1.e, B1", "appears in B1 and "],
+  ["SELECT x FROM A1, E1 JOIN B1 ON E1.e = B1.b", "appears in  and A1"],
+  ["SELECT x FROM A1 JOIN B1 ON A1.a = B1.b, C1", "appears in  and "],
+  ["SELECT x FROM A1, B1, C1 JOIN E1 ON C1.c = E1.e", "appears in  and B1"],
+  ["SELECT x FROM (SELECT x FROM A1) T, B1", "appears in B1 and "],
+  ["WITH w AS (SELECT x FROM A1) SELECT x FROM w, B1", "appears in B1 and W"],
+  ["SELECT x FROM VA, B1", "appears in B1 and VA"],
+  ["SELECT 1 FROM A1, B1 WHERE A1.a = B1.b AND EXISTS (SELECT * FROM DUAL WHERE x = 1)", "appears in B1 and A1"],
+  ["SELECT P.x FROM A1 P, B1 P, C1 P", "appears in C1 and B1"],
+  ["SELECT x FROM (SELECT * FROM A1) T, B1", "appears in B1 and "],
+  ["WITH w AS (SELECT * FROM A1) SELECT x FROM w, B1", "appears in B1 and W"],
+  ["SELECT x FROM (SELECT A1.* FROM A1) T, B1", "appears in B1 and "],
+  ["SELECT x FROM B1, (SELECT * FROM A1, E1) T", "appears in  and B1"],
+];
+const appears = new Session(SQL);
+appears.run(`CREATE TABLE A1 (x NUMBER, a NUMBER);
+CREATE TABLE B1 (x NUMBER, b NUMBER);
+CREATE TABLE C1 (x NUMBER, c NUMBER);
+CREATE TABLE E1 (e NUMBER);
+CREATE TABLE "Mix" (x NUMBER);
+CREATE VIEW VA AS SELECT x FROM A1;`);
+let misordered = 0;
+for (const [sql, oracle] of APPEARS) {
+  const got = appears.run(sql).at(-1).error ?? "";
+  const want = `ORA-00918: X: column ambiguously specified - ${oracle}`;
+  if (!got.startsWith(want)) { misordered++; console.log(`✗ ${sql}\n    Oracle : ${want}\n    obtenu : ${got}`); }
+}
+appears.close();
 
 // Aucun nom interne de la traduction ne doit atteindre l'étudiant.
 const INTERNAL = /ora-01427_* #\d|\[ora-01427\]/i;
@@ -188,7 +256,7 @@ if (process.argv.includes("--update")) {
   process.exit(0);
 }
 const expected = existsSync(EXPECTED) ? JSON.parse(readFileSync(EXPECTED, "utf8")) : {};
-let failures = leaks.length + unwrapped;
+let failures = leaks.length + unwrapped + misordered;
 for (const [key, got] of Object.entries(results)) {
   const want = expected[key];
   if (!want || want.error !== got.error) {
