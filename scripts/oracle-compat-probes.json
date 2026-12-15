@@ -1,5 +1,5 @@
 {
-  "_comment": "Spécification exécutable de la couche de compatibilité Oracle → SQLite (templates/web-td/js/oracle-compat.js). Chaque sonde est une requête en syntaxe Oracle, telle qu'un étudiant l'écrirait ; le résultat attendu est celui d'Oracle lui-même. scripts/verify-oracle-parity.py l'exécute sous Oracle et par le chemin de la version web, puis compare les empreintes. Deux erreurs = conforme. db : jeu de données de docs/shared/data. ordered : true pour comparer aussi l'ordre des lignes en l'absence d'ORDER BY (ordre d'affichage d'un arbre). nls : 'default' pour évaluer la sonde avec le format de date Oracle par défaut (DD-MON-RR) au lieu du format ISO utilisé pour lire les résultats ; une telle sonde ne doit renvoyer que du texte ou des nombres. Une sonde volontairement non simulée est déclarée dans oracle-parity-known.json (clé « probe <id> »).",
+  "_comment": "Spécification exécutable de la couche de compatibilité Oracle → SQLite (templates/web-td/js/oracle-compat.js). Chaque sonde est une requête en syntaxe Oracle, telle qu'un étudiant l'écrirait ; le résultat attendu est celui d'Oracle lui-même. scripts/verify-oracle-parity.py l'exécute sous Oracle et par le chemin de la version web, puis compare les empreintes. Deux erreurs = conforme. db : jeu de données de docs/shared/data. ordered : true pour comparer aussi l'ordre des lignes en l'absence d'ORDER BY (ordre d'affichage d'un arbre). nls : 'default' pour évaluer la sonde avec le format de date Oracle par défaut (DD-MON-RR) au lieu du format ISO utilisé pour lire les résultats ; une telle sonde ne doit renvoyer que du texte ou des nombres. setup : instructions jouées avant la sonde (dans la page, saisies avec elle ; sous Oracle, la table créée reste jusqu'au rechargement du schéma : un nom par sonde). Une sonde volontairement non simulée est déclarée dans oracle-parity-known.json (clé « probe <id> »).",
   "probes": [
     {
       "id": "date-plus-n",
@@ -1055,6 +1055,22 @@
       "id": "hier-nocycle-values",
       "db": "airbase",
       "sql": "SELECT LEVEL, villeArr FROM Vol START WITH villeDep = 'NICE' CONNECT BY NOCYCLE PRIOR villeArr = villeDep"
+    },
+    {
+      "id": "hier-nocycle-equal-numbers",
+      "db": "airbase",
+      "setup": [
+        "CREATE TABLE CycleNombres AS SELECT 1 AS id, CAST(NULL AS NUMBER) AS pere FROM DUAL UNION ALL SELECT 1.0, 1 FROM DUAL"
+      ],
+      "sql": "SELECT id, LEVEL FROM CycleNombres START WITH pere IS NULL CONNECT BY NOCYCLE PRIOR id = pere"
+    },
+    {
+      "id": "hier-nocycle-equal-numbers-zero-large",
+      "db": "airbase",
+      "setup": [
+        "CREATE TABLE CycleNombres2 AS SELECT 0 AS id, CAST(NULL AS NUMBER) AS pere FROM DUAL UNION ALL SELECT -0.0, 0 FROM DUAL UNION ALL SELECT 0.5, 0 FROM DUAL UNION ALL SELECT 1e18, 0.5 FROM DUAL UNION ALL SELECT 1000000000000000000, 1e18 FROM DUAL"
+      ],
+      "sql": "SELECT id, LEVEL FROM CycleNombres2 START WITH pere IS NULL CONNECT BY NOCYCLE PRIOR id = pere"
     },
     {
       "id": "hier-dual-level",
