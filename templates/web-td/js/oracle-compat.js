@@ -1076,27 +1076,11 @@ class Checker extends Rewriter {
     const up = (m) => (m >= 0 && m < n && t[m][0] === "id" ? t[m][1].toUpperCase() : "");
     const op = (m, o) => m >= 0 && m < n && t[m][0] === "op" && t[m][1] === o;
     const isName = (m) => m >= 0 && m < n && (t[m][0] === "id" || t[m][0] === "qid");
-    const CALLS = new Set(["EXTRACT", "TRIM", "SUBSTRING", "OVERLAY", "POSITION", "CAST"]);
-    const ENDS = new Set(["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT", "START", "UNION",
-      "INTERSECT", "MINUS", "EXCEPT", "SET", "VALUES", "FETCH", "OFFSET", "RETURNING"]);
     const BEFORE = new Set(["FROM", "JOIN", "INTO", "UPDATE", "DELETE", "TABLE", "VIEW", "REFERENCES", "INDEX", "EXISTS"]);
-    const frames = [];
-    let frame = { call: false, clause: null };
-    let start = 0;
+    const q = readQuery(this);
     for (let m = 0; m < n; m++) {
-      if (op(m, "(")) {
-        frames.push(frame);
-        frame = { call: CALLS.has(up(m - 1)), clause: null };
-        continue;
-      }
-      if (op(m, ")")) { frame = frames.pop() ?? { call: false, clause: null }; continue; }
-      if (op(m, ";")) { start = m + 1; frame = { call: false, clause: null }; continue; }
-      const w = up(m);
-      if (w === "FROM" && !frame.call) frame.clause = "from";
-      else if (w === "ON" && frame.clause === "from") frame.clause = "on";
-      else if (ENDS.has(w)) frame.clause = null;
-      else if (op(m, ",") && frame.clause === "on") frame.clause = "from";
       if (!isName(m) || !op(m + 1, ".") || !isName(m + 2) || op(m + 3, ".")) continue;
+      const start = q.statements[q.statementOf(m)].start;
       const before = up(m - 1);
       // CREATE [OR REPLACE] [GLOBAL|PRIVATE TEMPORARY | UNIQUE | BITMAP] TABLE|VIEW|INDEX
       // [IF NOT EXISTS] cible
@@ -1111,8 +1095,8 @@ class Checker extends Rewriter {
         this.dropped.add(m).add(m + 2);
         continue;
       }
-      const relation = (BEFORE.has(before) && !(before === "FROM" && frame.call)) ||
-        (op(m - 1, ",") && frame.clause === "from") ||
+      const relation = (BEFORE.has(before) && !(before === "FROM" && q.clauseAt(m - 1) === "call")) ||
+        (op(m - 1, ",") && q.clauseAt(m) === "from") ||
         (before === "ON" && up(start) === "CREATE" && up(k) === "INDEX");
       // Oracle nomme un « user or role » pour CREATE VIEW IF NOT EXISTS.
       const created = creates && (ifMissing && up(k) === "VIEW" ? "role" : "user");
