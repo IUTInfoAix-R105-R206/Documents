@@ -112,6 +112,22 @@ check("DESC", ws.run("DESC Societe").pop().rows.length, 5);
 check("commentaire non fermé : expliqué", /commentaire/.test(ws.run("/* ouvert\nSELECT * FROM Societe;").pop()?.error));
 check("commentaire seul : rien à exécuter", /Aucune instruction/.test(ws.run("-- rien").pop()?.error));
 
+// ── Panneau des tables : vue invalide, grande table (une exécution commune, execute.js) ──
+ws.run("CREATE TABLE Tmp (a NUMBER);\nCREATE VIEW VTmp AS SELECT a FROM Tmp;\nDROP TABLE Tmp;");
+const vtmp = ws.tables().find((t) => t.name === "VTmp");
+check("vue invalide : ORA-04063 dans le panneau", [/ORA-04063/.test(vtmp.error), vtmp.count, vtmp.rows.length], [true, 0, 0]);
+check("vue invalide : ORA-04063 à la lecture", /ORA-04063/.test(ws.run("SELECT * FROM VTmp;").pop().error));
+ws.reset();
+ws.run("CREATE TABLE Big (n NUMBER);\nINSERT INTO Big WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r WHERE n < 100001) SELECT n FROM r;\nCOMMIT;");
+const big = ws.tables().find((t) => t.name === "Big");
+check("grande table : compte exact, 200 lignes montrées", [big.error ?? null, big.count, big.rows.length], [null, 100001, 200]);
+const flood = ws.run("SELECT * FROM Big;").pop();
+check("grande table : lecture entière interrompue", [/interrompue/i.test(flood.error), flood.interrupted], [true, true]);
+check("grande table : agrégat possible", value("SELECT COUNT(*) FROM Big;"), 100001);
+check("ROWNUM dans une modification : expliqué", /FETCH FIRST/.test(ws.run("DELETE FROM Etudiant WHERE ROWNUM < 2;").pop().error));
+check("ROWNUM : rien de modifié", value(COUNT), 6);
+ws.reset();
+
 // ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
 const { connect } = await import(join(JS, "remote.js"));
 let workers = 0;

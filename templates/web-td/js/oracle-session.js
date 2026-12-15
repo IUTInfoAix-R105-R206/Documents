@@ -37,12 +37,9 @@ import {
 } from "./oracle-compat.js";
 import { canonCell } from "./canon.js";
 import { explainError, explainStrict, schemaOf } from "./error-explain.js";
+import { collect } from "./execute.js";
 
 const NOT_SIMULATED = "non simulé : ";
-
-// Garde-fous : voir engine.js.
-const MAX_ROWS = 100000;
-const MAX_MS = 5000;
 
 const words = (text) => new Set(text.trim().split(/\s+/));
 
@@ -80,8 +77,14 @@ const DICTIONARY_KEYS = DICTIONARY.map(([name]) => name.toUpperCase());
 
 const [US, RS, GS] = ["\x1f", "\x1e", "\x1d"];   // séparateurs de canon.js
 
-class SessionError extends Error {}
-const fail = (message) => { throw new SessionError(message); };
+// interrupted : arrêt par les garde-fous d'execute.js (le texte ne sert qu'à l'affichage).
+class SessionError extends Error {
+  constructor(message, interrupted = false) {
+    super(message);
+    if (interrupted) this.interrupted = true;
+  }
+}
+const fail = (message, interrupted = false) => { throw new SessionError(message, interrupted); };
 
 function matchAt(re, text, pos) {
   re.lastIndex = pos;
@@ -350,19 +353,11 @@ export class Session {
     let stmt = null;
     try {
       stmt = this.db.prepare(text);
-      const rows = [];
-      const started = Date.now();
-      while (stmt.step()) {
-        rows.push(stmt.get());
-        if (rows.length > MAX_ROWS || (rows.length % 1000 === 0 && Date.now() - started > MAX_MS)) {
-          fail(`Requête interrompue : plus de ${MAX_ROWS} lignes ou plus de ${MAX_MS / 1000} s ` +
-            "(requête récursive sans fin ou produit cartésien trop grand ?)");
-        }
-      }
+      const rows = collect(stmt);
       return [stmt.getColumnNames().map(scalarHeader), rows];
     } catch (e) {
       if (e instanceof SessionError) throw e;
-      throw new SessionError(String(e.message ?? e));
+      throw new SessionError(String(e.message ?? e), Boolean(e.interrupted));
     } finally {
       stmt?.free();
     }
@@ -393,6 +388,7 @@ export class Session {
     } catch (e) {
       if (!(e instanceof SessionError)) throw e;
       out.error = e.message;
+      if (e.interrupted) out.interrupted = true;
     }
     return out;
   }
@@ -579,7 +575,7 @@ export class Session {
     try {
       return this.sql(translateOracle(sql));
     } catch (e) {
-      return fail(this.explain(e.message, statement));
+      return fail(this.explain(e.message, statement), e.interrupted);
     }
   }
 
@@ -613,7 +609,7 @@ export class Session {
     try {
       this.sql(translateOracle(sql));
     } catch (e) {
-      fail(this.explain(e.message, statement, verb, target, p));
+      fail(this.explain(e.message, statement, verb, target, p), e.interrupted);
     }
     return null;
   }
@@ -681,7 +677,46 @@ export class Session {
       if (verb === "INSERT" && view?.virtual) return "ORA-01733: virtual column not allowed here";
       return "ORA-01732: data manipulation operation not legal on this view";
     }
+    const invalid = this.invalidView(message, statement ?? this.statement ?? "");
+    if (invalid) return invalid;
     return explainError(statement ?? this.statement ?? null, message, () => schemaOf(this.db));
+  }
+
+  // ORA-04063 : la requête lit une vue dont une table a disparu (SQLite : « no such table: T »
+  // alors que T n'est pas nommée dans la requête). text : requête, ou nom de la vue.
+  invalidView(message, text) {
+    const m = /no such table: (?:main\.|temp\.)?(\S+)/.exec(message);
+    if (!m) return null;
+    const named = (name) => new RegExp(`(^|[^A-Za-z0-9_$#])${name.replace(/[$]/g, "\\$&")}([^A-Za-z0-9_$#]|$)`, "i").test(text);
+    if (named(m[1])) return null;
+    const view = this.views.find((v) => named(v.name));
+    return view
+      ? `ORA-04063: view "${view.key}" has errors - elle lit ${m[1].toUpperCase()}, qui n'existe plus : ` +
+        "recréez cette table ou supprimez la vue (DROP VIEW)."
+      : null;
+  }
+
+  // Tables puis vues, pour le panneau des bacs à sable : nom, colonnes, clés, nombre de lignes et
+  // au plus limit premières lignes ; error (message d'Oracle) pour une vue devenue invalide.
+  objects(limit = 200) {
+    const describe = (obj, kind) => {
+      const cols = obj.cols.map((c) => c.name ?? c.key);
+      const keyed = (type) => {
+        const keys = new Set((obj.cons ?? []).filter((c) => c.type === type).flatMap((c) => c.cols));
+        return cols.filter((_, i) => keys.has(obj.cols[i].key));
+      };
+      const info = { name: obj.name, kind, cols, primary: keyed("P"), foreign: keyed("R") };
+      try {
+        const count = Number(this.rows(`SELECT COUNT(*) FROM ${quote(obj.name)}`)[0][0]);
+        const rows = this.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit)}`);
+        return { ...info, count, rows };
+      } catch (e) {
+        if (!(e instanceof SessionError)) throw e;
+        const error = (kind === "view" && this.invalidView(e.message, obj.name)) || this.explain(e.message, `SELECT * FROM ${obj.name}`);
+        return { ...info, count: 0, rows: [], error };
+      }
+    };
+    return [...this.tables.map((t) => describe(t, "table")), ...this.views.map((v) => describe(v, "view"))];
   }
 
   // ORA-00942, avec le nom le plus proche parmi les tables et vues de la session.
@@ -704,7 +739,7 @@ export class Session {
       this.sql("ROLLBACK");
       [this.tables, this.views, this.serial] = saved;
       if (!(e instanceof SessionError)) throw e;
-      fail(this.explain(e.message));
+      fail(this.explain(e.message), e.interrupted);
     } finally {
       this.sql("PRAGMA foreign_keys = ON");
     }

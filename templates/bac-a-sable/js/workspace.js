@@ -9,7 +9,8 @@ import { Session } from "./oracle-session.js";
 import { compileAlgebra } from "./algebra.js";
 import { hourOnly } from "./oracle-compat.js";
 
-const quote = (name) => `"${name.replace(/"/g, '""')}"`;
+// Lignes envoyées au panneau des tables par objet : le nombre total est donné à part.
+export const PANEL_ROWS = 200;
 
 export function createWorkspace(SQL, { mode, dataScript }) {
   let session = null;
@@ -22,22 +23,10 @@ export function createWorkspace(SQL, { mode, dataScript }) {
     session.execute("COMMIT");
   }
 
-  // Tables puis vues, avec leur contenu du moment (modifications non validées comprises).
+  // Tables puis vues, avec leur nombre de lignes et leurs premières lignes du moment
+  // (modifications non validées comprises) : voir Session.objects.
   function tables() {
-    const view = (obj, kind) => {
-      const cols = obj.cols.map((c) => c.name ?? c.key);
-      const keyed = (type) => { // colonnes d'une clé primaire (P) ou étrangère (R)
-        const keys = new Set((obj.cons ?? []).filter((c) => c.type === type).flatMap((c) => c.cols));
-        return cols.filter((_, i) => keys.has(obj.cols[i].key));
-      };
-      const info = { name: obj.name, kind, cols, primary: keyed("P"), foreign: keyed("R") };
-      try {
-        return { ...info, rows: session.rows(`SELECT * FROM ${quote(obj.name)}`).map((r) => r.map(hourOnly)) };
-      } catch (e) {
-        return { ...info, rows: [], error: message(e) }; // vue devenue invalide
-      }
-    };
-    return [...session.tables.map((t) => view(t, "table")), ...session.views.map((v) => view(v, "view"))];
+    return session.objects(PANEL_ROWS).map((t) => ({ ...t, rows: t.rows.map((r) => r.map(hourOnly)) }));
   }
 
   // Schéma pour la complétion, même forme que getSchema() (engine.js).
