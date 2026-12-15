@@ -518,6 +518,14 @@ function lexicalError(q) {
 // Refus d'un contrôle strict (checkOracle) : une erreur de lecture ou un mot-clé mal orthographié
 // passe avant (« GROUPE BY » fait de GROUPE un alias, et le contrôle croit au GROUP BY manquant).
 export function explainStrict(sql, strict, schema = () => ({})) {
+  try {
+    return strictFirst(sql, strict, schema);
+  } catch {
+    return strict;
+  }
+}
+
+function strictFirst(sql, strict, schema) {
   const q = new Query(sql);
   const lexical = lexicalError(q);
   if (lexical) return lexical;
@@ -653,7 +661,15 @@ function syntax(q, schema, near) {
 // ── Point d'entrée ───────────────────────────────────────────────────────────
 
 export function explainError(sql, message, schema = () => ({})) {
-  message = String(message ?? "");
+  // Une explication ne doit jamais faire perdre l'erreur : au pire, le message d'origine.
+  try {
+    return explain(sql, String(message ?? ""), schema);
+  } catch {
+    return String(message ?? "");
+  }
+}
+
+function explain(sql, message, schema) {
   if (/^(ORA|SP2|PLS)-/.test(message) || message.startsWith("Requête interrompue")) return message;
   let cache = null;
   const db = () => (cache ??= schema() ?? {});
