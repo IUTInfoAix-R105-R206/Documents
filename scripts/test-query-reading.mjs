@@ -86,5 +86,10 @@ const at = (q, text, nth = 0) => {
   check("texte incomplet toléré", readQuery("SELECT a FROM (SELECT b FROM").blocks.length === 2);
 }
 
+{
+  const q = readQuery("DELETE FROM t RETURNING a, b INTO :x, :y");
+  check("RETURNING ferme le FROM : colonnes", q.clauseAt(at(q, "b")) === "other");
+}
+
 console.log(`${ko ? "✗" : "✓"} ${ok}/${ok + ko} - lecture d'une requête`);
 process.exit(ko ? 1 : 0);

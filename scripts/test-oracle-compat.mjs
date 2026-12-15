@@ -183,6 +183,8 @@ const CHECKS = [
   ["SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol rows)", "ORA-00907"],
   ["SELECT nomPil FROM Pilote WHERE EXISTS (SELECT 1 FROM Vol rows)", "ORA-00907"],
   ["CREATE VIEW V AS SELECT nomPil FROM Pilote WITH READ ONLY", null],
+  // Après RETURNING, des colonnes (Oracle 23ai : ORA-00904), pas des relations.
+  ['DELETE FROM Pilote RETURNING "nomPil" INTO :a', "ORA-00904"],
   ["CREATE VIEW V AS SELECT nomPil FROM Pilote WHERE salaire > 0 WITH CHECK OPTION", null],
   ["WITH rows AS (SELECT 1 x FROM DUAL) SELECT x FROM rows", "ORA-00903"],
   ["WITH w AS (SELECT 1 x FROM DUAL), file (y) AS (SELECT 2 FROM DUAL) SELECT x FROM w", "ORA-00903"],

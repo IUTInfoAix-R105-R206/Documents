@@ -9,7 +9,7 @@ import { Rewriter, KEYWORDS } from "./oracle-compat.js";
 const SET_OPS = ["UNION", "INTERSECT", "MINUS", "EXCEPT"];
 // Mots qui terminent une liste FROM ou une condition de jointure au même niveau.
 const OTHER_CLAUSES = ["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT", "START", "UNION",
-  "INTERSECT", "MINUS", "EXCEPT", "FETCH", "OFFSET", "SET", "VALUES"];
+  "INTERSECT", "MINUS", "EXCEPT", "FETCH", "OFFSET", "SET", "VALUES", "RETURNING"];
 
 // readQuery(sql ou Rewriter) → lecture :
 // - tokens : les jetons ([nature, texte, début, fin]) ;
