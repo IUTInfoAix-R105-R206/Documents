@@ -549,6 +549,21 @@ clean-corrections: $(CLEAN_CORRECTIONS) ## Génère les corrections SQL nettoyé
 NODE ?= node
 WEB_TD_TEMPLATE = $(TEMPLATE_DIR)/web-td
 
+# Tests sans site généré ni SGBD : tous les scripts/test-*.mjs et test-*.py, sauf ceux qui
+# prennent un site (matrice de web-td.yml, bacs à sable) ou un SGBD (test-sql.yml). Un
+# nouveau test est lancé par la CI et en local sans rien ajouter ici.
+TESTS_SITE = test-sheet.mjs test-evaluator.mjs test-session-grading.mjs test-bac-a-sable.mjs test-sql.py
+TESTS_UNIT = $(filter-out $(addprefix scripts/,$(TESTS_SITE)),$(sort $(wildcard scripts/test-*.mjs scripts/test-*.py)))
+
+.PHONY: test-unit
+test-unit: ## Lance les tests sans site ni SGBD (ceux que la CI lance avant la matrice)
+	@failed=""; for t in $(TESTS_UNIT); do \
+		echo "── $$t"; \
+		case $$t in *.mjs) $(NODE) $$t ;; *.py) $(PYTHON) $$t ;; esac || failed="$$failed $$t"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "✗ en échec :$$failed"; exit 1; fi; \
+	echo "✓ $(words $(TESTS_UNIT)) tests sans site : tous réussis"
+
 # PDF sujets consommés par les pages web (copiés dans le site + lien « Ouvrir le sujet »).
 # Absents en local (non compilés) → --pdf omis via $(wildcard), la page est générée sans
 # lien (dégradation propre). En CI, l'artefact « td-pdfs » de build.yml les fournit.
