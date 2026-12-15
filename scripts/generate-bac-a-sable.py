@@ -13,27 +13,103 @@ Usage :
 """
 import argparse
 import json
-import re
 import shutil
 from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 # Points d'entrée du bac à sable : la page, le Worker et le module qu'il charge par son nom.
 ENTRIES = ("sandbox.js", "worker.js", "serve.js")
-IMPORT = re.compile(r'(?:from\s+|import\(\s*)"\./([\w.-]+)"')
+# Après ces mots, « / » ouvre une expression régulière et non une division.
+REGEX_AFTER = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw",
+               "instanceof", "yield", "await"}
+
+
+def js_tokens(src):
+    """Jetons utiles d'un module ES : (genre, texte), sans les commentaires.
+
+    genre vaut "nom", "chaîne" (texte sans ses guillemets) ou "ponct" ; les nombres comptent
+    comme des noms, gabarits et expressions régulières sont sautés.
+    """
+    tokens, i, n = [], 0, len(src)
+    while i < n:
+        c = src[i]
+        if c.isspace():
+            i += 1
+        elif src.startswith("//", i):
+            end = src.find("\n", i)
+            i = n if end < 0 else end
+        elif src.startswith("/*", i):
+            end = src.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+        elif c in "'\"":
+            j = i + 1
+            while j < n and src[j] != c and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            tokens.append(("chaîne", src[i + 1:j]))
+            i = j + 1
+        elif c == "`":
+            j = i + 1
+            while j < n and src[j] != "`":
+                j += 2 if src[j] == "\\" else 1
+            i = j + 1
+        elif c == "/" and (not tokens or (tokens[-1][0] == "ponct" and tokens[-1][1] not in ")]}")
+                           or (tokens[-1][0] == "nom" and tokens[-1][1] in REGEX_AFTER)):
+            j, in_class = i + 1, False
+            while j < n and src[j] != "\n" and (in_class or src[j] != "/"):
+                if src[j] == "\\":
+                    j += 1
+                elif src[j] in "[]":
+                    in_class = src[j] == "["
+                j += 1
+            i = j + 1
+            while i < n and (src[i].isalnum() or src[i] == "_"):
+                i += 1
+        elif c.isalnum() or c in "_$":
+            j = i
+            while j < n and (src[j].isalnum() or src[j] in "_$"):
+                j += 1
+            tokens.append(("nom", src[i:j]))
+            i = j
+        else:
+            tokens.append(("ponct", c))
+            i += 1
+    return tokens
+
+
+def local_imports(src):
+    """Modules locaux (« ./x.js ») qu'importe src : import … from, export … from, import "…",
+    import(…) ; un import en commentaire ne compte pas."""
+    found, tokens = [], js_tokens(src)
+    for k, (kind, text) in enumerate(tokens):
+        if kind != "nom" or text not in ("import", "from"):
+            continue
+        rest = tokens[k + 1:k + 4]
+        if text == "import" and rest[:1] == [("ponct", "(")]:
+            # import(…) ne compte que si son argument est une chaîne seule : import("./" + nom)
+            # est un chargement par nom (worker.js → serve.js, point d'entrée déclaré).
+            rest = rest[1:] if rest[2:3] == [("ponct", ")")] else []
+        if rest and rest[0][0] == "chaîne" and rest[0][1].startswith("./"):
+            found.append(rest[0][1][2:])
+    return found
 
 
 def needed_modules(page_js, common_js):
-    """Modules de common_js atteints, par leurs import, depuis ENTRIES (page_js d'abord)."""
-    seen, todo = set(), list(ENTRIES)
+    """Modules de common_js atteints, par leurs import, depuis ENTRIES (page_js d'abord).
+
+    Un module importé qui n'est dans aucun des deux dossiers arrête la génération."""
+    seen, todo = set(), [(name, "points d'entrée") for name in ENTRIES]
     while todo:
-        name = todo.pop()
-        path = page_js / name if (page_js / name).exists() else common_js / name
-        if name in seen or not path.exists():
+        name, importer = todo.pop()
+        if name in seen:
             continue
+        path = page_js / name if (page_js / name).exists() else common_js / name
+        if not path.exists():
+            raise SystemExit(f"✗ {importer} importe ./{name}, introuvable dans {page_js} et {common_js}")
         seen.add(name)
-        todo += IMPORT.findall(path.read_text(encoding="utf-8"))
+        todo += [(dep, name) for dep in local_imports(path.read_text(encoding="utf-8"))]
     return {name for name in seen if not (page_js / name).exists()}
+
+
 DATA_FILE = "data/oracle.sql"
 
 

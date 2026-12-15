@@ -154,8 +154,13 @@ jobs:
         run: |
           set -uo pipefail
           printf '\n### Bacs à sable\n' >> "$GITHUB_STEP_SUMMARY"
-          # Bacs à sable : catalogue BACS du Makefile (make -s list-bacs).
-          make -s list-bacs > "$RUNNER_TEMP/bacs.txt"
+          # Bacs à sable : catalogue BACS du Makefile (make -s list-bacs). Un catalogue illisible
+          # ou vide est une erreur du Makefile, pas d'un dépôt : l'étape échoue, visiblement.
+          if ! make -s list-bacs > "$RUNNER_TEMP/bacs.txt" || ! [ -s "$RUNNER_TEMP/bacs.txt" ]; then
+            echo "::error::Catalogue des bacs à sable illisible ou vide (make -s list-bacs) : aucun bac à sable publié."
+            echo "- **catalogue illisible : aucun bac à sable publié**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           while read -r org repo target var module <&3; do
             case "$org" in
               IUTInfoAix-R105) TOKEN="$PUBLISH_TOKEN" ;;

@@ -40,7 +40,8 @@ def generate(templates, out):
 
 def imports(path):
     src = open(path, encoding="utf-8").read()
-    return set(re.findall(r'from\s+"\./([\w.-]+)"', src)) | set(re.findall(r'import\(\s*"\./([\w.-]+)"\s*\)', src))
+    q = r'["\']\./([\w.-]+)["\']'
+    return set(re.findall(r'(?:\bfrom|\bimport)\s*' + q, src)) | set(re.findall(r'\bimport\s*\(\s*' + q + r'\s*\)', src))
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -71,6 +72,57 @@ with tempfile.TemporaryDirectory() as tmp:
         reached.add(f)
         todo += imports(os.path.join(js, f))
     check("aucun module livré inutile", shipped == reached, ", ".join(sorted(shipped - reached)))
+
+def module(web, name, text="export const x = 1;\n"):
+    with open(os.path.join(web, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+# Toutes les formes d'import d'un module ES, et aucune de celles qui n'en sont pas.
+FORMES = """
+import { a } from './apostrophes.js';
+import "./effets.js";
+import {
+  b,
+} from "./sur-plusieurs-lignes.js";
+export { c } from "./reexporte.js";
+const charger = () => import ("./dynamique.js");
+const parNom = (nom) => import("./" + nom);
+const url = "https://exemple.org/"; import { d } from "./apres-url.js";
+const motif = /["']/; import { e } from "./apres-regex.js";
+// import { f } from "./commente.js";
+/* import "./bloc.js";
+   import "./bloc-suite.js"; */
+const texte = "// pas un commentaire"; import { g } from "./apres-chaine.js";
+"""
+
+with tempfile.TemporaryDirectory() as tmp:
+    templates = os.path.join(tmp, "templates")
+    shutil.copytree(os.path.join(ROOT, "templates"), templates)
+    web = os.path.join(templates, "web-td", "js")
+    importes = ("apostrophes.js", "effets.js", "sur-plusieurs-lignes.js", "reexporte.js", "dynamique.js",
+                "apres-url.js", "apres-regex.js", "apres-chaine.js")
+    commentes = ("commente.js", "bloc.js", "bloc-suite.js")
+    for name in importes + commentes:
+        module(web, name)
+    with open(os.path.join(templates, "bac-a-sable", "js", "sandbox.js"), "a", encoding="utf-8") as f:
+        f.write(FORMES)
+    shipped = generate(templates, os.path.join(tmp, "out"))
+    for name in importes:
+        check(f"{name} (importé) livré", name in shipped)
+    for name in commentes:
+        check(f"{name} (import en commentaire) non livré", name not in shipped)
+
+    # Une dépendance locale introuvable fait échouer la génération, en la nommant.
+    module(os.path.join(templates, "bac-a-sable", "js"), "serve.js",
+           open(os.path.join(ROOT, "templates", "bac-a-sable", "js", "serve.js"), encoding="utf-8").read()
+           + 'import "./absent.js";\n')
+    run = subprocess.run([sys.executable, SCRIPT, "--mode", "sql", "--id", "t", "--label", "x", "--title", "SQL",
+                          "--data", DATA, "--output", os.path.join(tmp, "out2"), "--template-dir", templates],
+                         capture_output=True, text=True)
+    check("dépendance absente : la génération échoue", run.returncode != 0)
+    check("dépendance absente : nommée dans l'erreur", "absent.js" in run.stderr and "serve.js" in run.stderr,
+          run.stderr.strip()[-300:])
 
 print(f"{count - failures}/{count} tests réussis")
 sys.exit(1 if failures else 0)
