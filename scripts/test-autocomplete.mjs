@@ -1,6 +1,6 @@
 // test-autocomplete.mjs - teste la logique de suggestion contextuelle (pure, sans DOM).
 //   node scripts/test-autocomplete.mjs
-import { suggest, buildAliasMap, algebraAcceptSuffix, completionAction, contextAttributes } from "../templates/web-td/js/autocomplete.js";
+import { suggest, buildAliasMap, algebraAcceptSuffix, completionAction, contextAttributes, anchorStillValid, acceptEdit } from "../templates/web-td/js/autocomplete.js";
 
 const SCHEMA = {
   tables: ["Client", "Voyage", "Reservation"],
@@ -401,6 +401,28 @@ check("sous-requête du WHERE : son SELECT propose les agrégats",
 check("WHERE : COUNT(*) reste reconnu comme opérande",
   lbl("SELECT * FROM Client WHERE COUNT(*) ").includes("="));
 check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", SCHEMA)).includes("NOM"));
+
+// ── Liste périmée : le curseur a quitté le mot pour lequel elle a été ouverte ──
+// (signalé par des étudiants : la proposition s'écrivait à l'endroit du clic, loin du mot)
+{
+  const text = "SELECT nom FROM Cl WHERE ville = 'AIX'";
+  const anchor = text.indexOf("Cl");
+  const end = anchor + 2;
+  check("liste valide : curseur au bout du mot", anchorStillValid("sql", text, end, anchor, SCHEMA));
+  check("liste valide : curseur dans le mot", anchorStillValid("sql", text, anchor + 1, anchor, SCHEMA));
+  check("liste valide : liste vide ouverte par Ctrl+Espace", anchorStillValid("sql", "SELECT ", 7, 7, SCHEMA));
+  check("liste périmée : curseur dans un autre mot", !anchorStillValid("sql", text, text.indexOf("ville") + 3, anchor, SCHEMA));
+  check("liste périmée : curseur avant le mot", !anchorStillValid("sql", text, 3, anchor, SCHEMA));
+  check("liste périmée : curseur après une espace", !anchorStillValid("sql", text, end + 1, anchor, SCHEMA));
+  check("liste périmée : curseur en fin de texte", !anchorStillValid("sql", text, text.length, anchor, SCHEMA));
+  const alg = "R1 = SELECTION(Vol / vil";
+  check("algèbre : liste valide", anchorStillValid("algebra", alg, alg.length, alg.length - 3, SCHEMA));
+  check("acceptEdit : remplace le mot", eq(acceptEdit("sql", text, end, anchor, { label: "CLIENT", kind: "table" }, SCHEMA), { start: anchor, end, text: "CLIENT" }));
+  check("acceptEdit : liste périmée -> null", acceptEdit("sql", text, 3, anchor, { label: "CLIENT", kind: "table" }, SCHEMA) === null);
+  const relEdit = acceptEdit("algebra", "R1 = SELECTION(Vo", 17, 15, { label: "Vol", kind: "rel" }, SCHEMA);
+  check("acceptEdit : séparateur d'algèbre ajouté", relEdit && relEdit.text === "Vol" + algebraAcceptSuffix("R1 = SELECTION(", "rel") && relEdit.start === 15 && relEdit.end === 17);
+  check("algèbre : curseur dans un autre mot", !anchorStillValid("algebra", alg, 2, alg.length - 3, SCHEMA));
+}
 
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);
 process.exit(fail === 0 ? 0 : 1);

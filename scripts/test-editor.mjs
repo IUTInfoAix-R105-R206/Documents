@@ -1,7 +1,9 @@
 // test-editor.mjs - l'éditeur commun (templates/web-td/js/editor.js).
 // Usage : node scripts/test-editor.mjs
 //  - keyAction : ce que fait une touche dans l'éditeur (exécuter, indenter, rien) ;
-//  - un seul éditeur : aucun autre module des TD ou des bacs à sable ne crée de zone de saisie.
+//  - un seul éditeur : aucun autre module des TD ou des bacs à sable ne crée de zone de saisie ;
+//  - la complétion n'écrit jamais dans la zone de saisie : elle renvoie une modification que
+//    l'éditeur applique (réécrire textarea.value effaçait l'historique de Ctrl+Z).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -38,6 +40,13 @@ for (const dir of ["templates/web-td/js", "templates/bac-a-sable/js"]) {
     const text = fs.readFileSync(path.join(root, dir, file), "utf8");
     check(`${dir}/${file} ne crée pas d'éditeur`, /el\(\s*["']textarea["']|createElement\(\s*["']textarea["']|class:\s*["'][^"']*\bq-input\b/.test(text), false);
   }
+}
+
+// La complétion lit la zone de saisie, l'éditeur seul y écrit.
+{
+  const text = fs.readFileSync(path.join(root, "templates/web-td/js/autocomplete.js"), "utf8");
+  check("autocomplete.js n'affecte pas textarea.value", /\.value\s*=[^=]/.test(text), false);
+  check("autocomplete.js n'appelle ni execCommand ni setRangeText", /execCommand|setRangeText/.test(text), false);
 }
 
 if (failures) {
