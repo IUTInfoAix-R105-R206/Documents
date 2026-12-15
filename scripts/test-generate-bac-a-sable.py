@@ -98,6 +98,7 @@ if (true) /["]/.test("x"); import { h } from "./apres-if.js";
 if (true) {} /["]/.test("x"); import "./apres-bloc.js";
 const loader = { import: () => 0 }; loader.import("./sans-rapport.js");
 import { i } from "./sous/entree.js";
+import "./statique.mjs";
 """
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -105,7 +106,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(os.path.join(ROOT, "templates"), templates)
     web = os.path.join(templates, "web-td", "js")
     importes = ("apostrophes.js", "effets.js", "sur-plusieurs-lignes.js", "reexporte.js",
-                "apres-url.js", "apres-regex.js", "apres-chaine.js", "apres-if.js", "apres-bloc.js")
+                "apres-url.js", "apres-regex.js", "apres-chaine.js", "apres-if.js", "apres-bloc.js", "statique.mjs")
     commentes = ("commente.js", "bloc.js", "bloc-suite.js")
     # Un import dynamique n'est pas suivi : un module chargé ainsi se déclare dans ENTRIES.
     module(web, "dynamique.js")
@@ -136,6 +137,16 @@ with tempfile.TemporaryDirectory() as tmp:
                          capture_output=True, text=True)
     check("dépendance absente : la génération échoue", run.returncode != 0)
     check("dépendance absente : nommée dans l'erreur", "absent.js" in run.stderr and "serve.js" in run.stderr,
+          run.stderr.strip()[-300:])
+
+    # Un fichier importé qui n'est pas un module JavaScript (.js, .mjs) : échec explicite.
+    module(web, "donnees.txt", "x")
+    module(os.path.join(templates, "bac-a-sable", "js"), "serve.js", 'import "./donnees.txt";\n')
+    run = subprocess.run([sys.executable, SCRIPT, "--mode", "sql", "--id", "t", "--label", "x", "--title", "SQL",
+                          "--data", DATA, "--output", os.path.join(tmp, "out4"), "--template-dir", templates],
+                         capture_output=True, text=True)
+    check("import hors .js/.mjs : la génération échoue", run.returncode != 0)
+    check("import hors .js/.mjs : nommé, sans trace Python", "donnees.txt" in run.stderr and "Traceback" not in run.stderr,
           run.stderr.strip()[-300:])
 
     # Un module illisible (erreur de syntaxe) fait échouer la génération, en le nommant.

@@ -25,6 +25,7 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 ENTRIES = ("sandbox.js", "worker.js", "serve.js")
 # Après ces mots, « / » ouvre une expression régulière et non une division.
 IMPORTS = Path(__file__).resolve().parent / "module-imports.mjs"
+MODULES = (".js", ".mjs")  # extensions lues comme modules ES ; un autre import arrête la génération
 
 
 def static_imports(files):
@@ -45,7 +46,7 @@ def needed_modules(page_js, common_js):
     dynamique n'est pas suivi : le module qu'il charge se déclare dans ENTRIES (serve.js).
 
     Un module importé introuvable, ou hors de js/, arrête la génération."""
-    files = sorted(p for d in (page_js, common_js) for p in d.rglob("*.js"))
+    files = sorted(p for d in (page_js, common_js) for p in d.rglob("*") if p.suffix in MODULES)
     imports = static_imports(files)
     seen, todo = set(), [(name, "points d'entrée") for name in ENTRIES]
     while todo:
@@ -55,6 +56,8 @@ def needed_modules(page_js, common_js):
         path = page_js / name if (page_js / name).exists() else common_js / name
         if name.startswith("../") or not path.is_file():
             raise SystemExit(f"✗ {importer} importe {name}, introuvable dans {page_js} et {common_js}")
+        if path.suffix not in MODULES:
+            raise SystemExit(f"✗ {importer} importe {name} : seuls les modules {', '.join(MODULES)} sont pris en charge")
         seen.add(name)
         base = posixpath.dirname(name)
         todo += [(posixpath.normpath(posixpath.join(base, dep)), name)

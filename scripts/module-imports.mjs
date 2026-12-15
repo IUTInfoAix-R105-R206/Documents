@@ -9,7 +9,9 @@ import { readFileSync } from "node:fs";
 const out = {};
 for (const file of process.argv.slice(2)) {
   try {
-    out[file] = new vm.SourceTextModule(readFileSync(file, "utf8"), { identifier: file }).dependencySpecifiers;
+    const m = new vm.SourceTextModule(readFileSync(file, "utf8"), { identifier: file });
+    // moduleRequests depuis Node 24.4 ; dependencySpecifiers (déprécié) avant.
+    out[file] = m.moduleRequests ? m.moduleRequests.map((r) => r.specifier) : m.dependencySpecifiers;
   } catch (e) {
     console.error(`✗ ${file} : ${e.message}`);
     process.exit(1);
