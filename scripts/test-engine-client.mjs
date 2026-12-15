@@ -61,6 +61,9 @@ await engine.initEngine(database, { spawn, limit: 700 });
 check("schéma", engine.getSchema().columns.Vol, ["numVol", "villeDep"]);
 check("requête", (await engine.runQuery(COUNT)).rows, [[2]]);
 check("erreur Oracle", !!(await engine.runQuery("SELECT x FROM Vol")).error);
+// TRIM dans un index : SQLite n'y admet pas les fonctions ORA_* (non déterministes) ; laissé tel quel.
+check("TRIM dans CREATE INDEX", (await engine.runQuery(
+  "CREATE TABLE z (a VARCHAR2(10)); CREATE INDEX iz ON z (TRIM(a)); INSERT INTO z VALUES (' a '); SELECT TRIM(a) || '|' FROM z")).rows, [["a|"]]);
 // DROP … IF EXISTS d'un nom préfixé d'un schéma : rien sous Oracle (main.Vol ne supprime pas Vol).
 for (const drop of ["DROP TABLE IF EXISTS main.Vol", "DROP VIEW IF EXISTS main.Vol", 'DROP TABLE IF EXISTS "App"."Tq"']) {
   check(`schéma : ${drop}`, (await engine.runQuery(`${drop}; ${COUNT}`)).rows, [[2]]);

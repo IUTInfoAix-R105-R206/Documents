@@ -126,11 +126,19 @@ export class Rewriter {
     if (!this.isWord(k, "TRIM") || !this.isOp(k + 1, "(")) return false;
     if (k > 0 && (this.isOp(k - 1, ".") ||
         this.isWord(k - 1, "INTO", "TABLE", "VIEW", "UPDATE", "WITH", "REFERENCES", "EXISTS"))) return false;
-    // ON d'un CREATE INDEX (nom éventuellement préfixé), pas celui d'une jointure.
-    if (this.isWord(k - 1, "ON") && (this.isWord(k - 3, "INDEX") ||
-        (this.isOp(k - 3, ".") && this.isWord(k - 5, "INDEX")))) return false;
+    // ON d'un CREATE INDEX (l'expression d'un index n'a pas de ON), pas celui d'une jointure.
+    if (this.isWord(k - 1, "ON") && this.inCreateIndex(k)) return false;
     const m = this.matchParen(k + 1, this.t.length);
     return !(m !== null && this.isWord(m + 1, "AS") && this.isOp(m + 2, "("));
+  }
+
+  // Le jeton k appartient-il à une instruction CREATE [UNIQUE|BITMAP] INDEX ? SQLite n'admet
+  // pas les fonctions ORA_* (non déterministes) dans l'expression d'un index.
+  inCreateIndex(k) {
+    let s = k;
+    while (s > 0 && !this.isOp(s - 1, ";")) s--;
+    const i = s + (this.isWord(s + 1, "UNIQUE", "BITMAP") ? 2 : 1);
+    return this.isWord(s, "CREATE") && this.isWord(i, "INDEX");
   }
 
   isWord(k, ...words) {
@@ -313,7 +321,7 @@ export class Rewriter {
         nxt = k + 1; out = text; callable = true;
         const special = up in FUNCTIONS || ["DECODE", "GREATEST", "LEAST", "EXTRACT", "CAST", "TRIM"].includes(up);
         if (special && this.isOp(k + 1, "(") && !(k > 0 && this.isOp(k - 1, ".")) &&
-            (up !== "TRIM" || this.trimCall(k))) {
+            (up !== "TRIM" || (this.trimCall(k) && !this.inCreateIndex(k)))) {
           const m = this.matchParen(k + 1, j);
           const translated = m !== null ? this.call(up, k + 1, m) : null;
           if (translated !== null) {
@@ -1206,7 +1214,10 @@ class Checker extends Rewriter {
       }
       if (from === null && mode) return `ORA-00923: FROM keyword not found where expected${hint}`;
       if (from === i && !mode) return `ORA-30000: missing either trim specification or char expression in TRIM${hint}`;
-      if (from === null && i < m && this.splitTop(i, m).length > 1) return `ORA-00907: missing right parenthesis${hint}`;
+      if ((from === null && i < m && this.splitTop(i, m).length > 1) ||
+          (from !== null && from + 1 < m && this.splitTop(from + 1, m).length > 1)) {
+        return `ORA-00907: missing right parenthesis${hint}`;
+      }
     }
     return null;
   }

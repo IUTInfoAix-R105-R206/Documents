@@ -324,6 +324,9 @@ const CHECKS = [
   ["SELECT nomPil FROM Pilote WHERE TRIM(nomPil, 'D') = 'UPRE'", "ORA-00907: missing right parenthesis"],
   ["SELECT TRIM(FROM nomPil) FROM Pilote", "ORA-30000: missing either trim specification or char expression in TRIM"],
   ["SELECT TRIM(LEADING nomPil) FROM Pilote", "ORA-00923: FROM keyword not found where expected"],
+  ["SELECT TRIM(LEADING 'x' FROM nomPil, 'y') FROM Pilote", "ORA-00907: missing right parenthesis"],
+  ["CREATE INDEX IF NOT EXISTS i ON trim(a, b)", null],
+  ["CREATE UNIQUE INDEX IF NOT EXISTS app_i ON trim(a, b)", null],
   ["SELECT TRIM(LEADING 'D' FROM nomPil), TRIM(nomPil), TRIM(SUBSTR(nomPil, 1, 2)), TRIM(LEADING FROM nomPil) FROM Pilote", null],
 ];
 
