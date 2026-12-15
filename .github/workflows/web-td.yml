@@ -26,6 +26,7 @@ on:
       - 'scripts/session_questions.py'
       - 'scripts/test-session-grading.mjs'
       - 'scripts/test-autocomplete.mjs'
+      - 'scripts/test-statement.mjs'
       - 'scripts/test-store.mjs'
       - 'scripts/test-engine-client.mjs'
       - 'scripts/test-sheet.mjs'
@@ -74,6 +75,7 @@ on:
       - 'scripts/session_questions.py'
       - 'scripts/test-session-grading.mjs'
       - 'scripts/test-autocomplete.mjs'
+      - 'scripts/test-statement.mjs'
       - 'scripts/test-store.mjs'
       - 'scripts/test-engine-client.mjs'
       - 'scripts/test-sheet.mjs'
@@ -140,6 +142,10 @@ jobs:
       - name: Logique d'autocomplétion contextuelle
         if: matrix.td == 'r206-td2'
         run: node scripts/test-autocomplete.mjs
+
+      - name: Énoncés (texte et tableaux)
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-statement.mjs
 
       - name: Enregistrement et reprise d'une feuille
         if: matrix.td == 'r206-td2'
