@@ -23,15 +23,22 @@ algébrique). Modifier une réponse ne change pas son verdict : il faut l'exécu
   prérequis a changé ;
 - *verrouillée* : un prérequis n'est pas exact, la question ne s'exécute pas.
 
-**Prérequis** : question dont une question LDD/LMD part (`-- @requires Q11, Q19` dans le
+**Prérequis** : question dont une question de session part (`-- @requires Q11, Q19` dans le
 corrigé). Ses réponses sont rejouées, dans l'ordre, avant celle de l'étudiant. Quand un
 verdict change, les questions qui en partent sont réévaluées de proche en proche.
 
-**Question de cours** : question sans résultat attendu ni notation sur l'état de la base
-(`expectedCols: null` sans `session`). Elle n'est ni notée, ni dans la feuille ; l'export
-la marque « question de cours ».
-_À distinguer_ d'une **question LDD/LMD** (`session`), qui a aussi `expectedCols: null` mais
-est notée sur l'état de la base.
+**Nature d'une question** : ce que la page fait d'une question, déduit de `questions.json`
+par `natureOf` (`js/nature.js`) et nulle part ailleurs. Trois natures :
+- **question de cours** (`"cours"`) : ni éditeur ni note, hors de la feuille ; l'export la
+  marque « question de cours ». Le générateur y range aussi les en-têtes sans SQL, les
+  questions LDD/LMD sans script Oracle des données et les requêtes Oracle non simulées ;
+- **question de requête** (`"requête"`) : la réponse s'exécute sur une base neuve et est
+  notée sur son résultat (SQL ou algèbre) ;
+- **question de session** (`"session"`) : la réponse s'exécute dans une session Oracle
+  simulée, après les réponses à ses prérequis (LDD/LMD, vues, dictionnaire `User_*`), et
+  est notée sur l'état de la base, sur son résultat ou sur les deux.
+_À éviter_ : tester `expectedCols === null` pour reconnaître une question de cours : une
+question de session peut aussi n'avoir aucun résultat attendu.
 
 **Évaluateur** : ce qui exécute et note une réponse ; c'est la seule règle d'exactitude.
 Module : `js/evaluator.js`. Dans la page, il tourne dans l'exécutant (`serve-td.js`, sous la
