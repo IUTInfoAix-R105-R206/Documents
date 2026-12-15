@@ -17,7 +17,7 @@ const questions = JSON.parse(readFileSync(resolve(site, "questions.json"), "utf8
 const db = questions.database;
 await engine.initEngine(db.schemaFile, db.insertFile);
 if (db.oracleFile) await engine.initSession(db.oracleFile);
-const { evaluate, execute } = makeEvaluator({ engine, mode: questions.mode || "sql", catalog: db.catalog });
+const { evaluate, execute, tryRun } = makeEvaluator({ engine, mode: questions.mode || "sql", catalog: db.catalog });
 const byId = new Map(questions.sections.flatMap((s) => s.items).filter((i) => i.type === "question").map((i) => [i.id, i]));
 const Q = (id) => byId.get(id);
 
@@ -48,6 +48,14 @@ const SUITES = {
     test("SQL : résultat faux", async () => {
       const v = await evaluate(Q("q4"), "SELECT numCl, nom, prenom, cp, ville FROM Client ORDER BY numCl DESC");
       assert.deepEqual([v.state, v.detail.g.kind, v.detail.g.colsOk, v.detail.g.rowsOk], ["inexacte", "wrong", true, false]);
+    });
+    test("terrain d'essai : la dernière instruction, sans note, sur une base neuve", async () => {
+      const out = await tryRun("UPDATE Client SET ville = 'X';\nSELECT COUNT(*) FROM Client WHERE ville = 'X'");
+      assert.ok(out.result.rows[0][0] > 0, JSON.stringify(out.result));
+      assert.equal(out.sql, null);
+      const next = await tryRun("SELECT COUNT(*) FROM Client WHERE ville = 'X'");
+      assert.deepEqual(next.result.rows, [[0]], "l'UPDATE ne survit pas : base neuve à chaque exécution");
+      assert.match((await tryRun("SELECT nom FROM Client AS C")).result.error, /ORA-03048/);
     });
     test("SQL : refus d'Oracle (alias de table avec AS)", async () => {
       const v = await evaluate(Q("q4"), "SELECT numCl, nom, prenom, cp, ville FROM Client AS C");
@@ -87,6 +95,13 @@ const SUITES = {
       const v = await evaluate(Q("q2"), "R2.1 := SELECTON (Avion / x = 1)");
       assert.equal(v.state, "erreur");
       assert.ok(v.detail.compileError);
+    });
+    test("terrain d'essai en algèbre : compilé dans l'exécutant, SQL compilé renvoyé", async () => {
+      const out = await tryRun("R := PROJECTION (Avion / nomAv)");
+      assert.ok(out.result.rows.length > 0);
+      assert.match(out.sql, /SELECT/i);
+      const bad = await tryRun("R := PROJECTON (Avion / nomAv)");
+      assert.ok(bad.result.error && bad.sql === null, JSON.stringify(bad));
     });
     test("algèbre : sélection compilée puis exécutée", async () => {
       const out = await execute(Q("q2"), "R := PROJECTION (Avion / nomAv)");

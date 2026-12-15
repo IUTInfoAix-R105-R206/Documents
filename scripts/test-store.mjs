@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildExport, parseExport } from "../templates/web-td/js/store.js";
+import { buildExport, parseExport, makeStore } from "../templates/web-td/js/store.js";
 import { natureOf } from "../templates/web-td/js/nature.js";
 
 const q = (num, statement, extra = {}) => ({ type: "question", id: "q" + num, num: String(num), statement, expectedCols: 1, ...extra });
@@ -38,6 +38,21 @@ const alg = sheet("algebra"), algState = { answers: { q1: "R1 := SELECTION (Avio
 assert.deepEqual(parseExport(alg, buildExport(alg, algState)), algState);
 
 assert.ok(parseExport({ ...sql, tdLabel: "R1.05 - TD7" }, text).error, "feuille d'un autre TD");
+
+// Brouillon du terrain d'essai : gardé sous sa clé d'avant, effacé avec les réponses par
+// « Tout effacer », jamais dans la feuille enregistrée.
+const ls = new Map();
+globalThis.localStorage = { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
+const store = makeStore("r1.05-td7");
+assert.equal(store.loadDraft(), "", "pas de brouillon au départ");
+store.saveDraft("SELECT 1 FROM DUAL");
+assert.equal(ls.get("webtd:r1.05-td7:playground"), "SELECT 1 FROM DUAL", "clé d'avant gardée");
+assert.equal(makeStore("r1.05-td7").loadDraft(), "SELECT 1 FROM DUAL");
+store.save({ answers: { q1: "x" }, name: "" });
+store.clear();
+assert.equal(ls.size, 0, "Tout effacer retire les réponses et le brouillon");
+assert.ok(!buildExport(sql, state).includes("SELECT 1 FROM DUAL"), "le brouillon n'est pas dans la feuille");
+delete globalThis.localStorage;
 assert.ok(parseExport(sql, "SELECT 1").error, "fichier quelconque");
 assert.ok(parseExport(sql, "").error, "fichier vide");
 
