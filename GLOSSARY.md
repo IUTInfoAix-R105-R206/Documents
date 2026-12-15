@@ -49,9 +49,11 @@ attributs dans un autre ordre) : le corrigé doit être exact sans tolérance.
 **Simulation d'Oracle** : ce qui fait se comporter SQLite comme Oracle dans la page :
 contrôles stricts (refus de ce qu'Oracle refuse), traduction de la syntaxe Oracle
 (`js/oracle-compat.js`, `js/sql-quantifiers.js`), session LDD/LMD (`js/oracle-session.js`) et
-empreintes (`js/canon.js`). Elle n'existe qu'en JavaScript : le générateur l'exécute par
+empreintes (`js/canon.js`). La simulation n'existe qu'en JavaScript : le générateur l'exécute par
 `scripts/webtd-run.mjs` et Oracle la juge (`make verify-oracle-parity-*`,
 `verify-oracle-session-*`). Voir `docs/adr/0001-simulation-oracle-en-javascript.md`.
+Une instruction s'exécute comme Oracle par une seule suite d'étapes, `runOracle`
+(`js/oracle-run.js`), pour la page, la session et le générateur.
 _À éviter_ : « jumeau Python », « parité Python/JS ».
 
 **Catalogue des fonctions Oracle** : la liste blanche des fonctions qu'une page accepte

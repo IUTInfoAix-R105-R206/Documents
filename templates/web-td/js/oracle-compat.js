@@ -26,7 +26,8 @@
 //   - MINUS → EXCEPT ; OFFSET n ROWS / FETCH FIRST n ROWS ONLY → LIMIT / OFFSET ;
 //   - ORDER BY : NULL en dernier en ordre croissant, en premier en décroissant (Oracle) ;
 //   - START WITH / CONNECT BY → WITH RECURSIVE (classe Hierarchy).
-// setupOracle(db) : fonctions, table DUAL, LIKE sensible à la casse. Les dates sont
+// setupOracle(db), sur une base vide avant les données : fonctions, table DUAL, LIKE sensible
+// à la casse. Les dates sont
 // stockées en texte ISO 'YYYY-MM-DD' (ou 'YYYY-MM-DD HH:MM:SS') ; le calendrier est
 // calculé en arithmétique entière.
 
@@ -2871,7 +2872,8 @@ export function registerOracleFunctions(db) {
   db.run("PRAGMA case_sensitive_like = ON");
 }
 
-// Fonctions + table DUAL : à appeler après le chargement des données.
+// Fonctions + table DUAL : à appeler sur une base vide, avant d'y charger les données (elles
+// peuvent appeler ORA_TO_DATE). Page (engine.js), session et générateur (webtd-run.mjs).
 export function setupOracle(db) {
   registerOracleFunctions(db);
   db.run(ORACLE_SETUP_SQL);

@@ -23,7 +23,7 @@
 // Chaque requête passe par engine.js comme une saisie d'étudiant (contrôles stricts,
 // traduction, clés étrangères, heures réduites à HH:MM) ; les empreintes viennent de canon.js.
 // En algèbre, comme dans la page : algebra.js compile l'expression avec le catalogue, puis
-// engine.runQuery(sql, "algebra") l'exécute ; `translated` est alors le SQL compilé, et
+// engine.runQueryTranslated(sql, "algebra") l'exécute ; `translated` est alors le SQL compilé, et
 // `kind` dit si une erreur vient de la compilation ("algebra") ou de l'exécution ("sql").
 // canonError signale une valeur que le générateur refuse de publier (BLOB, nombre non fini
 // ou hors plage). Les fichiers JS et sql.js sont lus depuis --web-root (défaut :
@@ -69,12 +69,11 @@ const catalog = algebra
   ? Object.fromEntries(Object.entries(engine.getSchema().columns).filter(([t]) => t !== "DUAL"))
   : null;
 
-// Requête prête pour engine.runQuery : le texte Oracle, ou le SQL compilé de l'algèbre.
+// Requête prête pour engine.runQueryTranslated : le texte Oracle, ou le SQL compilé de l'algèbre.
 function prepare(text) {
-  if (!algebra) return { sql: text, translated: compat.translateOracle(text) };
+  if (!algebra) return { sql: text };
   try {
-    const { sql } = compileAlgebra(text, catalog);
-    return { sql, translated: sql };
+    return { sql: compileAlgebra(text, catalog).sql };
   } catch (e) {
     if (e instanceof AlgebraError) return { error: String(e.message || e), kind: "algebra" };
     throw e;
@@ -85,10 +84,9 @@ function prepare(text) {
 function runReversed(translated) {
   const db = new SQL.Database();
   try {
-    compat.registerOracleFunctions(db);
+    compat.setupOracle(db);
     db.run(files.schema);
     if (files.insert.trim()) db.run(files.insert);
-    db.run(compat.ORACLE_SETUP_SQL);
     db.run("PRAGMA reverse_unordered_selects = ON");
     return executeAll(db, translated, compat.hourOnly)?.rows ?? [];
   } finally {
@@ -100,10 +98,11 @@ const results = [];
 for (const text of job.queries || []) {
   const p = prepare(text);
   if (p.error) { results.push({ error: p.error, kind: p.kind }); continue; }
-  const r = engine.runQuery(p.sql, algebra ? "algebra" : "sql");
+  const r = engine.runQueryTranslated(p.sql, algebra ? "algebra" : "sql");
   if (r.error) { results.push(algebra ? { error: r.error, kind: "sql" } : { error: r.error }); continue; }
   const ncols = r.cols.length;
-  const out = { translated: p.translated, ncols, nrows: r.rows.length };
+  // translated : SQL exécuté par la page (traduit d'Oracle, ou compilé de l'algèbre).
+  const out = { translated: r.translated, ncols, nrows: r.rows.length };
   const problem = canonProblem(r.rows);
   if (problem) out.canonError = problem;
   out.hashSorted = await hashResult(ncols, r.rows, false);
