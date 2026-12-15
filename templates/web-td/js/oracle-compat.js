@@ -19,6 +19,9 @@
 //     MAX / MIN scalaires ; EXTRACT(YEAR FROM d) → ORA_EXTRACT('YEAR', d) ;
 //   - opérande comparé à une date → ORA_AS_DATE, à un nombre → ORA_AS_NUM ;
 //   - SYSDATE → ORA_SYSDATE() ; littéral DATE '…' → '…' ; '' → NULL (Oracle) ;
+//   - requête entre parenthèses en tête d'instruction ou autour d'une opération ensembliste
+//     ((SELECT …) UNION (SELECT …)) : parenthèses retirées, ou SELECT * FROM (…) si le membre
+//     a son propre ORDER BY / FETCH, une opération ensembliste ou un WITH ;
 //   - MINUS → EXCEPT ; OFFSET n ROWS / FETCH FIRST n ROWS ONLY → LIMIT / OFFSET ;
 //   - ORDER BY : NULL en dernier en ordre croissant, en premier en décroissant (Oracle) ;
 //   - START WITH / CONNECT BY → WITH RECURSIVE (classe Hierarchy).
@@ -55,6 +58,7 @@ export const KEYWORDS = new Set(`
 const HOUR_LITERAL = /^'\s*[0-9]{1,2}\s*(?:[:hH]\s*[0-9]{0,2}(?::[0-9]{0,2})?)?\s*'$/;
 const COMPARISONS = ["=", "<>", "!=", "<", "<=", ">", ">="];
 const LEVELS = [["||"], ["*", "/", "%"], ["+", "-"]];
+const SET_OPS = ["UNION", "INTERSECT", "EXCEPT", "MINUS"];
 const WRAP = { "+": "ORA_ADD", "-": "ORA_SUB", "/": "ORA_DIV", "||": "ORA_CONCAT" };
 
 // Fonctions Oracle : nom → [cible, nb min d'arguments, nb max, valeurs des arguments omis].
@@ -344,6 +348,40 @@ export class Rewriter {
     return [nxt, items[0]];
   }
 
+  // Requête entre parenthèses [k, m] (« ( » en k) qu'Oracle accepte et SQLite refuse : membre
+  // d'une opération ensembliste (après UNION [ALL], INTERSECT, MINUS, EXCEPT, ou avant l'un
+  // d'eux en tête d'instruction ou de sous-requête), ou instruction entière. Les parenthèses
+  // sont retirées quand le membre est un SELECT simple ; s'il porte un ORDER BY, un FETCH,
+  // une opération ensembliste ou un WITH, il devient SELECT * FROM (…), ce qui garde son
+  // regroupement (t UNION ALL (u MINUS v)) et sa limite. Renvoie [suivant, texte] ou null.
+  startsQuery(k) {
+    if (this.isWord(k, "SELECT", "WITH")) return true;
+    return this.isOp(k, "(") && this.startsQuery(k + 1);
+  }
+
+  queryMember(k, j) {
+    if (!this.isOp(k, "(") || !this.startsQuery(k + 1)) return null;
+    const m = this.matchParen(k, j);
+    if (m === null) return null;
+    const opening = k === 0 || this.isOp(k - 1, ";", "(");
+    const afterSetOp = k > 0 && (this.isWord(k - 1, ...SET_OPS) ||
+      (k > 1 && this.isWord(k - 1, "ALL") && this.isWord(k - 2, "UNION")));
+    const beforeSetOp = this.isWord(m + 1, ...SET_OPS);
+    const statement = (k === 0 || this.isOp(k - 1, ";"));
+    if (!(afterSetOp || (opening && beforeSetOp) || statement)) return null;
+    let a = k + 1, b = m;
+    while (this.isOp(a, "(") && this.matchParen(a, b) === b - 1) { a++; b--; }
+    let simple = this.isWord(a, "SELECT"), depth = 0;
+    for (let p = a; p < b && simple; p++) {
+      if (this.isOp(p, "(")) depth++;
+      else if (this.isOp(p, ")")) depth--;
+      else if (depth === 0 && (this.isWord(p, ...SET_OPS, "FETCH", "OFFSET", "LIMIT") ||
+          (this.isWord(p, "ORDER") && this.isWord(p + 1, "BY")))) simple = false;
+    }
+    const body = this.transform(a, b);
+    return [m + 1, simple ? body : `SELECT * FROM (${body})`];
+  }
+
   // Clauses
   orderBy(k, j) {
     let end = k + 2, depth = 0;
@@ -460,6 +498,13 @@ export class Rewriter {
         }
         out.push(this.src.slice(this.t[k][2], this.t[m][3]));
         k = m + 1;
+        continue;
+      }
+      const member = this.queryMember(k, j);
+      if (member !== null) {
+        out.push(member[1]);
+        k = member[0];
+        prev = null;
         continue;
       }
       if (this.isWord(k, "ORDER") && this.isWord(k + 1, "BY")) {
@@ -847,8 +892,6 @@ export function checkOracle(sql) {
 //       ORDER BY _path)                       -- file : parcours en profondeur (Oracle)
 //   SELECT <liste, LEVEL → LEVEL_> FROM _hN a [WHERE …] [ORDER BY …]
 // Le WHERE d'origine s'applique après la construction de la hiérarchie, comme sous Oracle.
-
-const SET_OPS = ["UNION", "INTERSECT", "EXCEPT", "MINUS"];
 
 class Hierarchy extends Checker {
   isHierarchical(k, end) {

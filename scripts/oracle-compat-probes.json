@@ -339,6 +339,36 @@
       "sql": "SELECT numPil FROM Pilote MINUS SELECT numPil FROM Vol"
     },
     {
+      "id": "set-member-parenthesized",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage UNION ALL (SELECT idV FROM Planning WHERE tarif > 800)"
+    },
+    {
+      "id": "set-first-member-parenthesized",
+      "db": "voyages",
+      "sql": "(SELECT villeArr AS ville FROM Voyage) UNION SELECT ville FROM Client ORDER BY ville DESC"
+    },
+    {
+      "id": "set-member-grouping",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage MINUS (SELECT idV FROM Planning MINUS SELECT idV FROM Reservation)"
+    },
+    {
+      "id": "set-member-fetch",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage WHERE nbEtoiles = 5 UNION ALL (SELECT idV FROM Planning ORDER BY tarif DESC, idV, dateDep FETCH FIRST 2 ROWS ONLY) ORDER BY 1"
+    },
+    {
+      "id": "set-members-in-subquery",
+      "db": "voyages",
+      "sql": "SELECT nom FROM Client WHERE numCl IN ((SELECT numCl FROM Reservation WHERE nbPers >= 2) INTERSECT (SELECT numCl FROM Reservation WHERE idV = 354))"
+    },
+    {
+      "id": "query-parenthesized",
+      "db": "voyages",
+      "sql": "((SELECT idV, hotel FROM Voyage WHERE nbEtoiles = 5)) ORDER BY idV"
+    },
+    {
       "id": "fetch-first",
       "db": "voyages",
       "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif, idV, dateDep FETCH FIRST 3 ROWS ONLY"
