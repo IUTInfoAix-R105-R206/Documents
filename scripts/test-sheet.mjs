@@ -163,6 +163,30 @@ test("une erreur interne retire l'ancien ✓", async () => {
   assert.deepEqual(sheet.progress(), { exact: 0, total: 5 });
 });
 
+test("un abonné qui lève une erreur ne bloque ni les autres abonnés ni les questions dépendantes", async () => {
+  const { sheet, events } = setup();
+  await all(sheet, { q11: "ok 11", q16: "ok 16" });
+  const logged = [], realError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  const off = sheet.subscribe((id, v, cause) => {
+    if (id === "q11" && cause === "exécution") throw new Error("affichage cassé");
+  });
+  let after = 0;
+  const offAfter = sheet.subscribe(() => after++);
+  try {
+    sheet.edit("q11", "ko 11");
+    const v = await sheet.run("q11"); // ne rejette pas
+    assert.equal(v.state, "inexacte");
+    assert.ok(after >= 2, "l'abonné suivant (la progression) est prévenu, pour q11 puis pour q16");
+    assert.ok(events.some(([id, state, cause]) => id === "q16" && state === "verrouillée" && cause === "verrou"),
+      "q16 est réévaluée : son ancien ✓ disparaît");
+    assert.deepEqual(sheet.progress(), { exact: 0, total: 5 });
+    assert.ok(logged.some((l) => /affichage cassé/.test(l)), "l'erreur reste visible dans la console");
+  } finally {
+    console.error = realError; off(); offAfter();
+  }
+});
+
 test("exécuter une question verrouillée renvoie « verrouillée » sans rien lancer", async () => {
   const { sheet, ev, events } = setup();
   sheet.edit("q16", "ok 16");
