@@ -124,7 +124,7 @@ function build(root, config, workspace) {
     mode: config.mode, text: storage.get(textKey) || "", rows: 8, getSchema: workspace.schema,
     label: algebra ? "Expression algébrique" : "Instructions SQL",
     // Une phrase, pas du code : une requête en grisé ressemble à une suggestion à valider par Tab.
-    placeholder: algebra ? "Écrivez ici votre expression algébrique…" : "Écrivez ici vos instructions SQL…",
+    placeholder: algebra ? "Écrivez votre expression algébrique ici…" : "Écrivez vos instructions SQL ici…",
     onChange: saveSoon, onRun: run,
   });
   window.addEventListener("pagehide", () => storage.set(textKey, editor.textarea.value));
