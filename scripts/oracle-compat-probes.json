@@ -652,6 +652,36 @@
       "sql": "SELECT \"numPil\" FROM Pilote"
     },
     {
+      "id": "strict-ok-quoted-cte",
+      "db": "airbase",
+      "sql": "WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote WHERE adresse = 'LYON') SELECT \"Lyonnais\".nomPil FROM \"Lyonnais\""
+    },
+    {
+      "id": "strict-ok-quoted-cte-special",
+      "db": "airbase",
+      "sql": "WITH \"ora-01427 #1\" AS (SELECT numPil FROM Pilote WHERE numPil = 106) SELECT (SELECT numPil FROM \"ora-01427 #1\") x FROM DUAL"
+    },
+    {
+      "id": "strict-ok-quoted-cte-columns",
+      "db": "airbase",
+      "sql": "WITH \"Villes\"(\"Ville\", \"Nb\") AS (SELECT adresse, COUNT(*) FROM Pilote GROUP BY adresse) SELECT \"Ville\", \"Nb\" FROM \"Villes\""
+    },
+    {
+      "id": "strict-ok-quoted-table-alias",
+      "db": "airbase",
+      "sql": "SELECT \"p\".nomPil FROM Pilote \"p\" JOIN Vol \"v\" ON \"p\".numPil = \"v\".numPil WHERE \"p\".salaire > 5000"
+    },
+    {
+      "id": "strict-ok-quoted-case-alias",
+      "db": "airbase",
+      "sql": "SELECT CASE WHEN salaire > 5000 THEN 'OUI' ELSE 'NON' END \"Riche\", COUNT(*) FROM Pilote GROUP BY CASE WHEN salaire > 5000 THEN 'OUI' ELSE 'NON' END ORDER BY \"Riche\""
+    },
+    {
+      "id": "strict-quoted-cte-wrong-case",
+      "db": "airbase",
+      "sql": "WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM \"lyonnais\""
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"

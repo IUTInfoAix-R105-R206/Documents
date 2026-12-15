@@ -745,16 +745,35 @@ class Checker extends Rewriter {
     return null;
   }
 
+  // Noms entre guillemets que la requête définit elle-même, valides avec leur casse exacte :
+  // nom de sous-requête du WITH (et sa liste de colonnes), alias de colonne ou de table.
   quotedAliases() {
     const defs = new Set();
-    this.t.forEach(([kind, text], m) => {
-      if (kind === "qid" && text.startsWith('"') && m > 0 && (this.isWord(m - 1, "AS") ||
-          ((["qid", "num", "str"].includes(this.t[m - 1][0]) || this.isOp(m - 1, ")") ||
-            (this.t[m - 1][0] === "id" && !KEYWORDS.has(this.t[m - 1][1].toUpperCase()))) &&
-           (this.isOp(m + 1, ",") || this.isWord(m + 1, "FROM") || m + 1 === this.t.length)))) {
-        defs.add(text);
+    const quoted = (m) => m < this.t.length && this.t[m][0] === "qid" && this.t[m][1].startsWith('"');
+    // Fin d'une expression ou d'une table : un nom qui la suit directement en est l'alias.
+    const operandEnd = (m) => ["qid", "num", "str"].includes(this.t[m][0]) || this.isOp(m, ")") ||
+      this.isWord(m, "END") || (this.t[m][0] === "id" && !KEYWORDS.has(this.t[m][1].toUpperCase()));
+    // Ce qui peut suivre un alias : séparateur, fin de bloc ou mot-clé (FROM, WHERE, JOIN, ORDER…).
+    const afterAlias = (m) => m >= this.t.length || this.isOp(m, ",") || this.isOp(m, ")") ||
+      this.isOp(m, ";") || (this.t[m][0] === "id" && KEYWORDS.has(this.t[m][1].toUpperCase()));
+    for (let m = 1; m < this.t.length; m++) {
+      if (!quoted(m)) continue;
+      const text = this.t[m][1];
+      if (this.isWord(m - 1, "AS") || (operandEnd(m - 1) && afterAlias(m + 1))) defs.add(text);
+      // WITH "nom" [("col", …)] AS ( … ) ; les sous-requêtes suivantes après une virgule.
+      if (this.isWord(m - 1, "WITH") || this.isOp(m - 1, ",")) {
+        let k = m + 1;
+        const cols = [];
+        if (this.isOp(k, "(")) {
+          for (k++; k < this.t.length && !this.isOp(k, ")"); k++) if (quoted(k)) cols.push(this.t[k][1]);
+          k++;
+        }
+        if (this.isWord(k, "AS") && this.isOp(k + 1, "(")) {
+          defs.add(text);
+          cols.forEach((c) => defs.add(c));
+        }
       }
-    });
+    }
     return defs;
   }
 
