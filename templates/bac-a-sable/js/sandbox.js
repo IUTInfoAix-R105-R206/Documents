@@ -2,9 +2,8 @@
 // réglée par sandbox.json. L'exécution se fait à part (remote.js) sur une base dont workspace.js garde l'état.
 
 import { connect } from "./remote.js";
-import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, storage, button, zoomButtons, barTitle, lineNumbers } from "./ui.js";
-import { highlightSQL, highlightAlgebra } from "./highlight.js";
-import { attachAutocomplete } from "./autocomplete.js";
+import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, storage, button, zoomButtons, barTitle } from "./ui.js";
+import { createEditor } from "./editor.js";
 import { downloadText } from "./store.js";
 
 function panel(cls, title, aside, body) {
@@ -72,52 +71,6 @@ function collapseToggle(node, key) {
   return toggle;
 }
 
-// ── Éditeur ─────────────────────────────────────────────────────────────────
-
-function createEditor({ algebra, key, getSchema, onRun }) {
-  const textarea = el("textarea", { class: "q-input", attrs: {
-    spellcheck: "false", rows: "8", "aria-label": algebra ? "Expression algébrique" : "Instructions SQL",
-    placeholder: algebra ? "R1 = SÉLECTION (Etudiant / annee < 3)" : "SELECT * FROM Etudiant;",
-  } });
-  const code = el("code");
-  const pre = el("pre", { class: "q-highlight", attrs: { "aria-hidden": "true" } }, [code]);
-  const gutter = lineNumbers(textarea);
-  const highlight = algebra ? highlightAlgebra : highlightSQL;
-  const scroll = () => { pre.scrollTop = textarea.scrollTop; };
-  const save = () => storage.set(key, textarea.value);
-  const saveSoon = debounce(save, 400);
-  const changed = () => {
-    code.innerHTML = highlight(textarea.value + "\n");
-    gutter.update();
-    scroll();
-    saveSoon();
-  };
-
-  const completion = attachAutocomplete(textarea, {
-    getMode: () => (algebra ? "algebra" : "sql"), getSchema, onInsert: changed,
-  });
-  textarea.addEventListener("input", changed);
-  textarea.addEventListener("scroll", scroll);
-  textarea.addEventListener("keydown", (e) => {
-    if (completion.handleKeydown(e)) return;
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); onRun(); }
-    else if (e.key === "Tab" && !e.shiftKey) {
-      e.preventDefault();
-      textarea.setRangeText("    ", textarea.selectionStart, textarea.selectionEnd, "end");
-      changed();
-    }
-  });
-  window.addEventListener("pagehide", save);
-
-  textarea.value = storage.get(key) || "";
-  changed();
-  return {
-    node: el("div", { class: "q-editor" }, [pre, gutter.node, textarea]),
-    textarea,
-    setText(text) { textarea.value = text; changed(); textarea.focus(); },
-  };
-}
-
 // ── Page ────────────────────────────────────────────────────────────────────
 
 function build(root, config, workspace) {
@@ -164,7 +117,16 @@ function build(root, config, workspace) {
     result.scrollTop = 0;
     if (!algebra) tables.refresh(); // en algèbre, les données ne changent jamais
   });
-  const editor = createEditor({ algebra, key: key("text"), getSchema: workspace.schema, onRun: run });
+  // Texte gardé d'une visite à l'autre : 400 ms après la dernière frappe, et à la fermeture.
+  const textKey = key("text");
+  const saveSoon = debounce((text) => storage.set(textKey, text), 400);
+  const editor = createEditor({
+    mode: config.mode, text: storage.get(textKey) || "", rows: 8, getSchema: workspace.schema,
+    label: algebra ? "Expression algébrique" : "Instructions SQL",
+    placeholder: algebra ? "R1 = SÉLECTION (Etudiant / annee < 3)" : "SELECT * FROM Etudiant;",
+    onChange: saveSoon, onRun: run,
+  });
+  window.addEventListener("pagehide", () => storage.set(textKey, editor.textarea.value));
   note(EMPTY);
 
   const runButton = button("Exécuter ▶", run, "btn-run");
