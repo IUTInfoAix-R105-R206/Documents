@@ -2,7 +2,7 @@
 // réglée par sandbox.json. L'exécution se fait à part (remote.js) sur une base dont workspace.js garde l'état.
 
 import { connect } from "./remote.js";
-import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, storage, button, zoomButtons, barTitle } from "./ui.js";
+import { el, debounce, renderTable, renderSteps, storage, button, zoomButtons, barTitle } from "./ui.js";
 import { createEditor } from "./editor.js";
 import { downloadText } from "./store.js";
 
@@ -105,7 +105,7 @@ function build(root, config, workspace) {
   }
 
   const run = () => busy(async () => {
-    const steps = await workspace.run(selectedPart(editor.textarea) ?? editor.textarea.value);
+    const steps = await workspace.run(editor.selection() ?? editor.text());
     if (!steps.length) return note(EMPTY);
     const [step] = steps;
     count.textContent = steps.length > 1 ? plural(steps.length, "instruction") : step.rows ? plural(step.rows.length, "ligne") : "";
@@ -120,18 +120,17 @@ function build(root, config, workspace) {
   // Texte gardé d'une visite à l'autre : 400 ms après la dernière frappe, et à la fermeture.
   const textKey = key("text");
   const saveSoon = debounce((text) => storage.set(textKey, text), 400);
+  const runButton = button("Exécuter ▶", () => run(), "btn-run");
   const editor = createEditor({
     mode: config.mode, text: storage.get(textKey) || "", rows: 8, getSchema: workspace.schema,
     label: algebra ? "Expression algébrique" : "Instructions SQL",
     // Une phrase, pas du code : une requête en grisé ressemble à une suggestion à valider par Tab.
     placeholder: algebra ? "Écrivez votre expression algébrique ici…" : "Écrivez vos instructions SQL ici…",
-    onChange: saveSoon, onRun: run,
+    onChange: saveSoon, onRun: run, runButton,
   });
-  window.addEventListener("pagehide", () => storage.set(textKey, editor.textarea.value));
+  window.addEventListener("pagehide", () => storage.set(textKey, editor.text()));
   note(EMPTY);
 
-  const runButton = button("Exécuter ▶", run, "btn-run");
-  bindRunLabel(editor.textarea, runButton);
 
   const extension = algebra ? ".algebre" : ".sql";
   const picker = el("input", { attrs: { type: "file", accept: `${extension},.txt`, hidden: "" } });
@@ -140,7 +139,7 @@ function build(root, config, workspace) {
     if (!file) return;
     const text = (await file.text()).replace(/^﻿/, "").replace(/\r\n?/g, "\n");
     picker.value = ""; // permet de reprendre deux fois le même fichier
-    if (editor.textarea.value.trim() && !confirm(`Remplacer le texte de l'éditeur par « ${file.name} » ?`)) return;
+    if (editor.text().trim() && !confirm(`Remplacer le texte de l'éditeur par « ${file.name} » ?`)) return;
     editor.setText(text);
   });
 
@@ -149,7 +148,7 @@ function build(root, config, workspace) {
       barTitle(config.label, config.title), // « R1.05 - Bac à sable »
       el("div", { class: "bar-tools" }, [
         zoomButtons(key("zoom")),
-        button("Enregistrer", () => downloadText(config.id + extension, editor.textarea.value)),
+        button("Enregistrer", () => downloadText(config.id + extension, editor.text())),
         button("Reprendre un fichier", () => picker.click()),
         picker,
       ]),
@@ -167,7 +166,7 @@ function build(root, config, workspace) {
       : "Essais libres : rien n'est noté ni envoyé. La base garde vos modifications jusqu'à la réinitialisation ou au rechargement de la page.")
       + " Base des cours de Mickaël Martin-Nevot. Contenu sous licence CC BY-NC-SA." }),
   ]));
-  editor.textarea.focus();
+  editor.focus();
 }
 
 async function main() {
