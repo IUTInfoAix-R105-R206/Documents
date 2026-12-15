@@ -20,13 +20,12 @@ import os
 import re
 import sys
 import json
-import shutil
 import argparse
-import datetime
 import subprocess
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sqlite_compat import filter_schema, filter_insert
+from webtd_site import GenError, emit_site, write_solutions
 
 RE_SECTION = re.compile(r'^##\s+(.*?)\s*$')
 RE_H1 = re.compile(r'^#\s+(.*?)\s*$')
@@ -92,20 +91,6 @@ def relational_schema_html(path, section_marker=None, extra=None):
         i += 1
     return rels
 
-ALLOWED_TOP_KEYS = {
-    "formatVersion", "tdId", "tdLabel", "title", "intro",
-    "mode", "database", "canon", "sections", "subjectPdf",
-}
-ALLOWED_QUESTION_KEYS = {
-    "type", "id", "num", "statement", "expectedCols", "expectedRows",
-    "expectedLabel", "orderSensitive", "hashesSorted", "hashOrdered",
-    "difficulty", "tags", "sameAs",
-}
-
-
-class GenError(Exception):
-    pass
-
 
 def log(msg):
     print(msg, file=sys.stderr)
@@ -115,16 +100,6 @@ def expected_label(ncols, nrows):
     a = "attribut" if ncols == 1 else "attributs"
     t = "tuple" if nrows == 1 else "tuples"
     return f"{ncols} {a}, {nrows} {t}"
-
-
-def git_version(repo_root):
-    def run(args):
-        try:
-            return subprocess.check_output(args, cwd=repo_root, stderr=subprocess.DEVNULL).decode().strip()
-        except Exception:
-            return None
-    return (run(["git", "describe", "--exact-match", "--tags", "HEAD"])
-            or run(["git", "rev-parse", "--short", "HEAD"]) or "inconnu")
 
 
 def parse_md(path, section_marker="langage algébrique"):
@@ -226,57 +201,6 @@ def run_algebra(node_bin, script, web_root, schema_sql, insert_sql, jobs):
     if proc.returncode != 0:
         raise GenError(f"algebra-run.mjs a échoué :\n{proc.stderr.decode('utf-8', 'replace')}")
     return json.loads(proc.stdout.decode("utf-8"))
-
-
-def emit_site(template_dir, site_dir, schema_sql, insert_sql, questions_json, pdf_src=None):
-    if os.path.exists(site_dir):
-        shutil.rmtree(site_dir)
-    shutil.copytree(template_dir, site_dir)
-    data_dir = os.path.join(site_dir, "data")
-    os.makedirs(data_dir, exist_ok=True)
-    with open(os.path.join(data_dir, "schema.sql"), "w", encoding="utf-8") as f:
-        f.write(schema_sql)
-    with open(os.path.join(data_dir, "insert.sql"), "w", encoding="utf-8") as f:
-        f.write(insert_sql)
-    # PDF du sujet (facultatif) : copié dans le site pour rester accessible même
-    # quand le dépôt Documents sera privé. Seul le SUJET est publié (pas la correction).
-    if pdf_src:
-        shutil.copyfile(pdf_src, os.path.join(site_dir, questions_json["subjectPdf"]))
-    with open(os.path.join(site_dir, "questions.json"), "w", encoding="utf-8") as f:
-        json.dump(questions_json, f, ensure_ascii=False, indent=2)
-    open(os.path.join(site_dir, ".nojekyll"), "w").close()
-
-
-def audit_no_leak(site_dir, solutions, questions_json):
-    def norm(s):
-        return re.sub(r"\s+", " ", s).strip().lower()
-    extra = set(questions_json) - ALLOWED_TOP_KEYS
-    if extra:
-        raise GenError(f"Audit : clés racines inattendues : {extra}")
-    for sec in questions_json["sections"]:
-        for it in sec["items"]:
-            if it.get("type") == "question":
-                bad = set(it) - ALLOWED_QUESTION_KEYS
-                if bad:
-                    raise GenError(f"Audit : clés inattendues dans une question : {bad}")
-    texts = {}
-    for root, _, files in os.walk(site_dir):
-        for fn in files:
-            if fn.lower().endswith(".pdf"):
-                continue  # sujet PDF (binaire, ne contient pas la correction)
-            p = os.path.join(root, fn)
-            try:
-                texts[p] = norm(open(p, encoding="utf-8", errors="ignore").read())
-            except Exception:
-                pass
-    for sol in solutions:
-        for b in sol["blocks"]:
-            nb = norm(b["text"])
-            if len(nb) < 12:
-                continue
-            for p, t in texts.items():
-                if nb in t:
-                    raise GenError(f"Audit ANTI-FUITE : l'algèbre de {sol['id']} apparaît dans {p}")
 
 
 def main():
@@ -429,15 +353,11 @@ def main():
         else:
             log(f"⚠ PDF introuvable ({args.pdf}) - page générée sans lien vers le sujet")
 
-    log(f"→ Émission du site dans {args.output}")
-    emit_site(args.template_dir, args.output, schema_sql, insert_sql, questions_json, pdf_src)
-
-    os.makedirs(args.verify_out, exist_ok=True)
-    with open(os.path.join(args.verify_out, "solutions.json"), "w", encoding="utf-8") as f:
-        json.dump({"solutions": solutions}, f, ensure_ascii=False, indent=2)
-
-    log("→ Audit anti-fuite")
-    audit_no_leak(args.output, solutions, questions_json)
+    log(f"→ Émission du site dans {args.output}, puis audit anti-fuite")
+    markers = [(sol["id"], b["text"]) for sol in solutions for b in sol["blocks"]]
+    emit_site(args.template_dir, args.output, questions_json,
+              {"schema.sql": schema_sql, "insert.sql": insert_sql}, markers, pdf_src)
+    write_solutions(args.verify_out, solutions)
 
     log(f"✓ OK - {nq} questions générées, {len(theory)} question(s) de cours, "
         f"{len(drops)} drop(s). Site : {args.output}")

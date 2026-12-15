@@ -29,11 +29,8 @@ import os
 import re
 import sys
 import json
-import shutil
 import sqlite3
 import argparse
-import datetime
-import subprocess
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,20 +40,9 @@ from sqlite_compat import filter_schema, filter_insert, oracle_times
 from oracle_compat import translate_oracle, check_oracle, register_oracle_functions, hour_only, ORACLE_SETUP_SQL
 from oracle_session import split_script
 import session_questions
+from webtd_site import GenError, emit_site, write_solutions
 
 RE_ORDER_BY = re.compile(r'\border\s+by\b', re.IGNORECASE)
-
-# Clés autorisées dans questions.json (audit anti-fuite).
-ALLOWED_TOP_KEYS = {
-    "formatVersion", "tdId", "tdLabel", "title", "intro",
-    "database", "canon", "sections", "subjectPdf",
-}
-ALLOWED_QUESTION_KEYS = {
-    "type", "id", "num", "statement",
-    "expectedCols", "expectedRows", "expectedLabel",
-    "orderSensitive", "hashesSorted", "hashOrdered",
-    "difficulty", "tags", "sameAs", "theoryNote", "session",
-}
 
 # Fixtures de parité (cellules + résultats) rehashées par le vérificateur en JS.
 CANON_CELL_FIXTURES = [
@@ -82,10 +68,6 @@ CANON_CELL_FIXTURES = [
 ]
 
 
-class GenError(Exception):
-    pass
-
-
 def log(msg):
     print(msg, file=sys.stderr)
 
@@ -105,19 +87,6 @@ def decode_fixture(fx):
     if k == "text":
         return fx["v"]
     raise ValueError(k)
-
-
-def git_version(repo_root):
-    def run(args):
-        try:
-            return subprocess.check_output(
-                args, cwd=repo_root, stderr=subprocess.DEVNULL
-            ).decode().strip()
-        except Exception:
-            return None
-    return (run(["git", "describe", "--exact-match", "--tags", "HEAD"])
-            or run(["git", "rev-parse", "--short", "HEAD"])
-            or "inconnu")
 
 
 def build_db(data_dir):
@@ -402,75 +371,22 @@ def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, t
     return questions, solutions, nquestions
 
 
-def audit_no_leak(site_dir, solutions, questions):
-    """Vérifie qu'aucun SQL de correction n'apparaît dans le site et que les clés
-    de questions.json sont en liste blanche."""
-    def norm(s):
-        return re.sub(r"\s+", " ", s).strip().lower()
-
-    # 1. Clés de questions.json.
-    extra = set(questions) - ALLOWED_TOP_KEYS
-    if extra:
-        raise GenError(f"Audit : clés inattendues au niveau racine : {extra}")
-    for section in questions["sections"]:
-        for item in section["items"]:
-            if item.get("type") == "question":
-                bad = set(item) - ALLOWED_QUESTION_KEYS
-                if bad:
-                    raise GenError(f"Audit : clés inattendues dans une question : {bad}")
-
-    # 2. Aucun SQL de variante (normalisé) présent dans un fichier du site.
-    site_texts = {}
-    for root, _, files in os.walk(site_dir):
-        for fn in files:
-            if fn.lower().endswith(".pdf"):
-                continue  # sujet PDF (binaire, ne contient pas la correction)
-            path = os.path.join(root, fn)
-            try:
-                site_texts[path] = norm(open(path, encoding="utf-8", errors="ignore").read())
-            except Exception:
-                pass
-    for sol in solutions:
-        for sql in sol["variants"] + sol.get("oracle", []):
-            nsql = norm(sql)
-            if len(nsql) < 12:
-                continue  # trop court pour être un marqueur fiable
-            for path, text in site_texts.items():
-                if nsql in text:
-                    raise GenError(
-                        f"Audit ANTI-FUITE : la requête de {sol['id']} apparaît dans {path}")
-
-
-def emit_site(template_dir, site_dir, schema_sql, insert_sql, questions, pdf_src=None, oracle_script=None):
-    if os.path.exists(site_dir):
-        shutil.rmtree(site_dir)
-    shutil.copytree(template_dir, site_dir)
-    # Les données SQLite-propres (filtrées) - le navigateur n'a pas de logique de compat.
-    data_dir = os.path.join(site_dir, "data")
-    os.makedirs(data_dir, exist_ok=True)
-    with open(os.path.join(data_dir, "schema.sql"), "w", encoding="utf-8") as f:
-        f.write(schema_sql)
-    with open(os.path.join(data_dir, "insert.sql"), "w", encoding="utf-8") as f:
-        f.write(insert_sql)
-    # Script Oracle des données : point de départ des questions LDD/LMD, et à charger
-    # tel quel sous Oracle par les étudiants.
-    if oracle_script is not None:
-        with open(os.path.join(data_dir, "oracle.sql"), "w", encoding="utf-8") as f:
-            f.write(oracle_script)
-    # PDF du sujet (facultatif) : copié dans le site pour rester accessible même
-    # quand le dépôt Documents sera privé. Seul le SUJET est publié (pas la correction).
-    if pdf_src:
-        shutil.copyfile(pdf_src, os.path.join(site_dir, questions["subjectPdf"]))
-    with open(os.path.join(site_dir, "questions.json"), "w", encoding="utf-8") as f:
-        json.dump(questions, f, ensure_ascii=False, indent=2)
-    # GitHub Pages : désactiver Jekyll (préserve les fichiers commençant par _).
-    open(os.path.join(site_dir, ".nojekyll"), "w").close()
+def leak_markers(parsed, solutions):
+    """Textes du corrigé qui ne doivent apparaître nulle part dans le site : le SQL de
+    toutes les questions du corrigé, notées ou non (cours, Oracle seul, LDD sans script
+    des données), puis, pour les questions notées, variantes traduites, texte Oracle
+    d'origine et script complet des questions de session."""
+    markers = [("q" + item["num"], v["sql"])
+               for section in parsed["sections"] for item in section["items"]
+               if item["type"] == "question"
+               for v in item.get("variants", []) if v.get("sql")]
+    return markers + [(sol["id"], text)
+                      for sol in solutions
+                      for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])]
 
 
 def emit_verify(verify_dir, solutions):
-    os.makedirs(verify_dir, exist_ok=True)
-    with open(os.path.join(verify_dir, "solutions.json"), "w", encoding="utf-8") as f:
-        json.dump({"solutions": solutions}, f, ensure_ascii=False, indent=2)
+    write_solutions(verify_dir, solutions)
 
     # Fixtures de canonicalisation (cellules + résultats) avec hashes Python.
     cells = [canon.canon_cell(decode_fixture(fx)) for fx in CANON_CELL_FIXTURES]
@@ -522,7 +438,6 @@ def main():
                     help="Nom du PDF dans le site (défaut : sujet.pdf).")
     args = ap.parse_args()
 
-    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     db_name = args.db_name or os.path.basename(os.path.normpath(args.data_dir))
     verify_dir = args.verify_out or os.path.join(
         os.path.dirname(os.path.normpath(args.output).rstrip("/")) or ".",
@@ -540,9 +455,6 @@ def main():
         "td_id": args.td_id,
         "td_label": args.td_label,
         "db_name": db_name,
-        "version": git_version(repo_root),
-        "generated_at": datetime.datetime.now(datetime.timezone.utc)
-                        .replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     }
 
     manifest = json.load(open(args.manifest, encoding="utf-8")) if args.manifest and os.path.exists(args.manifest) else {}
@@ -569,15 +481,16 @@ def main():
         else:
             log(f"⚠ PDF introuvable ({args.pdf}) - page générée sans lien vers le sujet")
 
-    log(f"→ Émission du site dans {args.output}")
-    emit_site(args.template_dir, args.output, schema_sql, insert_sql, questions, pdf_src,
-              data_script if sessions else None)
+    # Données SQLite-propres (filtrées) ; script Oracle : point de départ des questions
+    # LDD/LMD, à charger tel quel sous Oracle par les étudiants.
+    data_files = {"schema.sql": schema_sql, "insert.sql": insert_sql}
+    if sessions:
+        data_files["oracle.sql"] = data_script
+    log(f"→ Émission du site dans {args.output}, puis audit anti-fuite")
+    emit_site(args.template_dir, args.output, questions, data_files, leak_markers(parsed, solutions), pdf_src)
 
     log(f"→ Émission du sidecar de vérification dans {verify_dir}")
     emit_verify(verify_dir, solutions)
-
-    log("→ Audit anti-fuite")
-    audit_no_leak(args.output, solutions, questions)
 
     log(f"✓ OK - {nq} questions générées, site prêt dans {args.output}")
 
