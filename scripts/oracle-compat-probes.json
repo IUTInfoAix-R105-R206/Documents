@@ -1220,6 +1220,41 @@
       "id": "scalaire-deux-colonnes",
       "db": "airbase",
       "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"
+    },
+    {
+      "id": "schema-guillemets-inconnu",
+      "db": "airbase",
+      "sql": "SELECT * FROM \"App\".\"Tq\""
+    },
+    {
+      "id": "schema-guillemets-table-connue",
+      "db": "airbase",
+      "sql": "SELECT * FROM \"App\".Pilote"
+    },
+    {
+      "id": "schema-sans-guillemets",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM app.Pilote"
+    },
+    {
+      "id": "schema-jointure",
+      "db": "airbase",
+      "sql": "SELECT P.nomPil FROM Pilote P JOIN app.Vol V ON P.numPil = V.numPil"
+    },
+    {
+      "id": "schema-virgule-apres-on",
+      "db": "airbase",
+      "sql": "SELECT P.nomPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil, app.Avion A"
+    },
+    {
+      "id": "schema-sous-requete",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM \"App\".Vol)"
+    },
+    {
+      "id": "schema-faux-extract-from",
+      "db": "airbase",
+      "sql": "SELECT EXTRACT(YEAR FROM V.heureDep) FROM Vol V"
     }
   ]
 }

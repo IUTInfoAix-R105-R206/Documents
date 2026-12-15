@@ -257,6 +257,28 @@ far.close();
 check("base illisible : erreur transmise", await connect(spawn, { mode: "sql", dataScript: "CREATE TABLE;" }, 700).then(() => "", (e) => e.message !== ""));
 
 // ── Site généré ──
+// ── Préfixe de schéma : ORA-01918 à la création, ORA-00942 ailleurs, comme sous Oracle ──
+{
+  const session = new Session(SQL);
+  session.run(data("cm5-conventions"));
+  const error = (statement) => (session.run(statement + ";").at(-1).error ?? "").split(" - ")[0];
+  check("schéma : CREATE TABLE \"App\".\"Tq\"", error('CREATE TABLE "App"."Tq" (a INTEGER)'), "ORA-01918: user 'App' does not exist");
+  check("schéma : CREATE TABLE app.Tq", error("CREATE TABLE app.Tq (a INTEGER)"), "ORA-01918: user 'APP' does not exist");
+  check("schéma : CREATE VIEW", error('CREATE VIEW "App"."V" AS SELECT 1 x FROM dual'), "ORA-01918: user 'App' does not exist");
+  check("schéma : DROP TABLE", error('DROP TABLE "App"."Tq"'), 'ORA-00942: table or view "App"."Tq" does not exist');
+  check("schéma : ALTER TABLE", error("ALTER TABLE app.Etudiant ADD (x INTEGER)"), 'ORA-00942: table or view "APP"."ETUDIANT" does not exist');
+  check("schéma : TRUNCATE", error("TRUNCATE TABLE app.Etudiant"), 'ORA-00942: table or view "APP"."ETUDIANT" does not exist');
+  check("schéma : SELECT", error('SELECT * FROM "App".Etudiant'), 'ORA-00942: table or view "App"."ETUDIANT" does not exist');
+  check("schéma : INSERT", error('INSERT INTO "App"."Tq" VALUES (1)'), 'ORA-00942: table or view "App"."Tq" does not exist');
+  check("schéma : CREATE IF NOT EXISTS", error("CREATE TABLE IF NOT EXISTS app.T2 (n INTEGER)"), "ORA-01918: user 'APP' does not exist");
+  check("schéma : DELETE sans FROM", error("DELETE app.Etudiant WHERE 1 = 0"), 'ORA-00942: table or view "APP"."ETUDIANT" does not exist');
+  check("schéma : CREATE VIEW IF NOT EXISTS", error("CREATE VIEW IF NOT EXISTS app.V AS SELECT 1 x FROM dual"), "ORA-01917: user or role 'APP' does not exist");
+  check("schéma : DROP TABLE IF EXISTS", error("DROP TABLE IF EXISTS app.T2"), "");
+  check("schéma : DROP VIEW IF EXISTS", error("DROP VIEW IF EXISTS app.V"), "");
+  check("schéma : DROP VIEW", error("DROP VIEW app.V"), 'ORA-00942: table or view "APP"."V" does not exist');
+  check("schéma : REFERENCES", error("CREATE TABLE Tr (a INTEGER REFERENCES app.Etudiant)").slice(0, 9), "ORA-00942");
+}
+
 if (process.argv[2]) {
   const site = process.argv[2];
   const file = (f) => join(site, f);
