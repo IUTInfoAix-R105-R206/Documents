@@ -1,1125 +1,311 @@
 {
  "_comment": "Requêtes Oracle et lignes rendues par Oracle 23ai (gvenzl/oracle-free:23.26.4), relevées une fois par run_oracle_batch et with_page_shape de scripts/verify-oracle-parity.py (heures seules réduites à HH:MM, comme dans la page). Lues par scripts/test-oracle-run.mjs, qui exécute chaque requête par la page et par la session et compare leurs lignes à celles-ci. error : code ORA attendu. Pour ajouter un cas, relever ses lignes sous Oracle, jamais sous SQLite.",
  "cases": [
-  {
-   "id": "date-plus-n",
-   "db": "voyages",
-   "sql": "SELECT idV, dateDep + duree FROM Planning NATURAL JOIN Voyage WHERE idV < 125 ORDER BY 1, 2",
-   "rows": [
-    [
-     100,
-     "2004-05-09"
-    ],
-    [
-     100,
-     "2004-06-10"
-    ],
-    [
-     105,
-     "2003-08-24"
-    ],
-    [
-     105,
-     "2003-09-26"
-    ],
-    [
-     105,
-     "2003-10-24"
-    ],
-    [
-     105,
-     "2003-11-24"
-    ],
-    [
-     105,
-     "2003-11-29"
-    ],
-    [
-     105,
-     "2004-01-16"
-    ],
-    [
-     122,
-     "2004-04-09"
-    ],
-    [
-     122,
-     "2004-05-19"
-    ],
-    [
-     122,
-     "2004-06-24"
-    ],
-    [
-     122,
-     "2004-07-05"
-    ],
-    [
-     122,
-     "2004-08-06"
-    ],
-    [
-     122,
-     "2004-09-15"
-    ],
-    [
-     122,
-     "2004-10-05"
-    ],
-    [
-     122,
-     "2004-11-06"
-    ],
-    [
-     122,
-     "2004-12-21"
-    ],
-    [
-     122,
-     "2005-01-08"
-    ]
-   ]
-  },
-  {
-   "id": "date-minus-date",
-   "db": "voyages",
-   "sql": "SELECT numCl, idV, dateDep - dateRes FROM Reservation WHERE numCl < 2110",
-   "rows": [
-    [
-     2107,
-     122,
-     87
-    ],
-    [
-     2101,
-     122,
-     61
-    ],
-    [
-     2102,
-     860,
-     194
-    ],
-    [
-     2103,
-     860,
-     222
-    ],
-    [
-     2102,
-     862,
-     88
-    ],
-    [
-     2101,
-     857,
-     146
-    ],
-    [
-     2104,
-     857,
-     121
-    ],
-    [
-     2107,
-     105,
-     23
-    ],
-    [
-     2109,
-     105,
-     61
-    ],
-    [
-     2102,
-     354,
-     133
-    ],
-    [
-     2109,
-     867,
-     74
-    ]
-   ]
-  },
-  {
-   "id": "integer-division",
-   "db": "voyages",
-   "sql": "SELECT idV, duree / 4, nbEtoiles / 2 FROM Voyage WHERE idV < 130",
-   "rows": [
-    [
-     100,
-     1.25,
-     2.5
-    ],
-    [
-     105,
-     1.5,
-     1.5
-    ],
-    [
-     110,
-     1.25,
-     1.5
-    ],
-    [
-     120,
-     1,
-     1.5
-    ],
-    [
-     122,
-     1,
-     2.5
-    ]
-   ]
-  },
-  {
-   "id": "nvl-concat",
-   "db": "voyages",
-   "sql": "SELECT NVL(hotel, 'aucun') || ' ' || nbEtoiles FROM Voyage",
-   "rows": [
-    [
-     "ANTIQUE 5"
-    ],
-    [
-     "ESPADON 3"
-    ],
-    [
-     "EL ANDALOUS 3"
-    ],
-    [
-     "EL ANDALOUS 3"
-    ],
-    [
-     "ELIAS BEACH 5"
-    ],
-    [
-     "KENZI CLUB 3"
-    ],
-    [
-     "TRANSATLANTIQUE 4"
-    ],
-    [
-     "TRANSATLANTIQUE 4"
-    ],
-    [
-     "DAR AL BAHAR 4"
-    ],
-    [
-     "SAFARI JAMBO 4"
-    ],
-    [
-     "KENZI CLUB 3"
-    ],
-    [
-     "ANTIQUE 5"
-    ],
-    [
-     "EL ALMARANTE 5"
-    ],
-    [
-     "CARLTON 5"
-    ],
-    [
-     "ATLAS 4"
-    ],
-    [
-     "BELLERIVE 4"
-    ],
-    [
-     "BELLERIVE 4"
-    ],
-    [
-     "MONDIAL 3"
-    ],
-    [
-     "HASNA 3"
-    ],
-    [
-     "OLD BRIDGE 4"
-    ],
-    [
-     "BAMBURI 3"
-    ],
-    [
-     "SHERATON 4"
-    ],
-    [
-     "TRANSATLANTIQUE 4"
-    ]
-   ]
-  },
-  {
-   "id": "concat-null",
-   "db": "voyages",
-   "sql": "SELECT nom || NULL || prenom FROM Client WHERE numCl < 2110",
-   "rows": [
-    [
-     "BARBIERNICOLAS"
-    ],
-    [
-     "BARTHALOISMYLENE"
-    ],
-    [
-     "CHASPOULAUBIN"
-    ],
-    [
-     "CORTESSEBASTIEN"
-    ],
-    [
-     "COUMESSTEPHANIE"
-    ],
-    [
-     "FERRIERJEAN-PHILIPPE"
-    ],
-    [
-     "GALERAAXELLE"
-    ],
-    [
-     "GANDELLIJEAN-BAPTISTE"
-    ],
-    [
-     "GELIBERTCLAIRE"
-    ]
-   ]
-  },
-  {
-   "id": "minus",
-   "db": "voyages",
-   "sql": "SELECT idV FROM Voyage MINUS SELECT idV FROM Reservation",
-   "rows": [
-    [
-     110
-    ],
-    [
-     120
-    ],
-    [
-     200
-    ],
-    [
-     201
-    ],
-    [
-     202
-    ],
-    [
-     321
-    ],
-    [
-     792
-    ],
-    [
-     861
-    ],
-    [
-     865
-    ],
-    [
-     866
-    ],
-    [
-     927
-    ],
-    [
-     952
-    ],
-    [
-     955
-    ],
-    [
-     972
-    ]
-   ]
-  },
-  {
-   "id": "all-empty",
-   "db": "voyages",
-   "sql": "SELECT idV FROM Voyage WHERE duree > ALL (SELECT duree FROM Voyage WHERE idV < 0)",
-   "rows": [
-    [
-     100
-    ],
-    [
-     105
-    ],
-    [
-     110
-    ],
-    [
-     120
-    ],
-    [
-     122
-    ],
-    [
-     200
-    ],
-    [
-     201
-    ],
-    [
-     202
-    ],
-    [
-     321
-    ],
-    [
-     354
-    ],
-    [
-     792
-    ],
-    [
-     857
-    ],
-    [
-     860
-    ],
-    [
-     861
-    ],
-    [
-     862
-    ],
-    [
-     865
-    ],
-    [
-     866
-    ],
-    [
-     867
-    ],
-    [
-     869
-    ],
-    [
-     927
-    ],
-    [
-     952
-    ],
-    [
-     955
-    ],
-    [
-     972
-    ]
-   ]
-  },
-  {
-   "id": "all-null",
-   "db": "voyages",
-   "sql": "SELECT idV FROM Voyage WHERE duree >= ALL (SELECT nbEtoiles FROM Voyage)",
-   "rows": [
-    [
-     110
-    ],
-    [
-     100
-    ],
-    [
-     792
-    ],
-    [
-     200
-    ],
-    [
-     865
-    ],
-    [
-     857
-    ],
-    [
-     321
-    ],
-    [
-     202
-    ],
-    [
-     201
-    ],
-    [
-     972
-    ],
-    [
-     105
-    ],
-    [
-     955
-    ],
-    [
-     952
-    ],
-    [
-     354
-    ],
-    [
-     866
-    ]
-   ]
-  },
-  {
-   "id": "not-in-null",
-   "db": "voyages",
-   "sql": "SELECT code FROM OptionV WHERE code NOT IN (SELECT prix FROM Carac)",
-   "rows": []
-  },
-  {
-   "id": "scalar-many-rows",
-   "db": "voyages",
-   "sql": "SELECT idV FROM Voyage WHERE duree = (SELECT duree FROM Voyage WHERE nbEtoiles = 3)",
-   "error": "ORA-01427"
-  },
-  {
-   "id": "scalar-one-row",
-   "db": "voyages",
-   "sql": "SELECT idV, (SELECT MAX(tarif) FROM Planning P WHERE P.idV = V.idV) FROM Voyage V",
-   "rows": [
-    [
-     100,
-     470
-    ],
-    [
-     857,
-     500
-    ],
-    [
-     927,
-     490
-    ],
-    [
-     122,
-     530
-    ],
-    [
-     354,
-     999
-    ],
-    [
-     952,
-     890
-    ],
-    [
-     972,
-     199
-    ],
-    [
-     792,
-     375
-    ],
-    [
-     105,
-     925
-    ],
-    [
-     861,
-     605
-    ],
-    [
-     862,
-     575
-    ],
-    [
-     860,
-     325
-    ],
-    [
-     867,
-     325
-    ],
-    [
-     869,
-     315
-    ],
-    [
-     955,
-     899
-    ],
-    [
-     200,
-     null
-    ],
-    [
-     865,
-     null
-    ],
-    [
-     110,
-     null
-    ],
-    [
-     120,
-     null
-    ],
-    [
-     202,
-     null
-    ],
-    [
-     321,
-     null
-    ],
-    [
-     201,
-     null
-    ],
-    [
-     866,
-     null
-    ]
-   ]
-  },
-  {
-   "id": "empty-string-null",
-   "db": "voyages",
-   "sql": "SELECT COUNT(*) FROM Client WHERE categorie = ''",
-   "rows": [
-    [
-     0
-    ]
-   ]
-  },
-  {
-   "id": "like-case",
-   "db": "voyages",
-   "sql": "SELECT nom FROM Client WHERE nom LIKE 'd%' OR nom LIKE 'D%'",
-   "rows": [
-    [
-     "DUCHEMIN"
-    ],
-    [
-     "DUJARDIN"
-    ],
-    [
-     "DUVAL"
-    ]
-   ]
-  },
-  {
-   "id": "order-nulls",
-   "db": "voyages",
-   "sql": "SELECT idV, nbEtoiles FROM Voyage ORDER BY nbEtoiles DESC, idV",
-   "rows": [
-    [
-     100,
-     5
-    ],
-    [
-     122,
-     5
-    ],
-    [
-     857,
-     5
-    ],
-    [
-     860,
-     5
-    ],
-    [
-     861,
-     5
-    ],
-    [
-     201,
-     4
-    ],
-    [
-     202,
-     4
-    ],
-    [
-     321,
-     4
-    ],
-    [
-     354,
-     4
-    ],
-    [
-     862,
-     4
-    ],
-    [
-     865,
-     4
-    ],
-    [
-     866,
-     4
-    ],
-    [
-     927,
-     4
-    ],
-    [
-     955,
-     4
-    ],
-    [
-     972,
-     4
-    ],
-    [
-     105,
-     3
-    ],
-    [
-     110,
-     3
-    ],
-    [
-     120,
-     3
-    ],
-    [
-     200,
-     3
-    ],
-    [
-     792,
-     3
-    ],
-    [
-     867,
-     3
-    ],
-    [
-     869,
-     3
-    ],
-    [
-     952,
-     3
-    ]
-   ]
-  },
-  {
-   "id": "fetch-first",
-   "db": "voyages",
-   "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif DESC, idV, dateDep FETCH FIRST 3 ROWS ONLY",
-   "rows": [
-    [
-     354,
-     999
-    ],
-    [
-     354,
-     999
-    ],
-    [
-     354,
-     999
-    ]
-   ]
-  },
-  {
-   "id": "to-char-date",
-   "db": "voyages",
-   "sql": "SELECT DISTINCT TO_CHAR(dateDep, 'DD/MM/YYYY') FROM Planning WHERE idV = 122",
-   "rows": [
-    [
-     "05/04/2004"
-    ],
-    [
-     "15/05/2004"
-    ],
-    [
-     "20/06/2004"
-    ],
-    [
-     "01/07/2004"
-    ],
-    [
-     "02/08/2004"
-    ],
-    [
-     "11/09/2004"
-    ],
-    [
-     "01/10/2004"
-    ],
-    [
-     "02/11/2004"
-    ],
-    [
-     "17/12/2004"
-    ],
-    [
-     "04/01/2005"
-    ]
-   ]
-  },
-  {
-   "id": "months-between",
-   "db": "voyages",
-   "sql": "SELECT idV, TRUNC(MONTHS_BETWEEN(dateDep, dateRes)) FROM Reservation WHERE numCl < 2110",
-   "rows": [
-    [
-     122,
-     2
-    ],
-    [
-     122,
-     2
-    ],
-    [
-     860,
-     6
-    ],
-    [
-     860,
-     7
-    ],
-    [
-     862,
-     2
-    ],
-    [
-     857,
-     4
-    ],
-    [
-     857,
-     4
-    ],
-    [
-     105,
-     0
-    ],
-    [
-     105,
-     2
-    ],
-    [
-     354,
-     4
-    ],
-    [
-     867,
-     2
-    ]
-   ]
-  },
-  {
-   "id": "avg-round",
-   "db": "voyages",
-   "sql": "SELECT paysArr, ROUND(AVG(duree), 2) FROM Voyage GROUP BY paysArr",
-   "rows": [
-    [
-     "TURQUIE",
-     5.5
-    ],
-    [
-     "SENEGAL",
-     6
-    ],
-    [
-     "MAROC",
-     5.18
-    ],
-    [
-     "CHYPRE",
-     4
-    ],
-    [
-     "KENYA",
-     6.25
-    ],
-    [
-     "ESPAGNE",
-     3.5
-    ],
-    [
-     "PORTUGAL",
-     2
-    ]
-   ]
-  },
-  {
-   "id": "hour-compare",
-   "db": "airbase",
-   "sql": "SELECT numVol FROM Vol WHERE heureDep >= TO_DATE('18', 'HH24')",
-   "rows": [
-    [
-     5
-    ],
-    [
-     6
-    ],
-    [
-     9
-    ],
-    [
-     17
-    ]
-   ]
-  },
-  {
-   "id": "hour-to-char",
-   "db": "airbase",
-   "sql": "SELECT numVol, TO_CHAR(heureDep, 'HH24:MI') FROM Vol WHERE villeDep = 'NICE'",
-   "rows": [
-    [
-     5,
-     "18:30"
-    ],
-    [
-     6,
-     "20:00"
-    ],
-    [
-     9,
-     "19:00"
-    ],
-    [
-     10,
-     "07:00"
-    ],
-    [
-     12,
-     "15:00"
-    ],
-    [
-     13,
-     "11:00"
-    ],
-    [
-     14,
-     "17:00"
-    ],
-    [
-     16,
-     "11:00"
-    ],
-    [
-     17,
-     "18:00"
-    ]
-   ]
-  },
-  {
-   "id": "hour-display",
-   "db": "airbase",
-   "sql": "SELECT numVol, heureArr FROM Vol WHERE villeArr = 'PARIS'",
-   "rows": [
-    [
-     1,
-     "13:20"
-    ],
-    [
-     5,
-     "19:45"
-    ],
-    [
-     9,
-     "20:15"
-    ],
-    [
-     16,
-     "12:15"
-    ],
-    [
-     17,
-     "19:15"
-    ]
-   ]
-  },
-  {
-   "id": "connect-by",
-   "db": "airbase",
-   "sql": "SELECT LEVEL, villeArr FROM Vol START WITH villeDep = 'NICE' CONNECT BY PRIOR villeArr = villeDep AND LEVEL <= 2",
-   "rows": [
-    [
-     1,
-     "BORDEAUX"
-    ],
-    [
-     1,
-     "LYON"
-    ],
-    [
-     2,
-     "BREST"
-    ],
-    [
-     2,
-     "MARSEILLE"
-    ],
-    [
-     1,
-     "LYON"
-    ],
-    [
-     2,
-     "BREST"
-    ],
-    [
-     2,
-     "MARSEILLE"
-    ],
-    [
-     1,
-     "MARSEILLE"
-    ],
-    [
-     2,
-     "NICE"
-    ],
-    [
-     2,
-     "PARIS"
-    ],
-    [
-     1,
-     "MARSEILLE"
-    ],
-    [
-     2,
-     "NICE"
-    ],
-    [
-     2,
-     "PARIS"
-    ],
-    [
-     1,
-     "PARIS"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "NICE"
-    ],
-    [
-     1,
-     "PARIS"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "NICE"
-    ],
-    [
-     1,
-     "PARIS"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "NICE"
-    ],
-    [
-     1,
-     "PARIS"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "BORDEAUX"
-    ],
-    [
-     2,
-     "NICE"
-    ]
-   ]
-  },
-  {
-   "id": "decode-mod",
-   "db": "airbase",
-   "sql": "SELECT numPil, DECODE(MOD(numPil, 2), 0, 'PAIR', 'IMPAIR') FROM Pilote",
-   "rows": [
-    [
-     100,
-     "PAIR"
-    ],
-    [
-     101,
-     "IMPAIR"
-    ],
-    [
-     102,
-     "PAIR"
-    ],
-    [
-     103,
-     "IMPAIR"
-    ],
-    [
-     104,
-     "PAIR"
-    ],
-    [
-     105,
-     "IMPAIR"
-    ],
-    [
-     106,
-     "PAIR"
-    ],
-    [
-     107,
-     "IMPAIR"
-    ],
-    [
-     204,
-     "PAIR"
-    ],
-    [
-     300,
-     "PAIR"
-    ]
-   ]
-  },
-  {
-   "id": "salary-division",
-   "db": "airbase",
-   "sql": "SELECT nomPil, salaire / 3 FROM Pilote WHERE numPil < 104",
-   "rows": [
-    [
-     "MARTIN",
-     1666.6666666666667
-    ],
-    [
-     "DUPRE",
-     2000
-    ],
-    [
-     "DUBOIS",
-     2333.3333333333335
-    ],
-    [
-     "DUVAL",
-     1666.6666666666667
-    ]
-   ]
-  }
+  {"id": "date-plus-n", "db": "voyages", "sql": "SELECT idV, dateDep + duree FROM Planning NATURAL JOIN Voyage WHERE idV < 125 ORDER BY 1, 2", "rows": [
+    [100, "2004-05-09"],
+    [100, "2004-06-10"],
+    [105, "2003-08-24"],
+    [105, "2003-09-26"],
+    [105, "2003-10-24"],
+    [105, "2003-11-24"],
+    [105, "2003-11-29"],
+    [105, "2004-01-16"],
+    [122, "2004-04-09"],
+    [122, "2004-05-19"],
+    [122, "2004-06-24"],
+    [122, "2004-07-05"],
+    [122, "2004-08-06"],
+    [122, "2004-09-15"],
+    [122, "2004-10-05"],
+    [122, "2004-11-06"],
+    [122, "2004-12-21"],
+    [122, "2005-01-08"]
+  ]},
+  {"id": "date-minus-date", "db": "voyages", "sql": "SELECT numCl, idV, dateDep - dateRes FROM Reservation WHERE numCl < 2110", "rows": [
+    [2107, 122, 87],
+    [2101, 122, 61],
+    [2102, 860, 194],
+    [2103, 860, 222],
+    [2102, 862, 88],
+    [2101, 857, 146],
+    [2104, 857, 121],
+    [2107, 105, 23],
+    [2109, 105, 61],
+    [2102, 354, 133],
+    [2109, 867, 74]
+  ]},
+  {"id": "integer-division", "db": "voyages", "sql": "SELECT idV, duree / 4, nbEtoiles / 2 FROM Voyage WHERE idV < 130", "rows": [
+    [100, 1.25, 2.5],
+    [105, 1.5, 1.5],
+    [110, 1.25, 1.5],
+    [120, 1, 1.5],
+    [122, 1, 2.5]
+  ]},
+  {"id": "nvl-concat", "db": "voyages", "sql": "SELECT NVL(hotel, 'aucun') || ' ' || nbEtoiles FROM Voyage", "rows": [
+    ["ANTIQUE 5"],
+    ["ESPADON 3"],
+    ["EL ANDALOUS 3"],
+    ["EL ANDALOUS 3"],
+    ["ELIAS BEACH 5"],
+    ["KENZI CLUB 3"],
+    ["TRANSATLANTIQUE 4"],
+    ["TRANSATLANTIQUE 4"],
+    ["DAR AL BAHAR 4"],
+    ["SAFARI JAMBO 4"],
+    ["KENZI CLUB 3"],
+    ["ANTIQUE 5"],
+    ["EL ALMARANTE 5"],
+    ["CARLTON 5"],
+    ["ATLAS 4"],
+    ["BELLERIVE 4"],
+    ["BELLERIVE 4"],
+    ["MONDIAL 3"],
+    ["HASNA 3"],
+    ["OLD BRIDGE 4"],
+    ["BAMBURI 3"],
+    ["SHERATON 4"],
+    ["TRANSATLANTIQUE 4"]
+  ]},
+  {"id": "concat-null", "db": "voyages", "sql": "SELECT nom || NULL || prenom FROM Client WHERE numCl < 2110", "rows": [
+    ["BARBIERNICOLAS"],
+    ["BARTHALOISMYLENE"],
+    ["CHASPOULAUBIN"],
+    ["CORTESSEBASTIEN"],
+    ["COUMESSTEPHANIE"],
+    ["FERRIERJEAN-PHILIPPE"],
+    ["GALERAAXELLE"],
+    ["GANDELLIJEAN-BAPTISTE"],
+    ["GELIBERTCLAIRE"]
+  ]},
+  {"id": "minus", "db": "voyages", "sql": "SELECT idV FROM Voyage MINUS SELECT idV FROM Reservation", "rows": [
+    [110],
+    [120],
+    [200],
+    [201],
+    [202],
+    [321],
+    [792],
+    [861],
+    [865],
+    [866],
+    [927],
+    [952],
+    [955],
+    [972]
+  ]},
+  {"id": "all-empty", "db": "voyages", "sql": "SELECT idV FROM Voyage WHERE duree > ALL (SELECT duree FROM Voyage WHERE idV < 0)", "rows": [
+    [100],
+    [105],
+    [110],
+    [120],
+    [122],
+    [200],
+    [201],
+    [202],
+    [321],
+    [354],
+    [792],
+    [857],
+    [860],
+    [861],
+    [862],
+    [865],
+    [866],
+    [867],
+    [869],
+    [927],
+    [952],
+    [955],
+    [972]
+  ]},
+  {"id": "all-null", "db": "voyages", "sql": "SELECT idV FROM Voyage WHERE duree >= ALL (SELECT nbEtoiles FROM Voyage)", "rows": [
+    [110],
+    [100],
+    [792],
+    [200],
+    [865],
+    [857],
+    [321],
+    [202],
+    [201],
+    [972],
+    [105],
+    [955],
+    [952],
+    [354],
+    [866]
+  ]},
+  {"id": "not-in-null", "db": "voyages", "sql": "SELECT code FROM OptionV WHERE code NOT IN (SELECT prix FROM Carac)", "rows": []},
+  {"id": "scalar-many-rows", "db": "voyages", "sql": "SELECT idV FROM Voyage WHERE duree = (SELECT duree FROM Voyage WHERE nbEtoiles = 3)", "error": "ORA-01427"},
+  {"id": "scalar-one-row", "db": "voyages", "sql": "SELECT idV, (SELECT MAX(tarif) FROM Planning P WHERE P.idV = V.idV) FROM Voyage V", "rows": [
+    [100, 470],
+    [857, 500],
+    [927, 490],
+    [122, 530],
+    [354, 999],
+    [952, 890],
+    [972, 199],
+    [792, 375],
+    [105, 925],
+    [861, 605],
+    [862, 575],
+    [860, 325],
+    [867, 325],
+    [869, 315],
+    [955, 899],
+    [200, null],
+    [865, null],
+    [110, null],
+    [120, null],
+    [202, null],
+    [321, null],
+    [201, null],
+    [866, null]
+  ]},
+  {"id": "empty-string-null", "db": "voyages", "sql": "SELECT COUNT(*) FROM Client WHERE categorie = ''", "rows": [
+    [0]
+  ]},
+  {"id": "like-case", "db": "voyages", "sql": "SELECT nom FROM Client WHERE nom LIKE 'd%' OR nom LIKE 'D%'", "rows": [
+    ["DUCHEMIN"],
+    ["DUJARDIN"],
+    ["DUVAL"]
+  ]},
+  {"id": "order-nulls", "db": "voyages", "sql": "SELECT idV, nbEtoiles FROM Voyage ORDER BY nbEtoiles DESC, idV", "rows": [
+    [100, 5],
+    [122, 5],
+    [857, 5],
+    [860, 5],
+    [861, 5],
+    [201, 4],
+    [202, 4],
+    [321, 4],
+    [354, 4],
+    [862, 4],
+    [865, 4],
+    [866, 4],
+    [927, 4],
+    [955, 4],
+    [972, 4],
+    [105, 3],
+    [110, 3],
+    [120, 3],
+    [200, 3],
+    [792, 3],
+    [867, 3],
+    [869, 3],
+    [952, 3]
+  ]},
+  {"id": "fetch-first", "db": "voyages", "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif DESC, idV, dateDep FETCH FIRST 3 ROWS ONLY", "rows": [
+    [354, 999],
+    [354, 999],
+    [354, 999]
+  ]},
+  {"id": "to-char-date", "db": "voyages", "sql": "SELECT DISTINCT TO_CHAR(dateDep, 'DD/MM/YYYY') FROM Planning WHERE idV = 122", "rows": [
+    ["05/04/2004"],
+    ["15/05/2004"],
+    ["20/06/2004"],
+    ["01/07/2004"],
+    ["02/08/2004"],
+    ["11/09/2004"],
+    ["01/10/2004"],
+    ["02/11/2004"],
+    ["17/12/2004"],
+    ["04/01/2005"]
+  ]},
+  {"id": "months-between", "db": "voyages", "sql": "SELECT idV, TRUNC(MONTHS_BETWEEN(dateDep, dateRes)) FROM Reservation WHERE numCl < 2110", "rows": [
+    [122, 2],
+    [122, 2],
+    [860, 6],
+    [860, 7],
+    [862, 2],
+    [857, 4],
+    [857, 4],
+    [105, 0],
+    [105, 2],
+    [354, 4],
+    [867, 2]
+  ]},
+  {"id": "avg-round", "db": "voyages", "sql": "SELECT paysArr, ROUND(AVG(duree), 2) FROM Voyage GROUP BY paysArr", "rows": [
+    ["TURQUIE", 5.5],
+    ["SENEGAL", 6],
+    ["MAROC", 5.18],
+    ["CHYPRE", 4],
+    ["KENYA", 6.25],
+    ["ESPAGNE", 3.5],
+    ["PORTUGAL", 2]
+  ]},
+  {"id": "hour-compare", "db": "airbase", "sql": "SELECT numVol FROM Vol WHERE heureDep >= TO_DATE('18', 'HH24')", "rows": [
+    [5],
+    [6],
+    [9],
+    [17]
+  ]},
+  {"id": "hour-to-char", "db": "airbase", "sql": "SELECT numVol, TO_CHAR(heureDep, 'HH24:MI') FROM Vol WHERE villeDep = 'NICE'", "rows": [
+    [5, "18:30"],
+    [6, "20:00"],
+    [9, "19:00"],
+    [10, "07:00"],
+    [12, "15:00"],
+    [13, "11:00"],
+    [14, "17:00"],
+    [16, "11:00"],
+    [17, "18:00"]
+  ]},
+  {"id": "hour-display", "db": "airbase", "sql": "SELECT numVol, heureArr FROM Vol WHERE villeArr = 'PARIS'", "rows": [
+    [1, "13:20"],
+    [5, "19:45"],
+    [9, "20:15"],
+    [16, "12:15"],
+    [17, "19:15"]
+  ]},
+  {"id": "connect-by", "db": "airbase", "sql": "SELECT LEVEL, villeArr FROM Vol START WITH villeDep = 'NICE' CONNECT BY PRIOR villeArr = villeDep AND LEVEL <= 2", "rows": [
+    [1, "BORDEAUX"],
+    [1, "LYON"],
+    [2, "BREST"],
+    [2, "MARSEILLE"],
+    [1, "LYON"],
+    [2, "BREST"],
+    [2, "MARSEILLE"],
+    [1, "MARSEILLE"],
+    [2, "NICE"],
+    [2, "PARIS"],
+    [1, "MARSEILLE"],
+    [2, "NICE"],
+    [2, "PARIS"],
+    [1, "PARIS"],
+    [2, "BORDEAUX"],
+    [2, "BORDEAUX"],
+    [2, "NICE"],
+    [1, "PARIS"],
+    [2, "BORDEAUX"],
+    [2, "BORDEAUX"],
+    [2, "NICE"],
+    [1, "PARIS"],
+    [2, "BORDEAUX"],
+    [2, "BORDEAUX"],
+    [2, "NICE"],
+    [1, "PARIS"],
+    [2, "BORDEAUX"],
+    [2, "BORDEAUX"],
+    [2, "NICE"]
+  ]},
+  {"id": "decode-mod", "db": "airbase", "sql": "SELECT numPil, DECODE(MOD(numPil, 2), 0, 'PAIR', 'IMPAIR') FROM Pilote", "rows": [
+    [100, "PAIR"],
+    [101, "IMPAIR"],
+    [102, "PAIR"],
+    [103, "IMPAIR"],
+    [104, "PAIR"],
+    [105, "IMPAIR"],
+    [106, "PAIR"],
+    [107, "IMPAIR"],
+    [204, "PAIR"],
+    [300, "PAIR"]
+  ]},
+  {"id": "salary-division", "db": "airbase", "sql": "SELECT nomPil, salaire / 3 FROM Pilote WHERE numPil < 104", "rows": [
+    ["MARTIN", 1666.6666666666667],
+    ["DUPRE", 2000],
+    ["DUBOIS", 2333.3333333333335],
+    ["DUVAL", 1666.6666666666667]
+  ]}
  ]
 }

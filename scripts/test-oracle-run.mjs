@@ -6,8 +6,10 @@
 //      à celles qu'a rendues Oracle 23ai (gvenzl/oracle-free:23.26.4, valeurs relevées une fois
 //      par run_oracle_batch de verify-oracle-parity.py, heures seules réduites à HH:MM comme
 //      dans la page). Une erreur attendue est un code ORA ;
+//      Les en-têtes de la page et de la session sont comparés entre eux ;
 //   2. ordre des étapes de runOracle : contrôle strict avant toute réécriture de l'appelant,
-//      traduction rendue, explication de l'appelant, interruption jamais expliquée.
+//      traduction rendue, explication de l'appelant, interruption jamais expliquée ;
+//   3. LMD de la session : transaction ouverte seulement après les contrôles stricts.
 //
 //   node scripts/test-oracle-run.mjs
 import { createRequire } from "node:module";
@@ -65,6 +67,10 @@ for (const db of [...new Set(cases.map((c) => c.db))]) {
     session.run(oracleData);
     const [inSession] = session.run(c.sql);
     session.close();
+    if (!c.error) {
+      check(JSON.stringify(page.cols) === JSON.stringify(inSession.cols),
+        `${c.id} : en-têtes de la page ${JSON.stringify(page.cols)} ≠ session ${JSON.stringify(inSession.cols)}`);
+    }
     for (const [where, r] of [["page", page], ["session", inSession]]) {
       if (c.error) {
         check(code(r.error) === c.error, `${c.id} (${where}) : ${c.error} attendue, obtenu ${r.error ?? "des lignes"}`);
@@ -113,6 +119,8 @@ function fresh() {
   // Connus de l'appelant (session) : "Tq" créé entre guillemets est admis.
   db.run('CREATE TABLE "Tq" (x INTEGER)');
   check(runOracle(db, 'SELECT * FROM "Tq"', { known: new Set(['"Tq"']) }).error === undefined, "known transmis à checkOracle");
+  const unknown = runOracle(db, 'SELECT * FROM "Tq"').error;
+  check(code(unknown) === "ORA-00942", `sans known, "Tq" refusé : ${unknown}`);
 
   // Texte sans instruction : aucun résultat.
   const empty = runOracle(db, "-- rien");
@@ -127,6 +135,22 @@ function fresh() {
   const mapped = runOracle(db, "SELECT a FROM T WHERE a = 1", { map: (v) => v * 10 });
   check(JSON.stringify(mapped.rows) === "[[10]]", `map : ${JSON.stringify(mapped.rows)}`);
   db.close();
+}
+
+// ── 3. LMD de la session : transaction ouverte après les contrôles stricts ──
+
+{
+  const session = new Session(SQL);
+  session.run("CREATE TABLE T (a NUMBER PRIMARY KEY)");
+  const [strict] = session.run("INSERT INTO T SELECT a, COUNT(*) FROM T");
+  check(code(strict.error) && !session.inTransaction, `refus strict : aucune transaction (${strict.error})`);
+  session.run("INSERT INTO T VALUES (1)");
+  session.run("COMMIT");
+  const [dup] = session.run("INSERT INTO T VALUES (1)");
+  check(code(dup.error) === "ORA-00001" && session.inTransaction, `refus de SQLite : transaction ouverte (${dup.error})`);
+  const [del] = session.run("DELETE T WHERE a = 1");
+  check(!del.error && JSON.stringify(session.run("SELECT COUNT(*) FROM T")[0].rows) === "[[0]]", `DELETE sans FROM : ${del.error}`);
+  session.close();
 }
 
 console.log(ko ? `${RED}${ko} échec(s)${NC}, ${ok} réussite(s)` : `${GREEN}✓ ${ok} vérifications${NC}`);
