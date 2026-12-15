@@ -109,7 +109,7 @@ function renderHeader(root, page) {
   if (questions.subjectPdf) {
     header.appendChild(el("p", { class: "subject-pdf" }, [
       el("a", {
-        text: "📄 Ouvrir le sujet (PDF)",
+        text: "Ouvrir le sujet (PDF)",
         attrs: { href: questions.subjectPdf, target: "_blank", rel: "noopener" },
       }),
     ]));
