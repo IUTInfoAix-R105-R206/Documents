@@ -154,15 +154,20 @@ jobs:
         run: |
           set -uo pipefail
           printf '\n### Bacs à sable\n' >> "$GITHUB_STEP_SUMMARY"
-          sandbox() {  # <organisation> <jeton> <r105|r206> <variable du Makefile>
-            local dest="/tmp/bac-$3"
-            if git clone "https://x-access-token:$2@github.com/$1/BacASable.git" "$dest" \
-               && make "publish-bac-a-sable-$3" "$4=$dest" 2>&1 | tail -4; then
-              echo "- $1/BacASable : OK" >> "$GITHUB_STEP_SUMMARY"
+          # Bacs à sable : catalogue BACS du Makefile (make -s list-bacs).
+          make -s list-bacs > "$RUNNER_TEMP/bacs.txt"
+          while read -r org repo target var module <&3; do
+            case "$org" in
+              IUTInfoAix-R105) TOKEN="$PUBLISH_TOKEN" ;;
+              IUTInfoAix-R206) TOKEN="$PUBLISH_TOKEN_R206" ;;
+              *) echo "::warning::Organisation inconnue dans le catalogue des bacs à sable : $org"; continue ;;
+            esac
+            dest="/tmp/bac-$org-$repo"
+            if git clone "https://x-access-token:${TOKEN}@github.com/${org}/${repo}.git" "$dest" \
+               && make "$target" "$var=$dest" 2>&1 | tail -4; then
+              echo "- $org/$repo ($module) : OK" >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "::warning::$1/BacASable non publié (dépôt absent, jeton sans accès en écriture ou génération en échec)."
-              echo "- $1/BacASable : **non publié**" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::$org/$repo non publié (dépôt absent, jeton sans accès en écriture ou génération en échec)."
+              echo "- $org/$repo ($module) : **non publié**" >> "$GITHUB_STEP_SUMMARY"
             fi
-          }
-          sandbox IUTInfoAix-R105 "$PUBLISH_TOKEN"      r105 BAC_R105_REPO
-          sandbox IUTInfoAix-R206 "$PUBLISH_TOKEN_R206" r206 BAC_R206_REPO
+          done 3< "$RUNNER_TEMP/bacs.txt"

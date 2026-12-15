@@ -706,45 +706,68 @@ publish-web-td5: web-td5 ## Publie la page du TD5 dans le dépôt étudiant (WEB
 # Bacs à sable (essais libres, sans question) : base du CM2 en algèbre, du CM5 en SQL
 # ==============================================================================
 
-bac-a-sable-r105: ## Génère le bac à sable R1.05 (output/web/bac-a-sable-r105)
-	$(PYTHON) scripts/generate-bac-a-sable.py --mode algebra \
-		--id r1.05-bac-a-sable --label "R1.05 - Bac à sable" --title "Algèbre relationnelle" \
-		--data docs/shared/data/cm2-etudiants/oracle.sql --output $(OUTPUT_DIR)/web/bac-a-sable-r105
+# Catalogue des bacs à sable, une entrée par dépôt BacASable, champs séparés par « : » :
+#   res       suffixe des cibles : bac-a-sable-<res>, verify-, serve-, publish-
+#   module    libellé du module (R1.05) ; l'identifiant (stockage local) en est tiré : r1.05-bac-a-sable
+#   mode      algebra ou sql (le titre de la page en découle)
+#   base      base de docs/shared/data/ (oracle.sql)
+#   dépôt     <organisation>/<dépôt> GitHub
+#   variable  variable qui reçoit le chemin du clone : make publish-bac-a-sable-<res> <variable>=…
+# Les workflows le lisent : matrice de web-td.yml (make -s list-bacs-json), publication
+# (make -s list-bacs).
+BACS = \
+	r105:R1.05:algebra:cm2-etudiants:IUTInfoAix-R105/BacASable:BAC_R105_REPO \
+	r206:R2.06:sql:cm5-conventions:IUTInfoAix-R206/BacASable:BAC_R206_REPO
 
-verify-bac-a-sable-r105: bac-a-sable-r105 ## Teste le bac à sable R1.05
-	$(NODE) scripts/test-bac-a-sable.mjs $(OUTPUT_DIR)/web/bac-a-sable-r105
+bac-title = $(if $(filter algebra,$(1)),Algèbre relationnelle,SQL)
 
-serve-bac-a-sable-r105: bac-a-sable-r105 ## Sert le bac à sable R1.05 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/bac-a-sable-r105 && $(PYTHON) -m http.server 8000
+# $(call bac-a-sable,<res>,<module>,<mode>,<base>,<variable>)
+define bac-a-sable
+.PHONY: bac-a-sable-$(1) verify-bac-a-sable-$(1) serve-bac-a-sable-$(1) publish-bac-a-sable-$(1)
 
-publish-bac-a-sable-r105: verify-bac-a-sable-r105 ## Publie le bac à sable R1.05 (BAC_R105_REPO=chemin)
-	@if [ -z "$(BAC_R105_REPO)" ]; then echo "Erreur : définissez BAC_R105_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/bac-a-sable-r105 $(BAC_R105_REPO)
+bac-a-sable-$(1):
+	$$(PYTHON) scripts/generate-bac-a-sable.py --mode $(3) \
+		--id $(subst R,r,$(2))-bac-a-sable --label "$(2) - Bac à sable" --title "$(call bac-title,$(3))" \
+		--data docs/shared/data/$(4)/oracle.sql --output $$(OUTPUT_DIR)/web/bac-a-sable-$(1)
 
-bac-a-sable-r206: ## Génère le bac à sable R2.06 (output/web/bac-a-sable-r206)
-	$(PYTHON) scripts/generate-bac-a-sable.py --mode sql \
-		--id r2.06-bac-a-sable --label "R2.06 - Bac à sable" --title "SQL" \
-		--data docs/shared/data/cm5-conventions/oracle.sql --output $(OUTPUT_DIR)/web/bac-a-sable-r206
+verify-bac-a-sable-$(1): bac-a-sable-$(1)
+	$$(NODE) scripts/test-bac-a-sable.mjs $$(OUTPUT_DIR)/web/bac-a-sable-$(1)
 
-verify-bac-a-sable-r206: bac-a-sable-r206 ## Teste le bac à sable R2.06
-	$(NODE) scripts/test-bac-a-sable.mjs $(OUTPUT_DIR)/web/bac-a-sable-r206
+serve-bac-a-sable-$(1): bac-a-sable-$(1)
+	@cd $$(OUTPUT_DIR)/web/bac-a-sable-$(1) && $$(PYTHON) -m http.server 8000
 
-serve-bac-a-sable-r206: bac-a-sable-r206 ## Sert le bac à sable R2.06 en local (http://localhost:8000)
-	@cd $(OUTPUT_DIR)/web/bac-a-sable-r206 && $(PYTHON) -m http.server 8000
+publish-bac-a-sable-$(1): verify-bac-a-sable-$(1)
+	@if [ -z "$$($(5))" ]; then echo "Erreur : définissez $(5)=chemin"; exit 1; fi
+	scripts/publish-web-td.sh $$(OUTPUT_DIR)/web/bac-a-sable-$(1) $$($(5))
+endef
 
-publish-bac-a-sable-r206: verify-bac-a-sable-r206 ## Publie le bac à sable R2.06 (BAC_R206_REPO=chemin)
-	@if [ -z "$(BAC_R206_REPO)" ]; then echo "Erreur : définissez BAC_R206_REPO=chemin"; exit 1; fi
-	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/bac-a-sable-r206 $(BAC_R206_REPO)
+define bac-a-sable-help
+$(call help-entry,bac-a-sable-$(1),Génère le bac à sable $(2) (output/web/bac-a-sable-$(1)))
+$(call help-entry,verify-bac-a-sable-$(1),Teste le bac à sable $(2))
+$(call help-entry,serve-bac-a-sable-$(1),Sert le bac à sable $(2) en local (http://localhost:8000))
+$(call help-entry,publish-bac-a-sable-$(1),Publie le bac à sable $(2) ($(3)=chemin))
+endef
+
+$(foreach e,$(BACS),$(eval $(call bac-a-sable,$(call cat-field,$(e),1),$(call cat-field,$(e),2),$(call cat-field,$(e),3),$(call cat-field,$(e),4),$(call cat-field,$(e),6))))
+$(foreach e,$(BACS),$(call bac-a-sable-help,$(call cat-field,$(e),1),$(call cat-field,$(e),2),$(call cat-field,$(e),6)))
 
 # ==============================================================================
 # Catalogue pour les workflows
 # ==============================================================================
 # Sans « ## » : ces cibles servent à la CI, pas à la saisie.
-.PHONY: list-web-tds list-publish
+.PHONY: list-web-tds list-publish list-bacs list-bacs-json
 
 # Pages vérifiées par web-td.yml (matrice), en JSON : ["td6","td7",…]
 list-web-tds:
 	@echo '[$(subst $(space),$(comma),$(patsubst %,"%",$(WEB_PAGES)))]'
+
+# Bacs à sable vérifiés par web-td.yml (matrice), en JSON : ["r105","r206"]
+list-bacs-json:
+	@echo '[$(subst $(space),$(comma),$(foreach e,$(BACS),"$(call cat-field,$(e),1)"))]'
+
+# Une ligne par bac à sable : <organisation> <dépôt> <cible> <variable> <module>
+list-bacs:
+	@$(foreach e,$(BACS),echo '$(subst /, ,$(call cat-field,$(e),5)) publish-bac-a-sable-$(call cat-field,$(e),1) $(call cat-field,$(e),6) $(call cat-field,$(e),2)';)
 
 # Une ligne par page, dans l'ordre de publication :
 #   <organisation> <dépôt> <cible> <variable> <libellé>
