@@ -1172,7 +1172,13 @@ export function scalarHeader(name) {
 // colonnes différent), pour tout le résultat, sans l'enveloppe ORA-01427 (scalarHeader).
 // Les empreintes (canon.js) ignorent les noms : rien n'y change.
 
-const unquoteId = (text) => (text.startsWith('"') ? text.slice(1, -1).replace(/""/g, '"') : text.toUpperCase());
+// Identifiant tel qu'Oracle le nomme : en majuscules, sauf entre guillemets (ou crochets,
+// accents graves : forme traduite pour SQLite, voir bracket).
+function unquoteId(text) {
+  if (text.startsWith('"')) return text.slice(1, -1).replace(/""/g, '"');
+  if (text.startsWith("[") || text.startsWith("`")) return text.slice(1, -1);
+  return text.toUpperCase();
+}
 // Mots qui, avant un identifiant final, en font un opérande et non un alias : PRIOR nom.
 const PREFIX_WORDS = ["PRIOR", "CONNECT_BY_ROOT"];
 const JOIN_WORDS = ["JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS"];
@@ -1258,7 +1264,7 @@ class Headers extends Checker {
         const name = unquoteId(this.t[m][1]);
         names.push(name);
         const cte = this.ctes.get(name);
-        headers = cte ?? (() => this.columnsOf?.(name)?.map((c) => c.toUpperCase()) ?? null);
+        headers = cte ?? (() => this.columnsOf?.(name) ?? null);
         m++;
       } else {
         return null;
@@ -1358,8 +1364,8 @@ class Headers extends Checker {
   }
 }
 
-// columnsOf(nom) : colonnes d'une table ou d'une vue de la base (pour développer les *) ;
-// sqliteColumns(db) le tire de SQLite.
+// columnsOf(nom) : en-têtes des colonnes d'une table ou d'une vue de la base, pour développer
+// les * ; null si inconnue. sqliteColumns(db) les tire de SQLite.
 export function oracleHeaders(sql, names, columnsOf = null) {
   try {
     return new Headers(sql, columnsOf).headers(names) ?? names.map(scalarHeader);
@@ -1368,11 +1374,45 @@ export function oracleHeaders(sql, names, columnsOf = null) {
   }
 }
 
-export function sqliteColumns(db) {
-  return (name) => {
-    const res = db.exec(`PRAGMA table_info([${String(name).replace(/]/g, "")}])`);
-    return res.length ? res[0].values.map((r) => r[1]) : null;
+// En-têtes des colonnes d'une table ou d'une vue SQLite, d'après son texte de création :
+//   - table : en majuscules, sauf une colonne déclarée entre guillemets (crochets une fois
+//     traduite) ;
+//   - vue : liste de colonnes CREATE VIEW v (a, "b") (comme une table), sinon en-têtes de
+//     sa requête.
+// quoted = false (session : elle écrit tout nom entre crochets, vues comprises, et ses
+// identifiants sont insensibles à la casse) : toujours en majuscules.
+export function sqliteColumns(db, { quoted = true } = {}) {
+  if (!quoted) {
+    const exact = sqliteColumns(db);
+    return (name) => exact(name)?.map((n) => n.toUpperCase()) ?? null;
+  }
+  const columnsOf = (name, depth = 0) => {
+    const found = db.exec("SELECT type, sql FROM sqlite_master WHERE name = ? COLLATE NOCASE " +
+      "UNION ALL SELECT type, sql FROM sqlite_temp_master WHERE name = ? COLLATE NOCASE", [name, name]);
+    if (!found.length) return null;
+    const [type, text] = found[0].values[0];
+    const info = db.exec("SELECT name FROM pragma_table_info(?)", [name]);
+    const names = info.length ? info[0].values.map((r) => String(r[0])) : [];
+    if (!names.length) return null;
+    const upper = names.map((n) => n.toUpperCase());
+    if (!text) return upper;
+    const r = new Headers(text, depth < 8 ? (n) => columnsOf(n, depth + 1) : null);
+    if (type === "view") {
+      // CREATE VIEW v [(colonnes)] AS requête
+      let k = 0;
+      while (k < r.t.length && !r.isWord(k, "AS") && !r.isOp(k, "(")) k++;
+      if (r.isOp(k, "(")) {
+        const close = r.matchParen(k, r.t.length);
+        const list = close === null ? [] : r.splitTop(k + 1, close).map(([x, y]) => (y === x + 1 ? unquoteId(r.t[x][1]) : null));
+        return list.length === names.length && !list.includes(null) ? list : upper;
+      }
+      const heads = r.isWord(k, "AS") ? r.query(k + 1) : null;
+      return heads && heads.length === names.length ? heads : upper;
+    }
+    const kept = new Set(r.t.filter(([kind]) => kind === "qid").map(([, t]) => unquoteId(t)));
+    return names.map((n, i) => (kept.has(n) ? n : upper[i]));
   };
+  return (name) => columnsOf(name);
 }
 
 // ORA_SINGLE(n) : 1 si la sous-requête a au plus une ligne, ORA-01427 sinon.

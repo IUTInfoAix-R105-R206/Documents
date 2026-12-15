@@ -69,6 +69,11 @@ check("en-têtes d'Oracle : LEVEL, dernière instruction", (await engine.runQuer
 ["LEVEL", "NUMVOL"]);
 check("en-têtes d'Oracle : vue en ligne", (await engine.runQuery("SELECT x.*, v.* FROM (SELECT numVol + 1, villeDep v FROM Vol) x, Vol v")).cols,
   ["NUMVOL+1", "V", "NUMVOL", "VILLEDEP"]);
+// Tables et vues créées : colonnes entre guillemets gardées telles quelles, vue nommée par sa requête.
+check("en-têtes d'Oracle : table et vue créées", (await engine.runQuery('CREATE TABLE TQ ("MiXeD" INTEGER, b INTEGER); ' +
+  'CREATE TABLE "T]X" (real_col INTEGER); CREATE TABLE TX (wrong_col INTEGER); ' +
+  'CREATE VIEW VQ AS SELECT numVol AS "MiXeD", numVol + 1 n FROM Vol; ' +
+  'SELECT TQ.*, "T]X".*, VQ.* FROM TQ, "T]X", VQ')).cols, ["MiXeD", "B", "REAL_COL", "MiXeD", "N"]);
 check("algèbre : en-têtes du SQL compilé", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).cols, ["numVol"]);
 check("algèbre : SQL exécuté tel quel", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).rows.length, 2);
 

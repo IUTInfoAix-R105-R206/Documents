@@ -383,7 +383,7 @@ const HEADERS = [
   ["SELECT a, b FROM t", ["a"], ["a"]],
   ["VALUES (1)", ["column1"], ["column1"]],
 ];
-const TABLES = { T: ["a", "b"], U: ["c"] };
+const TABLES = { T: ["A", "B"], U: ["C"] };
 HEADERS.push(["SELECT t.*, a + 1, u.* FROM t, u", ["a", "b", "ORA_ADD(a, 1)", "c"], ["A", "B", "A+1", "C"], TABLES]);
 HEADERS.forEach(([sql, names, want, tables]) => {
   const got = oracleHeaders(sql, names, tables && ((name) => tables[name] ?? null));

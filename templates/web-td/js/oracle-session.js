@@ -574,7 +574,7 @@ export class Session {
     }
     try {
       const [names, rows] = this.sql(translateOracle(sql));
-      return [oracleHeaders(statement, names, sqliteColumns(this.db)), rows];
+      return [oracleHeaders(statement, names, sqliteColumns(this.db, { quoted: false })), rows];
     } catch (e) {
       return fail(this.explain(e.message, statement), e.interrupted);
     }

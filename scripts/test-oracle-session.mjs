@@ -150,10 +150,14 @@ const HEADERS = [
   ["SELECT a IS NULL, a BETWEEN 1 AND numpil, nom COLLATE BINARY, a IS NOT NULL FROM t",
     ["AISNULL", "ABETWEEN1ANDNUMPIL", "NOMCOLLATEBINARY", "AISNOTNULL"]],
   ["SELECT NVL(a, 0) FROM t;;", ["NVL(A,0)"]],
+  // Vues : liste de colonnes, sinon en-têtes de leur requête. La session écrit tout nom entre
+  // crochets et ignore la casse des identifiants : en majuscules (Oracle garderait MiXeD).
+  ["SELECT v.*, w.* FROM V2 v, VQ w", ["X", "Y", "MIXED", "N"]],
 ];
 {
   const session = new Session(SQL);
-  session.run("CREATE TABLE T (a NUMBER, numPil NUMBER, nom VARCHAR2(20), d DATE);\nINSERT INTO T VALUES (1, 2, 'x', SYSDATE);");
+  session.run("CREATE TABLE T (a NUMBER, numPil NUMBER, nom VARCHAR2(20), d DATE);\nINSERT INTO T VALUES (1, 2, 'x', SYSDATE);\n" +
+    "CREATE VIEW V2 (x, y) AS SELECT a, numPil FROM t;\nCREATE VIEW VQ AS SELECT a AS \"MiXeD\", a + 1 n FROM t;");
   for (const [sql, want] of HEADERS) {
     const r = session.execute(sql);
     if (JSON.stringify(r.cols) === JSON.stringify(want)) pass++;
