@@ -54,6 +54,15 @@ empreintes (`js/canon.js`). Elle n'existe qu'en JavaScript : le générateur l'e
 `verify-oracle-session-*`). Voir `docs/adr/0001-simulation-oracle-en-javascript.md`.
 _À éviter_ : « jumeau Python », « parité Python/JS ».
 
+**Catalogue des fonctions Oracle** : la liste blanche des fonctions qu'une page accepte
+(`js/oracle-functions.js`). Pour chaque fonction : nombre d'arguments, forme d'appel,
+exemple avec sa valeur sous Oracle, et si la page la simule. Elle est lue par les contrôles
+stricts, la traduction, les messages d'erreur, l'autocomplétion et la coloration. Une
+fonction absente (`IFNULL`, `GROUP_CONCAT`…) est refusée comme Oracle (ORA-00904, avec
+l'équivalent Oracle). Une fonction Oracle non simulée (`LISTAGG`, `STDDEV`…) est refusée
+avec un message qui le dit. Tests : `scripts/test-oracle-functions.mjs`.
+_À éviter_ : « catalogue » seul, qui désigne le **Catalogue des TD**.
+
 ## Publication
 
 **Catalogue des TD** : la liste des pages publiées dans les dépôts étudiants, en tête du

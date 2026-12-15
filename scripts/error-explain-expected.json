@@ -101,7 +101,7 @@
  },
  "SQL - fonction inconnue": {
   "sql": "SELECT SUBSTRNG(nomPil, 1, 2) FROM Pilote",
-  "error": "ORA-00904: \"SUBSTRNG\": invalid identifier - SUBSTRNG n'est pas une fonction Oracle : vouliez-vous dire SUBSTR ?"
+  "error": "ORA-00904: \"SUBSTRNG\": invalid identifier - SUBSTRNG n'est pas une fonction courante d'Oracle : vouliez-vous dire SUBSTR ?"
  },
  "SQL - trop peu d'arguments": {
   "sql": "SELECT SUBSTR(nomPil) FROM Pilote",
