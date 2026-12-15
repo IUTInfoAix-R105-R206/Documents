@@ -682,6 +682,21 @@
       "sql": "WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM \"lyonnais\""
     },
     {
+      "id": "strict-ok-quoted-cte-columns-plain-name",
+      "db": "airbase",
+      "sql": "WITH X(\"Nb\") AS (SELECT COUNT(*) FROM Pilote) SELECT \"Nb\" FROM X"
+    },
+    {
+      "id": "strict-quoted-cte-as-column",
+      "db": "airbase",
+      "sql": "WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT \"Lyonnais\" FROM Pilote"
+    },
+    {
+      "id": "strict-quoted-table-alias-as-column",
+      "db": "airbase",
+      "sql": "SELECT \"p\" FROM Pilote WHERE EXISTS (SELECT 1 FROM Vol \"p\" WHERE 1 = 1)"
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"

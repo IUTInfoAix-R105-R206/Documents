@@ -146,6 +146,12 @@ const CHECKS = [
   ["SELECT \"Nom\" FROM Pilote \"p\"", "ORA-00904"],
   ["SELECT nomPil FROM Pilote WHERE adresse = \"Lyon\"", "ORA-00904"],
   ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM \"lyonnais\"", "ORA-00904"],
+  // Chaque nom garde son rôle : relation (sous-requête du WITH, alias de table) ou colonne.
+  ["WITH X(\"a\") AS (SELECT 1 FROM dual) SELECT \"a\" FROM X", null],
+  ["WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote) SELECT P.nomPil FROM Pilote P, \"Lyonnais\" L WHERE P.nomPil = L.nomPil", null],
+  ["SELECT \"a\" FROM t WHERE EXISTS (SELECT 1 FROM u \"a\" WHERE 1=1)", "ORA-00904"],
+  ["WITH \"a\" AS (SELECT 1 FROM dual) SELECT \"a\" FROM t", "ORA-00904"],
+  ["SELECT \"Nom\".x FROM (SELECT nomPil \"Nom\" FROM Pilote)", "ORA-00904"],
 ];
 
 // [fonction, ...arguments] (SYSDATE exclue : non déterministe).
