@@ -65,6 +65,11 @@ check("erreur Oracle", !!(await engine.runQuery("SELECT x FROM Vol")).error);
 for (const drop of ["DROP TABLE IF EXISTS main.Vol", "DROP VIEW IF EXISTS main.Vol", 'DROP TABLE IF EXISTS "App"."Tq"']) {
   check(`schéma : ${drop}`, (await engine.runQuery(`${drop}; ${COUNT}`)).rows, [[2]]);
 }
+check("schéma : DROP … IF EXISTS app.T, \"APP.T\" local intact", (await engine.runQuery(
+  'CREATE TABLE "APP.T" (a INTEGER); INSERT INTO "APP.T" VALUES (1); DROP TABLE IF EXISTS app.T; SELECT a FROM "APP.T"')).rows, [[1]]);
+check("schéma : DROP … IF EXISTS … CASCADE CONSTRAINTS PURGE",
+  (await engine.runQuery(`DROP TABLE IF EXISTS app.T CASCADE CONSTRAINTS PURGE; ${COUNT}`)).rows, [[2]]);
+check("schéma : DROP … IF EXISTS en dernier", (await engine.runQuery("DROP VIEW IF EXISTS app.V")).empty, true);
 // En-têtes d'Oracle (relevés sous Oracle 23ai), pas ceux du SQL traduit (ORA_NVL, ORA_ADD, LEVEL_).
 check("en-têtes d'Oracle", (await engine.runQuery("SELECT NVL(villeDep, 'x'), numVol + 1, v.numVol, villeDep ville, v.* FROM Vol v;")).cols,
   ["NVL(VILLEDEP,'X')", "NUMVOL+1", "NUMVOL", "VILLE", "NUMVOL", "VILLEDEP"]);

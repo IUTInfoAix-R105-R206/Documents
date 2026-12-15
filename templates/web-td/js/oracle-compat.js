@@ -1476,23 +1476,25 @@ export function translateOracle(sql) {
     rewriteQueryMembers(rewriteDropPrefixed(sql))))));
 }
 
-// DROP TABLE|VIEW IF EXISTS S.T : la page n'a pas d'autre schéma, Oracle ne fait rien. Le nom
-// devient un seul identifiant, absent de la base : SQLite ne fait rien non plus (sans cela,
-// main.T supprimerait T, main étant le schéma de SQLite).
+// DROP TABLE|VIEW IF EXISTS S.T : la page n'a pas d'autre schéma, Oracle ne fait rien.
+// L'instruction entière (CASCADE CONSTRAINTS, PURGE compris) est retirée : aucun DROP n'atteint
+// SQLite, où main.T supprimerait T (main est son schéma) et "S.T" un objet ainsi nommé.
 function rewriteDropPrefixed(sql) {
   const r = new Rewriter(sql);
   const t = r.t;
   const up = (m) => (m < t.length && t[m][0] === "id" ? t[m][1].toUpperCase() : "");
   const isName = (m) => m < t.length && (t[m][0] === "id" || t[m][0] === "qid");
-  const inner = (s) => (s.startsWith('"') ? s.slice(1, -1) : s.toUpperCase());
   let out = "";
   let last = 0;
   for (let m = 0; m < t.length; m++) {
     if (up(m) !== "DROP" || !(m === 0 || r.isOp(m - 1, ";")) || !["TABLE", "VIEW"].includes(up(m + 1)) ||
         up(m + 2) !== "IF" || up(m + 3) !== "EXISTS" || !isName(m + 4) || !r.isOp(m + 5, ".") ||
         !isName(m + 6)) continue;
-    out += `${sql.slice(last, t[m + 4][2])}"${inner(t[m + 4][1])}.${inner(t[m + 6][1])}"`;
-    last = t[m + 6][3];
+    let e = m + 7;
+    while (e < t.length && !r.isOp(e, ";")) e++;
+    out += sql.slice(last, t[m][2]);
+    last = t[e - 1][3];
+    m = e - 1;
   }
   return out + sql.slice(last);
 }
