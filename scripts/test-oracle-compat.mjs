@@ -133,6 +133,8 @@ const FIXTURES = [
   // CREATE TABLE … AS : la requête est traduite (FETCH, MINUS…), la définition de colonnes non.
   "CREATE TABLE z AS SELECT a FROM t ORDER BY a DESC FETCH FIRST 2 ROWS ONLY; CREATE TABLE y (b) AS SELECT a FROM t MINUS SELECT a FROM u",
   "CREATE TABLE x (a NUMBER DEFAULT 1 CHECK (a > 0), b DATE DEFAULT SYSDATE); CREATE TABLE w AS (SELECT NVL(a, 0) AS a FROM t FETCH FIRST 1 ROWS ONLY)",
+  // TRIM : syntaxe d'Oracle (mode, caractère, FROM) ; formes invalides : voir CHECKS.
+  "SELECT TRIM(LEADING 'D' FROM nom), TRIM(TRAILING FROM nom), trim(both 'x' from nom), TRIM('x' FROM nom), TRIM(nom), TRIM(LEADING 0 FROM SUBSTR(nom, 2)) FROM t",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
@@ -312,6 +314,12 @@ const CHECKS = [
   ["SELECT \"Nom\" FROM Pilote P JOIN (SELECT numPil, nomPil \"Nom\" FROM Pilote) D ON P.numPil = D.numPil", null],
   ["WITH C AS (SELECT nomPil \"Nom\" FROM Pilote) SELECT nomPil FROM Pilote WHERE nomPil IN (SELECT \"Nom\" FROM C)", null],
   ["SELECT P.nomPil FROM Pilote \"p2\", Pilote P WHERE EXISTS (SELECT 1 FROM Vol V WHERE V.numPil = \"p2\".numPil)", null],
+  // TRIM : formes refusées par Oracle (SQLite accepte TRIM(s, c)).
+  ["SELECT TRIM(nomPil, 'D') FROM Pilote", "ORA-00907: missing right parenthesis"],
+  ["SELECT nomPil FROM Pilote WHERE TRIM(nomPil, 'D') = 'UPRE'", "ORA-00907: missing right parenthesis"],
+  ["SELECT TRIM(FROM nomPil) FROM Pilote", "ORA-30000: missing either trim specification or char expression in TRIM"],
+  ["SELECT TRIM(LEADING nomPil) FROM Pilote", "ORA-00923: FROM keyword not found where expected"],
+  ["SELECT TRIM(LEADING 'D' FROM nomPil), TRIM(nomPil), TRIM(SUBSTR(nomPil, 1, 2)), TRIM(LEADING FROM nomPil) FROM Pilote", null],
 ];
 
 // [fonction, ...arguments] (SYSDATE exclue : non déterministe).
@@ -439,6 +447,11 @@ const CALLS = [
   ["ORA_AS_NUM", 18], ["ORA_AS_NUM", 1.5], ["ORA_AS_NUM", " 18 "], ["ORA_AS_NUM", "18:30"], ["ORA_AS_NUM", "2004-04-05"], ["ORA_AS_NUM", null],
   ["ORA_EXTRACT", "YEAR", "2004-04-05"], ["ORA_EXTRACT", "MONTH", "2004-04-05"], ["ORA_EXTRACT", "DAY", "2004-04-05"],
   ["ORA_EXTRACT", "HOUR", "2004-04-05 10:00:00"], ["ORA_EXTRACT", "YEAR", 2004], ["ORA_EXTRACT", "YEAR", null],
+  // TRIM(mode, caractère, chaîne), valeurs relevées sous Oracle 23ai
+  ["ORA_TRIM", "LEADING", "x", "xxAxx"], ["ORA_TRIM", "TRAILING", "x", "xxAxx"], ["ORA_TRIM", "BOTH", "x", "xxAxx"],
+  ["ORA_TRIM", "LEADING", " ", "  A  "], ["ORA_TRIM", "BOTH", " ", "   "], ["ORA_TRIM", "BOTH", "x", "xxx"],
+  ["ORA_TRIM", "BOTH", null, "a"], ["ORA_TRIM", "BOTH", "a", null], ["ORA_TRIM", "BOTH", "xy", "xyAxy"],
+  ["ORA_TRIM", "LEADING", 0, 120], ["ORA_TRIM", "LEADING", 1, 1120], ["ORA_TRIM", "BOTH", 1, 11.5],
 ];
 
 // Variantes des corrigés, découpées par td_correction.py (lecture des corrigés, côté Python).
