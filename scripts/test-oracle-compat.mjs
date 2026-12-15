@@ -130,6 +130,9 @@ const FIXTURES = [
   "CREATE VIEW v AS (SELECT a FROM t); CREATE OR REPLACE VIEW w (x) AS (SELECT a FROM t ORDER BY a); CREATE TABLE z AS ((SELECT a FROM t))",
   "CREATE VIEW v AS (SELECT a FROM t) UNION (SELECT a FROM u); CREATE VIEW w AS WITH c AS (SELECT a FROM t) SELECT a FROM c WHERE a = ((SELECT MAX(a) FROM u))",
   "WITH w AS ((SELECT a FROM t)), x (b) AS (((SELECT a FROM u ORDER BY a FETCH FIRST 1 ROWS ONLY))) SELECT a FROM w WHERE CAST((SELECT b FROM x) AS NUMBER) = a",
+  // CREATE TABLE … AS : la requête est traduite (FETCH, MINUS…), la définition de colonnes non.
+  "CREATE TABLE z AS SELECT a FROM t ORDER BY a DESC FETCH FIRST 2 ROWS ONLY; CREATE TABLE y (b) AS SELECT a FROM t MINUS SELECT a FROM u",
+  "CREATE TABLE x (a NUMBER DEFAULT 1 CHECK (a > 0), b DATE DEFAULT SYSDATE); CREATE TABLE w AS (SELECT NVL(a, 0) AS a FROM t FETCH FIRST 1 ROWS ONLY)",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
@@ -234,7 +237,13 @@ const CHECKS = [
   ["CREATE TABLE \"Tq\" (\"Col\" INTEGER); CREATE INDEX \"Ix\" ON \"Tq\" (\"Col\"); DROP INDEX \"Ix\"", null],
   ["CREATE TABLE \"Tq\" (\"Col\" INTEGER); CREATE UNIQUE INDEX ix ON \"Tq\" (\"Col\")", null],
   ["CREATE TABLE \"Tq\" (a INTEGER CONSTRAINT \"Pk\" PRIMARY KEY); ALTER TABLE \"Tq\" RENAME CONSTRAINT \"Pk\" TO \"Pk2\"; ALTER TABLE \"Tq\" DROP CONSTRAINT \"Pk2\"", null],
-  ["CREATE TABLE \"Tq\" (a INTEGER); DROP INDEX \"Ix\"", "ORA-"],
+  ["CREATE TABLE \"Tq\" (a INTEGER); DROP INDEX \"Ix\"", "ORA-01418"],
+  // Nom qualifié par un schéma (app."Tq") : créé, puis employé, comme sans schéma.
+  ["CREATE TABLE app.\"Tq\" (\"Col\" INTEGER); INSERT INTO app.\"Tq\" (\"Col\") VALUES (1); UPDATE app.\"Tq\" SET \"Col\" = 2; SELECT \"Col\" FROM app.\"Tq\"", null],
+  ["CREATE VIEW app.\"Vq\" AS SELECT nomPil \"Nom\" FROM Pilote; SELECT \"Nom\" FROM app.\"Vq\"", null],
+  ["CREATE TABLE \"Tq\" (\"Col\" INTEGER); CREATE INDEX app.\"Ix\" ON app.\"Tq\" (\"Col\"); DROP INDEX app.\"Ix\"", null],
+  ["CREATE TABLE app.\"Tq\" (a INTEGER); ALTER TABLE app.\"Tq\" ADD \"Col\" INTEGER; SELECT \"Col\" FROM app.\"Tq\"", null],
+  ["INSERT INTO app.\"Tq\" (a) VALUES (1)", "ORA-00942"],
   ["CREATE VIEW \"Vue\" AS (SELECT nomPil \"Nom\" FROM Pilote); SELECT \"Nom\" FROM \"Vue\"", null],
   ["CREATE TABLE \"Copie\" AS (SELECT nomPil \"Nom\" FROM Pilote); SELECT \"Nom\" FROM \"Copie\"", null],
   ["CREATE TABLE \"Tq\" (\"Col\" INTEGER; SELECT \"Col\" FROM \"Tq\"", "ORA-"],
