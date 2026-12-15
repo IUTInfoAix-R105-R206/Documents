@@ -93,6 +93,7 @@ WHENEVER SQLERROR CONTINUE
 """
 
 RE_BLOCK = re.compile(r"^@@BEGIN (\d+)@@\n(.*?)^@@END \1@@$", re.MULTILINE | re.DOTALL)
+RE_SETUP = re.compile(r"^@@SETUP (\d+)@@\n(.*?)^@@SETUPEND \1@@$", re.MULTILINE | re.DOTALL)
 RE_ORA_ERROR = re.compile(r"^((?:ORA|SP2|PLS)-\d+:.*)$", re.MULTILINE)
 RE_MIDNIGHT = re.compile(r"^(\d{4}-\d{2}-\d{2}) 00:00:00$")
 
@@ -139,14 +140,21 @@ def oracle_alias_verdicts(engine, words):
     return dict(re.findall(r"^@@(\S+) (\S+)$", proc.stdout, re.MULTILINE))
 
 
-def run_oracle_batch(engine, queries, nls=None):
+def run_oracle_batch(engine, queries, nls=None, setups=None):
     """Exécute une liste de requêtes en une seule session sqlplus.
 
     Renvoie une liste alignée de dicts {ncols, rows} ou {error}. ncols vaut None quand
     le résultat est vide (sqlplus n'affiche alors pas d'en-tête). nls[i] == "default" :
-    la requête i est évaluée avec le format de date Oracle par défaut (DD-MON-RR)."""
+    la requête i est évaluée avec le format de date Oracle par défaut (DD-MON-RR).
+    setups[i] : instructions jouées avant la requête i (une erreur Oracle y devient
+    l'erreur de la requête) ; les tables créées restent jusqu'au rechargement du schéma."""
     parts = [SQLPLUS_SETTINGS]
     for i, sql in enumerate(queries):
+        setup = (setups[i] if setups else None) or []
+        if setup:
+            parts.append(f"PROMPT @@SETUP {i}@@\n" +
+                         "".join(f"{oracle_sql(s)}\n/\n" for s in setup) +
+                         f"PROMPT @@SETUPEND {i}@@\n")
         default = bool(nls) and nls[i] == "default"
         if default:
             parts.append("ALTER SESSION SET NLS_DATE_FORMAT = 'DD-MON-RR';\n")
@@ -157,8 +165,13 @@ def run_oracle_batch(engine, queries, nls=None):
     cmd = ["env", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8"] + engine._sqlplus()
     proc = engine._run(cmd, input="".join(parts))
     blocks = {int(m.group(1)): m.group(2) for m in RE_BLOCK.finditer(proc.stdout)}
+    setup_errors = {int(m.group(1)): e.group(1) for m in RE_SETUP.finditer(proc.stdout)
+                    if (e := RE_ORA_ERROR.search(m.group(2)))}
     results = []
     for i in range(len(queries)):
+        if i in setup_errors:
+            results.append({"error": setup_errors[i], "setup": True})
+            continue
         if i not in blocks:
             detail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["sortie vide"]
             results.append({"error": f"sortie sqlplus illisible ({detail[0][:120]})"})
@@ -444,10 +457,21 @@ def main():
             data = gwt.load_data(str(data_dir))
             print(f"\n=== sondes {db} : {len(items)} ===\n")
             results = with_page_shape(data, run_oracle_batch(
-                engine, [p["sql"] for p in items], [p.get("nls") for p in items]))
-            web_results = run_web(data, [p["sql"] for p in items])
+                engine, [p["sql"] for p in items], [p.get("nls") for p in items],
+                [p.get("setup") for p in items]))
+            # Page : préparation et requête dans une même saisie, comme l'écrirait un étudiant ;
+            # la préparation est aussi jouée seule, pour qu'un refus ne passe pas pour conforme.
+            web_results = run_web(data, [";\n".join(p.get("setup", []) + [p["sql"]]) for p in items])
+            prepared = [p for p in items if p.get("setup")]
+            web_setup = dict(zip((p["id"] for p in prepared), run_web(
+                data, [";\n".join(p["setup"] + ["SELECT 1 FROM DUAL"]) for p in prepared])))
             for probe, ora, lite in zip(items, results, web_results):
                 status, detail = compare_probe(probe["sql"], ora, lite, probe.get("ordered"))
+                page_setup = web_setup.get(probe["id"], {})
+                if ora.get("setup"):
+                    status, detail = "oracle", f"préparation refusée par Oracle ({ora['error'][:90]})"
+                elif "error" in page_setup:
+                    status, detail = "divergence", f"préparation refusée par la page ({page_setup['error'][:90]})"
                 key = f"probe {probe['id']}"
                 if status in ERROR_STATUSES and key in known:
                     known_seen.add(key)
