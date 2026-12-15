@@ -1105,6 +1105,27 @@ class Scalar extends Rewriter {
   // (SELECT MAX(x) …, SELECT CASE WHEN COUNT(*) = 0 … END … : checkOracle refuse déjà une colonne
   // non agrégée à côté d'un agrégat).
   singleRow(a, b) {
+    // WITH … AS (…)[, …] SELECT … : on juge le SELECT final (comparaison quantifiée réécrite
+    // par sql-quantifiers.js en WITH q_(q_) AS (…) SELECT CASE … MAX(q_) … FROM q_).
+    if (this.word(a) === "WITH") {
+      let m = a + 1;
+      if (this.word(m) === "RECURSIVE") m++;
+      for (;;) {
+        m++;                                              // nom
+        if (this.isOp(m, "(")) {                          // liste de colonnes
+          m = this.matchParen(m, b);
+          if (m === null) return false;
+          m++;
+        }
+        if (this.word(m) !== "AS" || !this.isOp(m + 1, "(")) return false;
+        m = this.matchParen(m + 1, b);
+        if (m === null) return false;
+        m++;
+        if (!this.isOp(m, ",")) break;
+        m++;
+      }
+      a = m;
+    }
     if (this.word(a) !== "SELECT") return false;
     let depth = 0, from = b;
     for (let m = a + 1; m < b; m++) {
