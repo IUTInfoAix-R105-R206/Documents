@@ -130,11 +130,27 @@ check("texte Oracle protégé", ("q1", "SELECT 1 FROM DUAL") in markers)
 check("script de session protégé", ("q2", "ALTER TABLE T ADD (x NUMBER);\nDESCRIBE T;") in markers)
 check("variante vide ignorée", all(text for _, text in markers))
 
-# 6. Plus de copie dans les générateurs.
+# 6. Entrée d'une question : construite au même endroit pour les deux générateurs.
+KEYS = ["type", "id", "num", "statement", "expectedCols", "expectedRows", "expectedLabel",
+        "orderSensitive", "hashesSorted", "hashOrdered", "difficulty", "tags", "sameAs"]
+graded = webtd_site.question_entry("7", "Énoncé", cols=2, rows=3, label="2 colonnes, 3 tuples",
+                                   hashes_sorted=["h"], tags=["jointure"], same_as="q3")
+check("entrée notée : clés dans l'ordre publié", list(graded) == KEYS, list(graded))
+check("entrée notée : valeurs", graded["id"] == "q7" and graded["expectedCols"] == 2
+      and graded["hashesSorted"] == ["h"] and graded["sameAs"] == "q3" and graded["tags"] == ["jointure"], graded)
+theory = webtd_site.question_entry("8", "Cours", label="question de cours")
+check("question de cours : rien d'attendu", theory["expectedCols"] is None and theory["hashesSorted"] == []
+      and theory["orderSensitive"] is False and "theoryNote" not in theory, theory)
+noted = webtd_site.question_entry("9", "Hors simulation", theory_note="non simulé")
+check("note de cours en dernière clé", list(noted) == KEYS + ["theoryNote"] and noted["theoryNote"] == "non simulé", noted)
+check("clés autorisées", set(noted) <= webtd_site.ALLOWED_QUESTION_KEYS)
+
+# 7. Plus de copie dans les générateurs.
 for gen in ("generate-web-td.py", "generate-web-td-algebra.py"):
     text = open(os.path.join(HERE, gen), encoding="utf-8").read()
     found = re.findall(r"^(def (?:emit_site|audit_site|audit_no_leak|git_version)\b|ALLOWED_\w+ =)", text, re.M)
     check(f"{gen} n'a pas sa propre copie", not found, found)
+    check(f"{gen} ne recopie pas l'entrée d'une question", '"type": "question"' not in text)
 
 if failures:
     print(f"\n{failures}/{count} échec(s).", file=sys.stderr)

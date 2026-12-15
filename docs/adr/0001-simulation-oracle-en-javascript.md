@@ -27,7 +27,8 @@ Python garde ce qui n'est pas de la simulation : lecture des corrigés (`td_corr
 filtrage des données (`sqlite_compat.py`), contrôles `c:`/`t:`, écriture des sites, appels à
 Oracle. Pour exécuter une requête comme la page, les scripts Python appellent Node une fois
 par TD : `scripts/webtd-run.mjs` (via `scripts/webtd_js.py`) passe par `engine.js` et
-`canon.js`, comme `algebra-run.mjs` le fait déjà pour l'algèbre.
+`canon.js`. L'algèbre suit le même chemin (mode `algebra` : `algebra.js` compile, `engine.js`
+exécute) ; son ancien exécuteur à part, `algebra-run.mjs`, a été supprimé.
 
 Le juge de la simulation est Oracle lui-même : `make verify-oracle-parity-*` et
 `make verify-oracle-session-*` comparent à Oracle le code JavaScript livré, bloquants en CI
