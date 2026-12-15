@@ -358,6 +358,8 @@ check("dans un commentaire -> rien", suggest("sql", "-- SE", SB).items.length ==
 check("apostrophe dans un commentaire -> SELECT", eq(labels(suggest("sql", "-- l'étudiant\nSE", SB)), ["SELECT"]));
 check("completionAction : apostrophe dans un commentaire -> SELECT",
   eq(completionAction("sql", "-- l'étudiant\nSE", SB).items?.map((i) => i.label), ["SELECT"]));
+check("Ctrl+Espace dans un commentaire -> rien", suggest("sql", "-- SE", SB, true).items.length === 0
+  && suggest("sql", "/* a ", SB, true).items.length === 0 && suggest("sql", "-- a\n", SB, true).items.length > 0);
 check("CREATE OR REPLACE V -> VIEW", eq(labels(suggest("sql", "CREATE OR REPLACE V", SCHEMA)), ["VIEW"]));
 check("CREATE OR R -> REPLACE", eq(labels(suggest("sql", "CREATE OR R", SCHEMA)), ["REPLACE"]));
 check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", SCHEMA)).includes("NOM"));

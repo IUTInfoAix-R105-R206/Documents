@@ -588,6 +588,7 @@ export function suggest(mode, textBefore, schema, force = false, fullText = null
   if (mode === "algebra") { textBefore = prepareAlgebra(textBefore); if (fullText) fullText = prepareAlgebra(fullText); }
   if (mode !== "algebra") {
     // Commentaires ignorés (à longueur égale) : ni contexte, ni « ; », ni complétion dedans.
+    if (blankComments(textBefore + "x").endsWith(" ")) return { start: textBefore.length, word: "", items: [] };
     textBefore = blankComments(textBefore);
     if (fullText) fullText = blankComments(fullText);
   }
