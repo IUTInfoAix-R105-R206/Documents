@@ -10,6 +10,7 @@
 //   node scripts/test-oracle-session.mjs --update
 //   node scripts/test-oracle-session.mjs
 import { Session, splitScript, DICTIONARY } from "../templates/web-td/js/oracle-session.js";
+import { sqliteColumns } from "../templates/web-td/js/oracle-compat.js";
 import { canonCell } from "../templates/web-td/js/canon.js";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
@@ -118,6 +119,64 @@ for (const job of jobs) {
   const step = list[at];
   console.log(`  ✗ ${job.name}, étape ${at + 1} « ${String(step[0]).replace(/\s+/g, " ").slice(0, 80)} » différente`);
   console.log(`      obtenue : ${stable(step.slice(1)).slice(0, 400)}`);
+}
+
+// En-têtes des colonnes : ceux d'Oracle (relevés sous Oracle 23ai avec
+// DBMS_SQL.DESCRIBE_COLUMNS2), tirés de la requête écrite et non du SQL traduit.
+const HEADERS = [
+  ["SELECT * FROM T", ["A", "NUMPIL", "NOM", "D"]],
+  ["SELECT nvl(a, 0), a + 1, a+1 , numpil, t.numPil, nom x, nom AS \"Mixed y\", a\"q\", Nvl(a,0)Nb FROM t",
+    ["NVL(A,0)", "A+1", "A+1", "NUMPIL", "NUMPIL", "X", "Mixed y", "q", "NB"]],
+  ["SELECT t.*, a FROM t", ["A", "NUMPIL", "NOM", "D", "A"]],
+  ["SELECT 'Abc  d', upper( nom ) || ' -- x' , count(*), count( DISTINCT a ) FROM t GROUP BY nom",
+    ["'ABCD'", "UPPER(NOM)||'--X'", "COUNT(*)", "COUNT(DISTINCTA)"]],
+  ["SELECT (select max(a) from t) , CASE WHEN a > 0 THEN 'oui' ELSE 'non' END, -a, a/*c d*/+1, 1e3, 1.50, .5, 007 FROM t",
+    ["(SELECTMAX(A)FROMT)", "CASEWHENA>0THEN'OUI'ELSE'NON'END", "-A", "A/*CD*/+1", "1E3", "1.50", ".5", "007"]],
+  ["SELECT d + 1, TO_CHAR(d, 'dd/mm/yyyy'), DATE '2020-01-01', sysdate - d, ROUND(a, 2), a||'x', 'L''x', nom||'é' FROM t",
+    ["D+1", "TO_CHAR(D,'DD/MM/YYYY')", "DATE'2020-01-01'", "SYSDATE-D", "ROUND(A,2)", "A||'X'", "'L''X'", "NOM||'É'"]],
+  ["SELECT \"T\".a, t . a, t.a + 1 FROM t", ["A", "A", "T.A+1"]],
+  ["SELECT a+1 FROM t UNION ALL SELECT 2 FROM t ORDER BY 1", ["A+1"]],
+  ["WITH c AS (SELECT a FROM t) SELECT a * 2 FROM c", ["A*2"]],
+  ["SELECT DISTINCT a \"x\" FROM t", ["x"]],
+  ["SELECT LEVEL, nom FROM t START WITH a = 1 CONNECT BY PRIOR a = numPil", ["LEVEL", "NOM"]],
+  ["SELECT * FROM User_Tables", ["TABLE_NAME", "TABLESPACE_NAME"]],
+  // * développés d'après le FROM (tables, vues en ligne, CTE) ; NATURAL / USING : noms de SQLite.
+  ["SELECT t.*, a+1, t.* FROM t", ["A", "NUMPIL", "NOM", "D", "A+1", "A", "NUMPIL", "NOM", "D"]],
+  ["SELECT x.* FROM (SELECT a AS \"MiXeD\", a+1 FROM t) x", ["MiXeD", "A+1"]],
+  ["SELECT * FROM t x JOIN (SELECT a b, nvl(a,0) FROM t) y ON x.a = y.b", ["A", "NUMPIL", "NOM", "D", "B", "NVL(A,0)"]],
+  ["SELECT * FROM t NATURAL JOIN (SELECT a, 1 z FROM t)", ["A", "NUMPIL", "NOM", "D", "Z"]],
+  ["SELECT * FROM t JOIN t u USING (a)", ["A", "NUMPIL", "NOM", "D", "NUMPIL", "NOM", "D"]],
+  ["WITH c (x, y) AS (SELECT a, a FROM t), d AS (SELECT x + 1, c.* FROM c) SELECT d.*, c.* FROM d, c", ["X+1", "X", "Y", "X", "Y"]],
+  // Fin d'un opérande, pas un alias.
+  ["SELECT a IS NULL, a BETWEEN 1 AND numpil, nom COLLATE BINARY, a IS NOT NULL FROM t",
+    ["AISNULL", "ABETWEEN1ANDNUMPIL", "NOMCOLLATEBINARY", "AISNOTNULL"]],
+  ["SELECT NVL(a, 0) FROM t;;", ["NVL(A,0)"]],
+  // Vues : liste de colonnes, sinon en-têtes de leur requête. La session écrit tout nom entre
+  // crochets et ignore la casse des identifiants : en majuscules (Oracle garderait MiXeD).
+  ["SELECT v.*, w.* FROM V2 v, VQ w", ["X", "Y", "MIXED", "N"]],
+];
+{
+  const session = new Session(SQL);
+  session.run("CREATE TABLE T (a NUMBER, numPil NUMBER, nom VARCHAR2(20), d DATE);\nINSERT INTO T VALUES (1, 2, 'x', SYSDATE);\n" +
+    "CREATE VIEW V2 (x, y) AS SELECT a, numPil FROM t;\nCREATE VIEW VQ AS SELECT a AS \"MiXeD\", a + 1 n FROM t;");
+  for (const [sql, want] of HEADERS) {
+    const r = session.execute(sql);
+    if (JSON.stringify(r.cols) === JSON.stringify(want)) pass++;
+    else { fail++; console.log(`  ✗ en-têtes de « ${sql} »\n      obtenus  ${JSON.stringify(r.cols ?? r.error)}\n      attendus ${JSON.stringify(want)}`); }
+  }
+  session.close();
+}
+// Colonnes d'une table d'un schéma chargé (pages) : seule une DÉCLARATION entre guillemets
+// garde sa casse, pas un nom homonyme cité dans une contrainte ou un REFERENCES.
+{
+  const db = new SQL.Database();
+  db.run('CREATE TABLE P ("MiXeD" INTEGER PRIMARY KEY); CREATE TABLE TCON (a INTEGER, mixed INTEGER REFERENCES P ("MiXeD"), ' +
+    '"b" INTEGER, CONSTRAINT "a" CHECK (a > 0))');
+  const got = sqliteColumns(db)("TCON");
+  const want = ["A", "MIXED", "b"];
+  if (JSON.stringify(got) === JSON.stringify(want)) pass++;
+  else { fail++; console.log(`  ✗ colonnes de TCON : ${JSON.stringify(got)}, attendues ${JSON.stringify(want)}`); }
+  db.close();
 }
 
 console.log(`${pass}/${pass + fail} OK - session Oracle simulée : ${jobs.length} scénarios`);

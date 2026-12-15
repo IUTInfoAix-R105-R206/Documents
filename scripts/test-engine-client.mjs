@@ -61,6 +61,21 @@ await engine.initEngine(database, { spawn, limit: 700 });
 check("schéma", engine.getSchema().columns.Vol, ["numVol", "villeDep"]);
 check("requête", (await engine.runQuery(COUNT)).rows, [[2]]);
 check("erreur Oracle", !!(await engine.runQuery("SELECT x FROM Vol")).error);
+// En-têtes d'Oracle (relevés sous Oracle 23ai), pas ceux du SQL traduit (ORA_NVL, ORA_ADD, LEVEL_).
+check("en-têtes d'Oracle", (await engine.runQuery("SELECT NVL(villeDep, 'x'), numVol + 1, v.numVol, villeDep ville, v.* FROM Vol v;")).cols,
+  ["NVL(VILLEDEP,'X')", "NUMVOL+1", "NUMVOL", "VILLE", "NUMVOL", "VILLEDEP"]);
+check("en-têtes d'Oracle : LEVEL, dernière instruction", (await engine.runQuery(
+  "SELECT 1 FROM DUAL; SELECT LEVEL, numVol FROM Vol START WITH numVol = 1 CONNECT BY PRIOR numVol = numVol - 1")).cols,
+["LEVEL", "NUMVOL"]);
+check("en-têtes d'Oracle : vue en ligne", (await engine.runQuery("SELECT x.*, v.* FROM (SELECT numVol + 1, villeDep v FROM Vol) x, Vol v")).cols,
+  ["NUMVOL+1", "V", "NUMVOL", "VILLEDEP"]);
+// Tables et vues créées : colonnes entre guillemets gardées telles quelles, vue nommée par sa requête.
+const created = await engine.runQuery('CREATE TABLE TQ ("MiXeD" INTEGER, b INTEGER); ' +
+  'CREATE TABLE "T]X" (real_col INTEGER); CREATE TABLE TX (wrong_col INTEGER); ' +
+  'CREATE VIEW VQ AS SELECT numVol AS "MiXeD", numVol + 1 n FROM Vol; ' +
+  'SELECT TQ.*, "T]X".*, VQ.* FROM TQ, "T]X", VQ');
+check("en-têtes d'Oracle : table et vue créées", created.cols ?? created.error, ["MiXeD", "B", "REAL_COL", "MiXeD", "N"]);
+check("algèbre : en-têtes du SQL compilé", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).cols, ["numVol"]);
 check("algèbre : SQL exécuté tel quel", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).rows.length, 2);
 
 for (const end of ["SELECT COUNT(*) FROM r", "SELECT n FROM r ORDER BY n DESC", "SELECT n FROM r WHERE n < 0"]) {
