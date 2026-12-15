@@ -66,61 +66,11 @@ jobs:
         with:
           node-version: '26'
 
-      - name: Réécriture des quantificateurs ALL/ANY
+      # Tests sans site généré (tous les scripts/test-* sauf ceux qui prennent un site ou
+      # un SGBD) : la liste est celle du Makefile, la même qu'en local. Une fois suffit.
+      - name: Tests sans site (make test-unit)
         if: matrix.td == 'r206-td2'
-        run: node scripts/test-sql-quantifiers.mjs
-
-      - name: Couche de compatibilité Oracle (valeurs attendues)
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-oracle-compat.mjs
-
-      - name: Contrat des empreintes (canon.js)
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-canon.mjs
-
-      - name: Session Oracle LDD/LMD (valeurs attendues)
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-oracle-session.mjs
-
-      - name: Messages d'erreur expliqués (valeurs attendues)
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-error-explain.mjs
-
-      - name: Logique d'autocomplétion contextuelle
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-autocomplete.mjs
-
-      - name: Énoncés (texte et tableaux)
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-statement.mjs
-
-      - name: Enregistrement et reprise d'une feuille
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-store.mjs
-
-      - name: Requêtes sans fin interrompues
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-engine-client.mjs
-
-      - name: Éditeur commun (touches, une seule zone de saisie)
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-editor.mjs
-
-      - name: Émission du site et contrôle anti-fuite
-        if: matrix.td == 'r206-td2'
-        run: python3 scripts/test-webtd-site.py
-
-      - name: Pages « PDF seul » et accueil du TD2 (une seule charte)
-        if: matrix.td == 'r206-td2'
-        run: python3 scripts/test-webtd-landing.py
-
-      - name: Exécution des corrigés par le moteur des pages (générateur)
-        if: matrix.td == 'r206-td2'
-        run: python3 scripts/test-webtd-run.py
-
-      - name: Syntaxe et coloration de l'algèbre
-        if: matrix.td == 'r206-td2'
-        run: node scripts/test-algebra.mjs
+        run: make test-unit
 
       - name: Génère le site et y rejoue les corrigés
         run: make verify-web-${{ matrix.td }}

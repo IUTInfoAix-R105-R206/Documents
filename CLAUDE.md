@@ -274,6 +274,10 @@ Le template LaTeX reproduit l'apparence d'un document professionnel :
 - **Workflows** : la matrice de `web-td.yml` vient de `make -s list-web-tds` (JSON) et la boucle
   de `publish-web-td.yml` de `make -s list-publish` (`<org> <dépôt> <cible> <variable> <libellé>`).
   Le job `catalogue` de `web-td.yml` vérifie que chaque page a sa cible de publication.
+- **Tests sans site** : `make test-unit` lance tous les `scripts/test-*.mjs` et `test-*.py`, sauf
+  ceux qui prennent un site ou un SGBD (`TESTS_SITE`) ; la CI (`web-td.yml`) appelle la même
+  cible. Un nouveau test y entre sans rien déclarer ; s'il demande un site, l'ajouter à
+  `TESTS_SITE` et à la matrice.
 
 ## Règles de développement
 
