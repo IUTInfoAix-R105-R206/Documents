@@ -786,21 +786,25 @@ class Checker extends Rewriter {
       else if (this.isOp(m, ")")) depth = Math.max(0, depth - 1);
       else if (this.isOp(m, ";") && depth === 0) starts.push(m + 1);
     }
-    const sets = () => ({ rel: new Set(), col: new Set(), con: new Set() });
+    const sets = () => ({ rel: new Set(), col: new Set(), con: new Set(), idx: new Set() });
     const global = starts.map(sets), created = starts.map(sets);
     const role = new Array(n).fill("col");
     // Rôle imposé par le mot qui précède : relation après INTO, UPDATE, TABLE, VIEW,
-    // REFERENCES ou RENAME TO ; contrainte après CONSTRAINT.
+    // REFERENCES ou RENAME TO (et ON d'un CREATE INDEX) ; contrainte après CONSTRAINT ;
+    // index après INDEX.
     const forced = new Array(n).fill(null);
     for (let m = 1; m < n; m++) {
       if (!quoted(m)) continue;
       if (this.isWord(m - 1, "INTO", "UPDATE", "TABLE", "VIEW", "REFERENCES") ||
           (this.isWord(m - 1, "TO") && this.isWord(m - 2, "RENAME"))) forced[m] = "rel";
       else if (this.isWord(m - 1, "CONSTRAINT")) forced[m] = "con";
+      else if (this.isWord(m - 1, "INDEX")) forced[m] = "idx";
     }
     // LDD : noms créés. asQuery : instructions dont la requête nomme les colonnes créées
     // (CREATE VIEW … AS SELECT, CREATE TABLE … AS SELECT).
     const asQuery = new Set();
+    // « ( » de « CREATE … AS (SELECT …) » : la requête entre parenthèses nomme les colonnes.
+    const asParen = new Set();
     // Noms entre guillemets juste après « ( » ou « , » au niveau de la parenthèse ouverte en k.
     const listed = (k) => {
       const out = [];
@@ -814,7 +818,11 @@ class Checker extends Rewriter {
     starts.forEach((st, s) => {
       const made = created[s];
       let k = st;
-      if (this.isWord(k, "CREATE")) {
+      if (this.isWord(k, "CREATE") && this.isWord(k + 1, "INDEX", "UNIQUE", "BITMAP")) {
+        k += this.isWord(k + 1, "INDEX") ? 2 : 3;
+        if (quoted(k)) made.idx.add(this.t[k][1]);
+        if (this.isWord(k + 1, "ON") && quoted(k + 2)) forced[k + 2] = "rel";
+      } else if (this.isWord(k, "CREATE")) {
         k++;
         while (this.isWord(k, "OR", "REPLACE", "FORCE", "NOFORCE", "GLOBAL", "PRIVATE", "TEMPORARY")) k++;
         if (!this.isWord(k, "TABLE", "VIEW")) return;
@@ -828,6 +836,7 @@ class Checker extends Rewriter {
           k = match[k] + 1;
         }
         if (this.isWord(k, "AS") || view) asQuery.add(s);
+        if (this.isWord(k, "AS") && this.isOp(k + 1, "(")) asParen.add(k + 1);
         for (let j = st; j < n && stmtOf[j] === s; j++) if (forced[j] === "con") made.con.add(this.t[j][1]);
       } else if (this.isWord(k, "ALTER") && this.isWord(k + 1, "TABLE")) {
         for (let j = k + 2; j < n && stmtOf[j] === s; j++) {
@@ -836,6 +845,9 @@ class Checker extends Rewriter {
           } else if (quoted(j) && (this.isWord(j - 1, "ADD") ||
               (this.isWord(j - 1, "TO") && this.isWord(j - 3, "COLUMN")))) {
             made.col.add(this.t[j][1]);
+          } else if (quoted(j) && this.isWord(j - 1, "TO") && this.isWord(j - 3, "CONSTRAINT")) {
+            forced[j] = "con";
+            made.con.add(this.t[j][1]);
           } else if (quoted(j) && forced[j] === "rel" && this.isWord(j - 1, "TO")) {
             made.rel.add(this.t[j][1]);
           } else if (forced[j] === "con" && !this.isWord(j - 2, "DROP", "ENABLE", "DISABLE", "RENAME", "MODIFY")) {
@@ -884,7 +896,7 @@ class Checker extends Rewriter {
       if (this.isOp(m, "(")) {
         if (this.isWord(m + 1, "SELECT", "WITH") || (this.isOp(m + 1, "(") && this.isWord(m + 2, "SELECT"))) {
           const close = match[m];
-          const branch = !setOpBefore(m) && (m === 0 || this.isOp(m - 1, ";") ||
+          const branch = !setOpBefore(m) && (m === 0 || this.isOp(m - 1, ";") || asParen.has(m) ||
             (close >= 0 && (this.isWord(close + 1, ...SET_OPS) || (this.isOp(m - 1, "(") && this.isOp(close + 1, ")")))));
           const kind = cteBody.has(m) ? "cte" : top().clause === "from" ? "derived" : branch ? "branch" : "sub";
           blocks.push(newBlock(top().block, kind, stmtOf[m]));
@@ -939,7 +951,7 @@ class Checker extends Rewriter {
     const visible = (m) => {
       const text = this.t[m][1], r = role[m];
       for (let s = 0; s <= stmtOf[m]; s++) if (created[s][r].has(text)) return true;
-      if (r === "con") return false;
+      if (r === "con" || r === "idx") return false;
       if (global[stmtOf[m]][r].has(text)) return true;
       if (r === "col" && blocks[blockOf[m]].col.has(text)) return true;
       for (let b = blockOf[m]; b >= 0; b = blocks[b].parent) {
