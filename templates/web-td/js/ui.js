@@ -60,6 +60,23 @@ export function barTitle(label, title) {
   ]);
 }
 
+// ── Éditeur ─────────────────────────────────────────────────────────────────
+
+// Numéros de ligne d'un éditeur : un calque de même typographie que la saisie, dont le texte,
+// invisible, répète les mêmes retours à la ligne ; update() après chaque changement du texte.
+export function lineNumbers(textarea) {
+  const node = el("div", { class: "q-highlight q-gutter", attrs: { "aria-hidden": "true" } });
+  const scroll = () => { node.scrollTop = textarea.scrollTop; };
+  textarea.addEventListener("scroll", scroll);
+  return {
+    node,
+    update() {
+      node.replaceChildren(...textarea.value.split("\n").map((line) => el("div", { text: line })));
+      scroll();
+    },
+  };
+}
+
 // ── Exécution de la sélection ───────────────────────────────────────────────
 
 // Partie sélectionnée de la saisie, ou null si rien (ou tout) est sélectionné.

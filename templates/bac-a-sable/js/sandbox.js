@@ -2,7 +2,7 @@
 // réglée par sandbox.json. L'exécution se fait à part (remote.js) sur une base dont workspace.js garde l'état.
 
 import { connect } from "./remote.js";
-import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, storage, button, zoomButtons, barTitle } from "./ui.js";
+import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, storage, button, zoomButtons, barTitle, lineNumbers } from "./ui.js";
 import { highlightSQL, highlightAlgebra } from "./highlight.js";
 import { attachAutocomplete } from "./autocomplete.js";
 import { downloadText } from "./store.js";
@@ -81,15 +81,14 @@ function createEditor({ algebra, key, getSchema, onRun }) {
   } });
   const code = el("code");
   const pre = el("pre", { class: "q-highlight", attrs: { "aria-hidden": "true" } }, [code]);
-  // Numéros de ligne : le texte, invisible, répète les mêmes retours à la ligne.
-  const gutter = el("div", { class: "q-highlight q-gutter", attrs: { "aria-hidden": "true" } });
+  const gutter = lineNumbers(textarea);
   const highlight = algebra ? highlightAlgebra : highlightSQL;
-  const scroll = () => { pre.scrollTop = gutter.scrollTop = textarea.scrollTop; };
+  const scroll = () => { pre.scrollTop = textarea.scrollTop; };
   const save = () => storage.set(key, textarea.value);
   const saveSoon = debounce(save, 400);
   const changed = () => {
     code.innerHTML = highlight(textarea.value + "\n");
-    gutter.replaceChildren(...textarea.value.split("\n").map((line) => el("div", { text: line })));
+    gutter.update();
     scroll();
     saveSoon();
   };
@@ -113,7 +112,7 @@ function createEditor({ algebra, key, getSchema, onRun }) {
   textarea.value = storage.get(key) || "";
   changed();
   return {
-    node: el("div", { class: "q-editor" }, [gutter, pre, textarea]),
+    node: el("div", { class: "q-editor" }, [pre, gutter.node, textarea]),
     textarea,
     setText(text) { textarea.value = text; changed(); textarea.focus(); },
   };

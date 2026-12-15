@@ -8,6 +8,8 @@
 # (utile pour héberger plusieurs pages dans un même dépôt), tout en gardant le
 # workflow de déploiement et .nojekyll à la RACINE du dépôt (les workflows GitHub
 # Actions doivent être à la racine). Puis commit + push.
+# KEEP="dir1 dir2" (racine seulement) : sous-dossiers du dépôt que --delete épargne,
+# par exemple les exercices publiés à part sous une page d'accueil commune (TD2).
 set -euo pipefail
 
 SITE_DIR="${1:?Usage: publish-web-td.sh <site_dir> <repo_dir> [subdir]}"
@@ -46,7 +48,9 @@ if [ -n "$SUBDIR" ]; then
   fi
   touch "$REPO_DIR/.nojekyll"
 else
-  rsync -a --checksum --delete --exclude '.git/' "${PDF_KEEP[@]}" "$SITE_DIR"/ "$REPO_DIR"/
+  KEEP_ARGS=()
+  for d in ${KEEP:-}; do KEEP_ARGS+=(--exclude "/$d/"); done
+  rsync -a --checksum --delete --exclude '.git/' "${PDF_KEEP[@]}" "${KEEP_ARGS[@]}" "$SITE_DIR"/ "$REPO_DIR"/
 fi
 
 # README du dépôt étudiant : en-tête spécifique au TD (titre, lien Pages, sujet

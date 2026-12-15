@@ -83,6 +83,7 @@ R206_TEACHER_PDFS = \
 	web-td1-algebre verify-web-td1-algebre serve-web-td1-algebre publish-web-td1-algebre \
 	web-td2-immobilier verify-web-td2-immobilier serve-web-td2-immobilier publish-web-td2-immobilier \
 	web-td2-airbase verify-web-td2-airbase serve-web-td2-airbase publish-web-td2-airbase \
+	web-td2-accueil publish-web-td2-accueil \
 	bac-a-sable-r105 verify-bac-a-sable-r105 serve-bac-a-sable-r105 publish-bac-a-sable-r105 \
 	bac-a-sable-r206 verify-bac-a-sable-r206 serve-bac-a-sable-r206 publish-bac-a-sable-r206 \
 	clean-corrections bump help
@@ -1231,6 +1232,20 @@ publish-web-td2-airbase: verify-web-td2-airbase ## Publie le TD2 Airbase dans le
 	@if [ -z "$(WEB_TD2_REPO)" ]; then \
 		echo "Erreur : définissez WEB_TD2_REPO=chemin/vers/depot"; exit 1; fi
 	scripts/publish-web-td.sh $(OUTPUT_DIR)/web/td2-airbase $(WEB_TD2_REPO) airbase
+
+# Page d'accueil du TD2 : une carte par exercice, publiés dans airbase/ et immobilier/.
+web-td2-accueil: ## Génère la page d'accueil du TD2 R1.05 (output/web/td2-accueil)
+	$(PYTHON) scripts/generate-web-td-landing.py --output $(OUTPUT_DIR)/web/td2-accueil \
+		--td-label "R1.05 - TD2" --title "Concepts relationnels et langage algébrique" \
+		--intro "Écrivez vos requêtes en algèbre relationnelle directement dans le navigateur et obtenez un retour automatique. Choisissez un exercice :" \
+		--link airbase/ "Exercice 1 - Base Airbase (formations)" "Pilotes, avions, vols, formations et stages. Divisions." \
+		--link immobilier/ "Exercice 2 - Agence immobilière" "Propriétaires, locataires et appartements. Jointures, différences, division." \
+		--deploy-workflow $(WEB_TD_TEMPLATE)/.github/workflows/deploy-pages.yml
+
+publish-web-td2-accueil: web-td2-accueil ## Publie la page d'accueil à la racine du TD2, sans toucher aux exercices (WEB_TD2_REPO=chemin)
+	@if [ -z "$(WEB_TD2_REPO)" ]; then \
+		echo "Erreur : définissez WEB_TD2_REPO=chemin/vers/depot"; exit 1; fi
+	KEEP="airbase immobilier" scripts/publish-web-td.sh $(OUTPUT_DIR)/web/td2-accueil $(WEB_TD2_REPO)
 
 # ── Pages minimales (lien PDF seul) : R1.05 TD3/TD4/TD5 (sans contenu interactif) ──
 # Ces TD se font sur feuille (dépendances fonctionnelles, modèle E/A) : la page ne

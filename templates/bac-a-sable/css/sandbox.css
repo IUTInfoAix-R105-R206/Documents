@@ -42,19 +42,13 @@ body { min-height: 100vh; }
 
 /* Éditeur : trois calques de même typographie (numéros, couleurs, saisie). */
 .editor-panel:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.sandbox .q-editor { --editor-lh: 1.6; --gutter-w: 3.2rem; }
 .sandbox .q-editor .q-input, .sandbox .q-editor .q-highlight {
-  font-size: 1rem; line-height: 1.6; padding: .7rem .9rem .7rem 3.2rem; border: 0; border-radius: 0 0 8px 8px; background: transparent;
+  font-size: 1rem; padding: .7rem .9rem .7rem var(--gutter-w); border: 0; border-radius: 0 0 8px 8px; background: transparent;
 }
 .sandbox .q-input { min-height: 11.5rem; }
 .sandbox .q-input:focus { outline: none; }
 .sandbox .q-input::placeholder { -webkit-text-fill-color: var(--muted); color: var(--muted); }
-.sandbox .q-editor .q-gutter { color: transparent; }
-.q-gutter div { position: relative; min-height: 1.6em; }
-.q-gutter { counter-reset: line; }
-.q-gutter div::before {
-  counter-increment: line; content: counter(line); position: absolute; left: -3.2rem; width: 2.3rem;
-  text-align: right; font-size: .82em; line-height: 1.95; color: var(--gutter);
-}
 
 /* Résultat */
 .result-body { padding: .9rem; }

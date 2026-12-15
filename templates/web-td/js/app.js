@@ -8,7 +8,7 @@ import { makeStore, buildExport, parseExport, downloadText, exportFilename } fro
 import { highlightSQL, highlightAlgebra } from "./highlight.js";
 import { compileAlgebra, AlgebraError } from "./algebra.js";
 import { attachAutocomplete } from "./autocomplete.js";
-import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, zoomButtons, barTitle } from "./ui.js";
+import { el, debounce, selectedPart, bindRunLabel, renderTable, renderSteps, zoomButtons, barTitle, lineNumbers } from "./ui.js";
 
 let questions = null;
 let store = null;
@@ -226,9 +226,10 @@ function renderHowItWorks(root) {
   try { textarea.value = localStorage.getItem(pgKey) || ""; } catch { /* ignore */ }
   const code = el("code");
   const pre = el("pre", { class: "q-highlight", attrs: { "aria-hidden": "true" } }, [code]);
-  const editor = el("div", { class: "q-editor" }, [pre, textarea]);
+  const gutter = lineNumbers(textarea);
+  const editor = el("div", { class: "q-editor" }, [pre, gutter.node, textarea]);
   const highlight = isAlg ? highlightAlgebra : highlightSQL;
-  const sync = () => { code.innerHTML = highlight(textarea.value + "\n"); pre.scrollTop = textarea.scrollTop; pre.scrollLeft = textarea.scrollLeft; };
+  const sync = () => { code.innerHTML = highlight(textarea.value + "\n"); gutter.update(); pre.scrollTop = textarea.scrollTop; pre.scrollLeft = textarea.scrollLeft; };
   const savePg = debounce(() => { try { localStorage.setItem(pgKey, textarea.value); } catch { /* ignore */ } }, 400);
   const resultEl = el("div", { class: "q-result" });
 
@@ -461,12 +462,14 @@ function renderQuestion(container, question) {
   textarea.value = state.answers[question.id] || "";
   const highlightCode = el("code");
   const highlightPre = el("pre", { class: "q-highlight", attrs: { "aria-hidden": "true" } }, [highlightCode]);
-  const editor = el("div", { class: "q-editor" }, [highlightPre, textarea]);
+  const gutter = lineNumbers(textarea);
+  const editor = el("div", { class: "q-editor" }, [highlightPre, gutter.node, textarea]);
   const highlight = mode === "algebra" ? highlightAlgebra : highlightSQL;
 
   function syncHighlight() {
     // Ajoute un espace final pour qu'une ligne vide terminale s'affiche comme dans le textarea.
     highlightCode.innerHTML = highlight(textarea.value + "\n");
+    gutter.update();
     highlightPre.scrollTop = textarea.scrollTop;
     highlightPre.scrollLeft = textarea.scrollLeft;
   }

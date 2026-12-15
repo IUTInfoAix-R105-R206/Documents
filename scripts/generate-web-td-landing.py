@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Génère une page web minimale pour un TD : uniquement un lien vers le PDF du sujet.
+"""Génère une page web minimale pour un TD, à la charte R5.10 des pages interactives.
 
-Destinée aux TD sans contenu interactif (R1.05 TD3/TD4/TD5 : dépendances
-fonctionnelles, modèle E/A). Le PDF du sujet est copié dans le site, de sorte
-qu'il reste accessible dans le dépôt étudiant même quand le dépôt Documents
-deviendra privé.
+Deux usages :
+- TD sans contenu interactif (R1.05 TD3/TD4/TD5 : dépendances fonctionnelles,
+  modèle E/A) : un lien vers le PDF du sujet (--pdf), copié dans le site pour
+  rester accessible quand le dépôt Documents deviendra privé ;
+- page d'accueil d'un TD en plusieurs exercices (R1.05 TD2) : une carte par
+  exercice (--link CHEMIN TITRE DESCRIPTION, répété), chacun publié dans son
+  sous-dossier.
 
-Émet dans --output : index.html (autonome), sujet.pdf, .nojekyll et le workflow
-de déploiement Pages (copié depuis --deploy-workflow).
+Émet dans --output : index.html (autonome), polices/, sujet.pdf (avec --pdf),
+.nojekyll et le workflow de déploiement Pages (copié depuis --deploy-workflow).
 
 Usage :
     generate-web-td-landing.py --output DIR --td-label "R1.05 - TD3" \\
         --title "Dépendances fonctionnelles et normalisation" \\
         --pdf output/r1.05/td3/td3.pdf --deploy-workflow templates/web-td/.github/workflows/deploy-pages.yml
+    generate-web-td-landing.py --output DIR --td-label "R1.05 - TD2" --title "…" --intro "…" \\
+        --link airbase/ "Exercice 1 - Base Airbase" "Pilotes, avions…" --link immobilier/ …
 """
 import argparse
 import html
@@ -39,9 +44,17 @@ PAGE = """<!DOCTYPE html>
     .bar-module {{ background:var(--accent); color:var(--accent-ink); font-size:.8rem; line-height:1; padding:.3rem .45rem; letter-spacing:.02em; }}
     .bar-label {{ color:var(--muted); font-family:var(--sans); font-size:1rem; font-weight:400; letter-spacing:0; }}
     main {{ max-width:44rem; margin:0 auto; padding:2.5rem 1.5rem 4rem; }}
+    .cards {{ display:grid; gap:1rem; margin-top:1.5rem; }}
+    a.card {{ display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1.2rem 1.4rem; }}
+    a.card:hover {{ border-color:var(--accent); }}
+    a.card:focus-visible {{ outline:3px solid var(--accent); outline-offset:2px; }}
+    a.card h3 {{ margin:0 0 .3rem; color:var(--accent); font-family:var(--titre); font-size:1.15rem; font-weight:600; letter-spacing:-.01em; }}
+    a.card h3::after {{ content:" →"; }}
+    a.card p {{ margin:0; color:var(--muted); font-size:.95rem; }}
     .card {{ background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1.6rem; }}
     h2 {{ margin:0 0 .4rem; color:var(--ink); font-family:var(--titre); font-size:1.65rem; font-weight:600; letter-spacing:-.02em; line-height:1.2; }}
     p.intro {{ margin:.4rem 0 1.4rem; font-size:1.05rem; }}
+    p.intro:last-child {{ margin-bottom:0; }}
     a.pdf {{ display:inline-flex; align-items:center; gap:.5rem; text-decoration:none; background:var(--accent); color:var(--accent-ink);
       font-weight:600; font-size:1rem; border-radius:6px; padding:.65rem 1.15rem; }}
     a.pdf:hover {{ background:var(--accent-dark); }}
@@ -54,9 +67,8 @@ PAGE = """<!DOCTYPE html>
   <main>
     <div class="card">
       <h2>{title}</h2>
-      <p class="intro">{intro}</p>
-      <a class="pdf" href="{pdf_name}" target="_blank" rel="noopener">📄 Ouvrir le sujet (PDF)</a>
-    </div>
+      <p class="intro">{intro}</p>{pdf_link}
+    </div>{cards}
     <footer>Contenu sous licence CC BY-NC-SA - IUT d'Aix-Marseille.</footer>
   </main>
 </body>
@@ -64,12 +76,25 @@ PAGE = """<!DOCTYPE html>
 """
 
 
+def cards_html(links):
+    """Une carte par exercice : lien vers son sous-dossier, titre et description."""
+    if not links:
+        return ""
+    cards = "".join(
+        f'\n      <a class="card" href="{html.escape(href, quote=True)}">'
+        f"\n        <h3>{html.escape(title)}</h3>\n        <p>{html.escape(desc)}</p>\n      </a>"
+        for href, title, desc in links)
+    return f'\n    <div class="cards">{cards}\n    </div>'
+
+
 def main():
     ap = argparse.ArgumentParser(description="Génère une page web minimale (lien PDF seul) pour un TD.")
     ap.add_argument("--output", required=True, help="Répertoire du site (écrasé)")
     ap.add_argument("--td-label", required=True, help="Ex. « R1.05 - TD3 »")
     ap.add_argument("--title", required=True, help="Titre du TD (sans le label)")
-    ap.add_argument("--pdf", required=True, help="Chemin du PDF du sujet à copier")
+    ap.add_argument("--pdf", help="Chemin du PDF du sujet à copier")
+    ap.add_argument("--link", nargs=3, action="append", default=[], metavar=("CHEMIN", "TITRE", "DESCRIPTION"),
+                    help="Carte vers un exercice publié dans un sous-dossier (répétable)")
     ap.add_argument("--pdf-name", default="sujet.pdf")
     ap.add_argument("--intro", default="Ce TD se fait sur feuille. Le sujet est disponible en PDF :")
     ap.add_argument("--deploy-workflow", default=None,
@@ -79,7 +104,9 @@ def main():
                     help="Dossier des polices de la charte (copié dans polices/)")
     args = ap.parse_args()
 
-    if not os.path.isfile(args.pdf):
+    if not args.pdf and not args.link:
+        ap.error("--pdf ou --link est requis")
+    if args.pdf and not os.path.isfile(args.pdf):
         print(f"✗ ERREUR : PDF introuvable ({args.pdf})", file=sys.stderr)
         sys.exit(1)
 
@@ -98,12 +125,15 @@ def main():
         bar_title=bar_title,
         title=html.escape(args.title),
         intro=html.escape(args.intro),
-        pdf_name=html.escape(args.pdf_name, quote=True),
+        pdf_link=(f'\n      <a class="pdf" href="{html.escape(args.pdf_name, quote=True)}" target="_blank" '
+                  'rel="noopener">📄 Ouvrir le sujet (PDF)</a>') if args.pdf else "",
+        cards=cards_html(args.link),
     )
     with open(os.path.join(args.output, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
 
-    shutil.copyfile(args.pdf, os.path.join(args.output, args.pdf_name))
+    if args.pdf:
+        shutil.copyfile(args.pdf, os.path.join(args.output, args.pdf_name))
     # Polices de la charte R5.10, servies avec la page (aucune dépendance à un autre site).
     shutil.copytree(args.fonts_dir, os.path.join(args.output, "polices"))
 
@@ -114,7 +144,8 @@ def main():
         os.makedirs(wf_dir, exist_ok=True)
         shutil.copyfile(args.deploy_workflow, os.path.join(wf_dir, "deploy-pages.yml"))
 
-    print(f"✓ OK - page minimale générée dans {args.output} (sujet : {args.pdf_name})")
+    what = f"sujet : {args.pdf_name}" if args.pdf else f"{len(args.link)} exercice(s)"
+    print(f"✓ OK - page minimale générée dans {args.output} ({what})")
 
 
 if __name__ == "__main__":

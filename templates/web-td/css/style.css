@@ -125,14 +125,14 @@ a:hover { color: var(--accent-dark); }
 /* Éditeur SQL : textarea transparent au-dessus d'un calque colorié.
    Les deux calques DOIVENT partager exactement la même typographie et le même
    modèle de boîte pour que le texte s'aligne au pixel. */
-.q-editor { position: relative; }
+.q-editor { position: relative; --editor-lh: 1.5; --gutter-w: 2.8rem; }
 .q-editor .q-input,
 .q-editor .q-highlight {
   margin: 0;
   font-family: var(--mono);
   font-size: .9rem;
-  line-height: 1.5;
-  padding: .6rem;
+  line-height: var(--editor-lh);
+  padding: .6rem .6rem .6rem var(--gutter-w);
   border: 1px solid transparent;
   border-radius: 6px;
   white-space: pre-wrap;
@@ -154,6 +154,13 @@ a:hover { color: var(--accent-dark); }
   color: var(--ink);
 }
 .q-highlight code { font: inherit; white-space: inherit; overflow-wrap: inherit; }
+/* Numéros de ligne, dans la marge gauche ; une ligne repliée ne compte qu'une fois. */
+.q-editor .q-gutter { color: transparent; background: transparent; counter-reset: line; }
+.q-gutter div { position: relative; min-height: calc(var(--editor-lh) * 1em); }
+.q-gutter div::before {
+  counter-increment: line; content: counter(line); position: absolute; left: calc(-1 * var(--gutter-w)); width: calc(var(--gutter-w) - .9rem);
+  text-align: right; font-size: .82em; line-height: calc(var(--editor-lh) / .82); color: var(--gutter);
+}
 .q-input {
   position: relative;
   z-index: 1;
