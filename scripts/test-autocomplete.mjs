@@ -311,5 +311,39 @@ check("relation définie sur plusieurs lignes -> ses attributs",
   eq(contextAttributes("R0 = PROJECTION (Voyage / idV, villeArr)\nR1 = SÉLECTION (R0 / idV = 1 ET\n villeArr = 'X')\nR2 = PROJECTION (R1 / ", SCHEMA),
     ["idV", "villeArr"]));
 
+// ── SQL : début d'instruction (bac à sable R2.06 : « SE » ne proposait que la colonne SEXE) ──
+const SB = { ...SCHEMA, columns: { ...SCHEMA.columns, Client: [...SCHEMA.columns.Client, "sexe"] },
+  allColumns: [...SCHEMA.allColumns, "sexe"] };
+check("début : SE -> SELECT seul, pas la colonne SEXE", eq(labels(suggest("sql", "SE", SB)), ["SELECT"]));
+check("début : sel (minuscules) -> SELECT", eq(labels(suggest("sql", "sel", SCHEMA)), ["SELECT"]));
+check("début, après espaces et ligne vide -> SELECT", eq(labels(suggest("sql", "\n  SE", SB)), ["SELECT"]));
+check("début forcé : SELECT en tête, puis LDD/LMD, sans colonne",
+  labels(suggest("sql", "", SCHEMA, true))[0] === "SELECT"
+  && ["INSERT", "UPDATE", "DELETE", "CREATE", "ROLLBACK"].every((k) => labels(suggest("sql", "", SCHEMA, true)).includes(k))
+  && suggest("sql", "", SCHEMA, true).items.every((i) => i.kind === "kw"));
+check("début : UP -> UPDATE (pas la fonction UPPER)", eq(labels(suggest("sql", "UP", SCHEMA)), ["UPDATE"]));
+check("après « ; » -> nouvelle instruction", eq(labels(suggest("sql", "SELECT * FROM Client;\nSE", SB)), ["SELECT"]));
+check("« ; » dans une chaîne ne coupe pas l'instruction",
+  labels(suggest("sql", "SELECT * FROM Client WHERE nom = 'a;b' AND n", SCHEMA)).includes("NOM"));
+check("« ; » dans un commentaire ne coupe pas l'instruction",
+  labels(suggest("sql", "SELECT * -- a;b\nFROM Cl", SCHEMA)).includes("CLIENT"));
+r = suggest("sql", "SELECT * FROM Voyage;\nSELECT * FROM Client WHERE n", SCHEMA);
+check("2e instruction : portée de son FROM seulement", labels(r).includes("NOM") && !labels(r).includes("IDV"));
+r = suggest("sql", "SELECT * FROM Client;\nSELECT n", SCHEMA, false, "SELECT * FROM Client;\nSELECT n FROM Voyage;");
+check("2e instruction : FROM après le curseur, pas celui de la 1re", !labels(r).includes("NOM"));
+check("start absolu après « ; »", suggest("sql", "SELECT 1 FROM Client;\nSE", SB).start === 22);
+check("sous-requête : ( SE -> SELECT", labels(suggest("sql", "SELECT * FROM Client WHERE numCl IN (SE", SB)).includes("SELECT"));
+check("après UNION -> SELECT", eq(labels(suggest("sql", "SELECT nom FROM Client UNION SE", SB)), ["SELECT"]));
+check("après MINUS -> SELECT", eq(labels(suggest("sql", "SELECT nom FROM Client MINUS SE", SB)), ["SELECT"]));
+check("INSERT I -> INTO", eq(labels(suggest("sql", "INSERT I", SCHEMA)), ["INTO"]));
+check("INSERT INTO Cl -> CLIENT", eq(labels(suggest("sql", "INSERT INTO Cl", SCHEMA)), ["CLIENT"]));
+check("UPDATE Cl -> CLIENT", eq(labels(suggest("sql", "UPDATE Cl", SCHEMA)), ["CLIENT"]));
+check("UPDATE Client S -> SET", eq(labels(suggest("sql", "UPDATE Client S", SCHEMA)), ["SET"]));
+check("UPDATE Client SET v -> colonnes de Client", eq(labels(suggest("sql", "UPDATE Client SET v", SCHEMA)), ["VILLE"]));
+check("DELETE F -> FROM", eq(labels(suggest("sql", "DELETE F", SCHEMA)), ["FROM"]));
+check("CREATE V -> VIEW", eq(labels(suggest("sql", "CREATE V", SCHEMA)), ["VIEW"]));
+check("DROP TABLE Cl -> CLIENT", eq(labels(suggest("sql", "DROP TABLE Cl", SCHEMA)), ["CLIENT"]));
+check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", SCHEMA)).includes("NOM"));
+
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);
 process.exit(fail === 0 ? 0 : 1);
