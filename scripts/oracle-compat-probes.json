@@ -1255,6 +1255,61 @@
       "id": "schema-faux-extract-from",
       "db": "airbase",
       "sql": "SELECT EXTRACT(YEAR FROM V.heureDep) FROM Vol V"
+    },
+    {
+      "id": "trim-leading-from",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING 'D' FROM nomPil) FROM Pilote"
+    },
+    {
+      "id": "trim-trailing-both",
+      "db": "airbase",
+      "sql": "SELECT TRIM(TRAILING 'E' FROM nomPil), TRIM(BOTH 'R' FROM nomPil), TRIM('N' FROM nomPil) FROM Pilote"
+    },
+    {
+      "id": "trim-espaces-defaut",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING FROM '  A  ') || '|', TRIM(TRAILING FROM '  A  ') || '|', TRIM('  A  ') || '|' FROM dual"
+    },
+    {
+      "id": "trim-vide-null",
+      "db": "airbase",
+      "sql": "SELECT NVL(TRIM('   '), 'NUL'), NVL(TRIM('x' FROM 'xxx'), 'NUL'), NVL(TRIM(NULL FROM 'a'), 'NUL') FROM dual"
+    },
+    {
+      "id": "trim-nombres",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING 0 FROM 00120), TRIM(LEADING 1 FROM 1120), TRIM(1 FROM 11.5) FROM dual"
+    },
+    {
+      "id": "trim-where",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE TRIM(LEADING 'D' FROM nomPil) LIKE 'U%'"
+    },
+    {
+      "id": "trim-deux-caracteres",
+      "db": "airbase",
+      "sql": "SELECT TRIM('xy' FROM 'xyAxy') FROM dual"
+    },
+    {
+      "id": "trim-forme-sqlite",
+      "db": "airbase",
+      "sql": "SELECT TRIM(nomPil, 'D') FROM Pilote"
+    },
+    {
+      "id": "trim-from-seul",
+      "db": "airbase",
+      "sql": "SELECT TRIM(FROM nomPil) FROM Pilote"
+    },
+    {
+      "id": "trim-sous-requete-plusieurs-lignes",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING 'D' FROM (SELECT nomPil FROM Pilote)) FROM dual"
+    },
+    {
+      "id": "trim-sous-requete-une-ligne",
+      "db": "airbase",
+      "sql": "SELECT TRIM(LEADING 'D' FROM (SELECT nomPil FROM Pilote WHERE numPil = (SELECT MIN(numPil) FROM Pilote))) FROM dual"
     }
   ]
 }
