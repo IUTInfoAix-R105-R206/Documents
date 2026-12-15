@@ -998,13 +998,28 @@ export class Session {
     return nullable;
   }
 
-  // Colonnes sans type d'une liste de CREATE TABLE ou d'ALTER TABLE … ADD, avant tout autre
-  // contrôle, comme Oracle : ORA-02263, ou refus explicite d'une colonne qu'Oracle admet en lui
-  // donnant le type de la colonne référencée (clé étrangère) ou de son expression (virtuelle).
+  // Colonnes sans type d'une liste de CREATE TABLE ou d'ALTER TABLE … ADD, lue de gauche à
+  // droite comme Oracle : une erreur de syntaxe d'une colonne précédente (nom, ORA-00906…)
+  // passe avant ORA-02263, qui passe avant un type inconnu (ORA-00902) ; ces erreurs restent à
+  // element. Une colonne qu'Oracle admet sans type, en lui donnant celui de la colonne
+  // référencée (clé étrangère) ou de son expression (virtuelle), est refusée explicitement.
   typedColumns(parts) {
     const kinds = parts.length ? parts[0].columnKinds(parts.map((q) => [q.k, q.end])) : [];
-    if (kinds.includes("untyped")) fail(UNTYPED_COLUMN);
-    if (kinds.includes("inherited")) {
+    let inherited = false;
+    for (const [i, q] of parts.entries()) {
+      if (kinds[i] === "constraint") continue;
+      if (kinds[i] === "empty") break;
+      const probe = q.sub(q.k, q.end);
+      try {
+        probe.name();
+        if (kinds[i] === "typed") parseType(probe);
+      } catch (e) {
+        if (!(e instanceof SessionError) || !e.message.startsWith("ORA-00902")) break;
+      }
+      if (kinds[i] === "untyped") fail(UNTYPED_COLUMN);
+      if (kinds[i] === "inherited") inherited = true;
+    }
+    if (inherited) {
       fail(`${NOT_SIMULATED}colonne sans type (clé étrangère ou colonne virtuelle) : déclarez son type`);
     }
   }

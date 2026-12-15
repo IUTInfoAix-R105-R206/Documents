@@ -479,6 +479,8 @@
   {"id": "notype-if-not-exists", "db": "airbase", "sql": "CREATE TABLE IF NOT EXISTS SansType (a)", "error": "ORA-02263"},
   {"id": "notype-alter-add", "db": "airbase", "sql": "ALTER TABLE Pilote ADD prime", "error": "ORA-02263"},
   {"id": "notype-alter-add-list", "db": "airbase", "sql": "ALTER TABLE Pilote ADD (prime)", "error": "ORA-02263"},
-  {"id": "notype-alter-add-second", "db": "airbase", "sql": "ALTER TABLE Pilote ADD (prime NUMBER, bonus)", "error": "ORA-02263"}
+  {"id": "notype-alter-add-second", "db": "airbase", "sql": "ALTER TABLE Pilote ADD (prime NUMBER, bonus)", "error": "ORA-02263"},
+  {"id": "notype-before-invalid-type", "db": "airbase", "sql": "CREATE TABLE SansType (a NUMBER, b TEXT, c)", "error": "ORA-02263"},
+  {"id": "notype-invisible", "db": "airbase", "sql": "CREATE TABLE SansType (a INVISIBLE)", "error": "ORA-02263"}
 ]
 }

@@ -1448,7 +1448,7 @@
       "id": "notype-alter-add-references",
       "db": "airbase",
       "setup": [
-        "ALTER TABLE Pilote ADD (refAvion REFERENCES Avion)"
+        "ALTER TABLE Pilote ADD refAvion REFERENCES Avion"
       ],
       "sql": "SELECT COUNT(refAvion) FROM Pilote"
     }

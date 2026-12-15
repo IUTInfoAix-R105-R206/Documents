@@ -498,6 +498,26 @@
       "SELECT object_name, status FROM User_Objects WHERE object_type = 'VIEW' AND object_name LIKE 'W%' ORDER BY object_name;",
       "SELECT * FROM W2;"
     ]
+  },
+ {
+    "name": "colonnes sans type (ORA-02263) et ordre des erreurs",
+    "script": [
+      "CREATE TABLE P (k NUMBER PRIMARY KEY);",
+      "CREATE TABLE U (a);",
+      "CREATE TABLE U (a NUMBER, b);",
+      "CREATE TABLE U (a NOT NULL);",
+      "CREATE TABLE U (a DEFAULT 1);",
+      "CREATE TABLE U (a PRIMARY KEY);",
+      "CREATE TABLE U (a INVISIBLE);",
+      "CREATE TABLE U (a REFERENCES P, b);",
+      "CREATE TABLE U (a NUMBER, b TEXT, c);",
+      "CREATE TABLE U (a VARCHAR2, b);",
+      "CREATE TABLE U (SELECT);",
+      "CREATE TABLE U (a NUMBER, b TEXT);",
+      "ALTER TABLE P ADD z;",
+      "ALTER TABLE P ADD (z NUMBER, y);",
+      "CREATE TABLE U (a NUMBER);"
+    ]
   }
  ]
 }

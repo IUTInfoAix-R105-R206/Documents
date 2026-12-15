@@ -110,7 +110,7 @@ function tokenize(sql) {
 // Mots qui ouvrent une contrainte dans une liste de colonnes (après le nom : contrainte en ligne).
 const COLUMN_CONSTRAINT_STARTS = ["CONSTRAINT", "PRIMARY", "UNIQUE", "CHECK"];
 
-// Refus d'une colonne sans type (Oracle 23ai), commun à la page et à la session.
+// Refus d'une colonne sans type, texte d'Oracle 23ai (la page y ajoute une explication).
 export const UNTYPED_COLUMN = "ORA-02263: need to specify the data type for this column";
 
 export class Rewriter {
@@ -120,7 +120,7 @@ export class Rewriter {
   }
 
   // Éléments [x, y) d'une liste de CREATE TABLE ou d'ALTER TABLE … ADD, classés comme Oracle :
-  // "constraint", "typed", "inherited" (sans type, admise : colonne virtuelle AS (…) /
+  // "empty", "constraint", "typed", "inherited" (sans type, admise : colonne virtuelle AS (…) /
   // GENERATED, ou visée par une clé étrangère, REFERENCES en ligne ou FOREIGN KEY (col) de la
   // liste, qui lui donne le type de la colonne référencée) ou "untyped" (ORA-02263).
   columnKinds(items) {
@@ -133,9 +133,10 @@ export class Rewriter {
       for (let m = f + 3; close !== null && m < close; m++) if (this.t[m][0] !== "op") referenced.add(key(m));
     }
     return items.map(([x, y]) => {
+      if (x >= y) return "empty";
       if (this.isWord(x, ...COLUMN_CONSTRAINT_STARTS, "FOREIGN")) return "constraint";
       if (x + 1 < y && !this.isWord(x + 1, ...COLUMN_CONSTRAINT_STARTS, "NOT", "NULL", "DEFAULT",
-          "REFERENCES", "AS", "GENERATED")) return "typed";
+          "REFERENCES", "AS", "GENERATED", "VISIBLE", "INVISIBLE")) return "typed";
       if (this.isWord(x + 1, "AS", "GENERATED") || referenced.has(key(x))) return "inherited";
       let depth = 0;
       for (let m = x + 1; m < y; m++) {
@@ -1227,13 +1228,20 @@ class Checker extends Rewriter {
       let end = s;
       while (end < this.t.length && !this.isOp(end, ";")) end++;
       let items = null;
-      if (this.isWord(s, "CREATE")) {
+      if (this.isWord(s, "CREATE") && this.isWord(s + 1, "TABLE", "GLOBAL", "PRIVATE")) {
+        // Liste de colonnes : la parenthèse qui suit le nom [schéma.]table ; avec un AS de
+        // premier niveau après elle, c'est CREATE TABLE t (a, b) [clauses] AS requête.
         let k = s + 1;
-        while (k < end && !this.isWord(k, "TABLE") && !this.isOp(k, "(")) k++;
-        while (k < end && !this.isOp(k, "(")) k++;
-        const close = k < end ? this.matchParen(k, end) : null;
-        if (this.isWord(s + 1, "TABLE", "GLOBAL", "PRIVATE") && close !== null &&
-            !this.isWord(close + 1, "AS")) items = this.splitTop(k + 1, close);
+        while (k < end && !this.isWord(k, "TABLE")) k++;
+        k += this.isWord(k + 1, "IF") && this.isWord(k + 2, "NOT") && this.isWord(k + 3, "EXISTS") ? 4 : 1;
+        k += this.isOp(k + 1, ".") ? 3 : 1;
+        const close = this.isOp(k, "(") ? this.matchParen(k, end) : null;
+        let query = false;
+        for (let m = (close ?? end) + 1, depth = 0; m < end && !query; m++) {
+          depth += (this.isOp(m, "(") ? 1 : 0) - (this.isOp(m, ")") ? 1 : 0);
+          query = depth === 0 && this.isWord(m, "AS");
+        }
+        if (close !== null && !query) items = this.splitTop(k + 1, close);
       } else if (this.isWord(s, "ALTER") && this.isWord(s + 1, "TABLE")) {
         let k = s + 2;
         while (k < end && !this.isWord(k, "ADD")) k++;
@@ -1247,6 +1255,10 @@ class Checker extends Rewriter {
       if (!items) continue;
       items = items.filter(([x, y]) => x < y);
       const at = this.columnKinds(items).indexOf("untyped");
+      // Nom réservé (CREATE TABLE t (SELECT)) : Oracle refuse d'abord le nom (ORA-03050).
+      if (at >= 0 && this.t[items[at][0]][0] === "id" && RESERVED.has(this.t[items[at][0]][1].toUpperCase())) {
+        continue;
+      }
       if (at >= 0) {
         const name = this.t[items[at][0]][1];
         return `${UNTYPED_COLUMN} - la colonne ${name} n'a pas de type : précisez-le ` +
@@ -1257,7 +1269,7 @@ class Checker extends Rewriter {
   }
 
   runChecks() {
-    const prefixed = this.untypedColumn() ?? this.schemaPrefix() ?? this.trimForms() ?? this.reservedNames();
+    const prefixed = this.schemaPrefix() ?? this.trimForms() ?? this.reservedNames() ?? this.untypedColumn();
     if (prefixed) return prefixed;
     // Identifiants entre guillemets avec des minuscules, inconnus là où ils sont employés.
     // Comme Oracle, les relations d'abord (ORA-00942), puis les colonnes (ORA-00904).
