@@ -127,6 +127,24 @@ check("grande table : agrégat possible", value("SELECT COUNT(*) FROM Big;"), 10
 check("ROWNUM dans une modification : expliqué", /FETCH FIRST/.test(ws.run("DELETE FROM Etudiant WHERE ROWNUM < 2;").pop().error));
 check("ROWNUM : rien de modifié", value(COUNT), 6);
 ws.reset();
+// Une vue peut être sans fin ou très longue : le panneau ne la compte pas (COUNT(*) ne produit
+// qu'une ligne et échapperait aux garde-fous), il en lit au plus 201 lignes.
+ws.run("CREATE VIEW VLong AS WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r WHERE n < 300000) SELECT n FROM r;");
+const vlong = ws.tables().find((t) => t.name === "VLong");
+check("vue longue : 200 lignes, total non compté", [vlong.error ?? null, vlong.count, vlong.rows.length], [null, null, 200]);
+ws.run("CREATE VIEW VCourte AS SELECT nom FROM Etudiant;");
+check("vue courte : total exact", ws.tables().find((t) => t.name === "VCourte").count, 6);
+ws.reset();
+// ORA-04063 nomme la vue dont la lecture échoue, pas la première vue nommée par la requête.
+ws.run("CREATE TABLE T1 (a NUMBER);\nCREATE TABLE T2 (b NUMBER);\nCREATE VIEW VGood AS SELECT a FROM T1;\n" +
+  "CREATE VIEW VBad AS SELECT b FROM T2;\nCREATE VIEW VTop AS SELECT b FROM VBad;\nDROP TABLE T2;");
+const cross = ws.run("SELECT * FROM VGood g CROSS JOIN VBad b;").pop().error ?? "";
+check("ORA-04063 : vue fautive nommée", [/ORA-04063/.test(cross), /"VBAD"/.test(cross), /VGOOD/.test(cross)], [true, true, false]);
+const top = ws.run("SELECT * FROM VGood g CROSS JOIN VTop t;").pop().error ?? "";
+check("ORA-04063 : vue qui lit une vue invalide", [/"VTOP"/.test(top), /VGOOD/.test(top)], [true, false]);
+const both = ws.run("SELECT * FROM VBad b CROSS JOIN VTop t;").pop().error ?? "";
+check("ORA-04063 : deux vues fautives, message générique", [/ORA-04063/.test(both), /"VBAD"|"VTOP"/.test(both)], [true, false]);
+ws.reset();
 
 // ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
 const { connect } = await import(join(JS, "remote.js"));

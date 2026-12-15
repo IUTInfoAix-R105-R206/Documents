@@ -683,20 +683,30 @@ export class Session {
   }
 
   // ORA-04063 : la requête lit une vue dont une table a disparu (SQLite : « no such table: T »
-  // alors que T n'est pas nommée dans la requête). text : requête, ou nom de la vue.
+  // alors que T n'est pas nommée dans la requête). text : requête, ou nom de la vue. La vue
+  // nommée est celle de la requête qui lit T, directement ou par d'autres vues ; s'il y en a
+  // plusieurs, ou aucune, le message reste générique.
   invalidView(message, text) {
     const m = /no such table: (?:main\.|temp\.)?(\S+)/.exec(message);
     if (!m) return null;
-    const named = (name) => new RegExp(`(^|[^A-Za-z0-9_$#])${name.replace(/[$]/g, "\\$&")}([^A-Za-z0-9_$#]|$)`, "i").test(text);
-    if (named(m[1])) return null;
-    const view = this.views.find((v) => named(v.name));
-    return view
-      ? `ORA-04063: view "${view.key}" has errors - elle lit ${m[1].toUpperCase()}, qui n'existe plus : ` +
-        "recréez cette table ou supprimez la vue (DROP VIEW)."
-      : null;
+    const named = (name, where) => new RegExp(`(^|[^A-Za-z0-9_$#])${name.replace(/[$]/g, "\\$&")}([^A-Za-z0-9_$#]|$)`, "i").test(where);
+    if (named(m[1], text)) return null;
+    const reads = (view, seen = new Set()) => {
+      if (seen.has(view)) return false;
+      seen.add(view);
+      return named(m[1], view.text) || this.views.some((v) => v !== view && named(v.name, view.text) && reads(v, seen));
+    };
+    const used = this.views.filter((v) => named(v.name, text));
+    if (!used.length) return null;
+    const broken = used.filter((v) => reads(v));
+    const missing = `${m[1].toUpperCase()}, qui n'existe plus : recréez cette table ou supprimez la vue (DROP VIEW).`;
+    return broken.length === 1
+      ? `ORA-04063: view "${broken[0].key}" has errors - elle lit ${missing}`
+      : `ORA-04063: view has errors - une vue lue par la requête lit ${missing}`;
   }
 
-  // Tables puis vues, pour le panneau des bacs à sable : nom, colonnes, clés, nombre de lignes et
+  // Tables puis vues, pour le panneau des bacs à sable : nom, colonnes, clés, nombre de lignes (null :
+  // vue de plus de limit lignes, non comptée) et
   // au plus limit premières lignes ; error (message d'Oracle) pour une vue devenue invalide.
   objects(limit = 200) {
     const describe = (obj, kind) => {
@@ -707,6 +717,13 @@ export class Session {
       };
       const info = { name: obj.name, kind, cols, primary: keyed("P"), foreign: keyed("R") };
       try {
+        if (kind === "view") {
+          // Une vue peut être sans fin (récursive) ou très longue, et COUNT(*) ne produit qu'une
+          // ligne : il échapperait aux garde-fous d'execute.js. On lit au plus limit + 1 lignes ;
+          // count vaut null quand il y en a davantage (total inconnu).
+          const rows = this.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit) + 1}`);
+          return rows.length > limit ? { ...info, count: null, rows: rows.slice(0, limit) } : { ...info, count: rows.length, rows };
+        }
         const count = Number(this.rows(`SELECT COUNT(*) FROM ${quote(obj.name)}`)[0][0]);
         const rows = this.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit)}`);
         return { ...info, count, rows };
