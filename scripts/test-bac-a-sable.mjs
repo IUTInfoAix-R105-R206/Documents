@@ -154,6 +154,21 @@ check("à part : réinitialisation", await ask(COUNT), 6);
 check("un exécutant neuf par interruption", workers, 6);
 await ask(LOOP + "SELECT COUNT(*) FROM r;");
 check("rien de rejoué après réinitialisation", await ask(COUNT), 6);
+// Une modification suivie d'une requête coupée par la session (plus de 100 000 lignes) : seule
+// la modification est rejouée ensuite.
+const FLOOD = LOOP + "SELECT n FROM r;";
+check("modification puis requête coupée", (await far.run(`${INSERT}\n${FLOOD}`)).map((s) => !!s.error), [false, true]);
+await ask(LOOP + "SELECT COUNT(*) FROM r;");
+check("modification retrouvée", await ask(COUNT), 7);
+const sent = [];
+const spy = await connect(() => { const port = spawn(), post = port.postMessage; port.postMessage = (m) => { if (m.journal) sent.push(m.journal); post(m); }; return port; },
+  { mode: "sql", dataScript: data("cm5-conventions") }, 4000);
+await spy.run(`${INSERT}\n${FLOOD}`);
+await spy.run("UPDATE Etudiant SET nom = 'a;b' WHERE idE = 99;");
+await spy.run(LOOP + "SELECT COUNT(*) FROM r;");
+check("journal sans la requête coupée", sent.at(-1).join("\n").includes("WITH r"), false);
+check("journal rejoué : même état", (await spy.run("SELECT nom FROM Etudiant WHERE idE = 99;"))[0].rows, [["a;b"]]);
+spy.close();
 far.close();
 check("base illisible : erreur transmise", await connect(spawn, { mode: "sql", dataScript: "CREATE TABLE;" }, 700).then(() => "", (e) => e.message !== ""));
 
