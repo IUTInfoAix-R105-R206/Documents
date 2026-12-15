@@ -270,6 +270,11 @@ check("base illisible : erreur transmise", await connect(spawn, { mode: "sql", d
   check("schéma : TRUNCATE", error("TRUNCATE TABLE app.Etudiant"), 'ORA-00942: table or view "APP"."ETUDIANT" does not exist');
   check("schéma : SELECT", error('SELECT * FROM "App".Etudiant'), 'ORA-00942: table or view "App"."ETUDIANT" does not exist');
   check("schéma : INSERT", error('INSERT INTO "App"."Tq" VALUES (1)'), 'ORA-00942: table or view "App"."Tq" does not exist');
+  check("schéma : CREATE IF NOT EXISTS", error("CREATE TABLE IF NOT EXISTS app.T2 (n INTEGER)"), "ORA-01918: user 'APP' does not exist");
+  check("schéma : DELETE sans FROM", error("DELETE app.Etudiant WHERE 1 = 0"), 'ORA-00942: table or view "APP"."ETUDIANT" does not exist');
+  check("schéma : CREATE VIEW IF NOT EXISTS", error("CREATE VIEW IF NOT EXISTS app.V AS SELECT 1 x FROM dual"), "ORA-01917: user or role 'APP' does not exist");
+  check("schéma : DROP TABLE IF EXISTS", error("DROP TABLE IF EXISTS app.T2"), "");
+  check("schéma : DROP VIEW IF EXISTS", error("DROP VIEW IF EXISTS app.V"), "");
   check("schéma : DROP VIEW", error("DROP VIEW app.V"), 'ORA-00942: table or view "APP"."V" does not exist');
   check("schéma : REFERENCES", error("CREATE TABLE Tr (a INTEGER REFERENCES app.Etudiant)").slice(0, 9), "ORA-00942");
 }

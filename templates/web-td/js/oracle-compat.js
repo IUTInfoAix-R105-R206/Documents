@@ -1109,7 +1109,7 @@ class Checker extends Rewriter {
     const CALLS = new Set(["EXTRACT", "TRIM", "SUBSTRING", "OVERLAY", "POSITION", "CAST"]);
     const ENDS = new Set(["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT", "START", "UNION",
       "INTERSECT", "MINUS", "EXCEPT", "SET", "VALUES", "FETCH", "OFFSET", "RETURNING"]);
-    const BEFORE = new Set(["FROM", "JOIN", "INTO", "UPDATE", "TABLE", "VIEW", "REFERENCES", "INDEX"]);
+    const BEFORE = new Set(["FROM", "JOIN", "INTO", "UPDATE", "DELETE", "TABLE", "VIEW", "REFERENCES", "INDEX", "EXISTS"]);
     const frames = [];
     let frame = { call: false, clause: null };
     let start = 0;
@@ -1128,13 +1128,22 @@ class Checker extends Rewriter {
       else if (op(m, ",") && frame.clause === "on") frame.clause = "from";
       if (!isName(m) || !op(m + 1, ".") || !isName(m + 2) || op(m + 3, ".")) continue;
       const before = up(m - 1);
+      // CREATE [OR REPLACE] [GLOBAL|PRIVATE TEMPORARY | UNIQUE | BITMAP] TABLE|VIEW|INDEX
+      // [IF NOT EXISTS] cible
       let k = start + (up(start + 1) === "OR" && up(start + 2) === "REPLACE" ? 3 : 1);
-      if (["UNIQUE", "BITMAP"].includes(up(k))) k++;
-      const creates = up(start) === "CREATE" && m === k + 1 && ["TABLE", "VIEW", "INDEX"].includes(up(k));
+      if (["GLOBAL", "PRIVATE"].includes(up(k)) && up(k + 1) === "TEMPORARY") k += 2;
+      else if (["UNIQUE", "BITMAP"].includes(up(k))) k++;
+      const ifMissing = up(k + 1) === "IF" && up(k + 2) === "NOT" && up(k + 3) === "EXISTS";
+      const creates = up(start) === "CREATE" && m === k + 1 + (ifMissing ? 3 : 0) &&
+        ["TABLE", "VIEW", "INDEX"].includes(up(k));
+      // DROP … IF EXISTS S.T : rien à supprimer, Oracle ne dit rien.
+      if (up(start) === "DROP" && before === "EXISTS" && up(m - 2) === "IF") continue;
       const relation = (BEFORE.has(before) && !(before === "FROM" && frame.call)) ||
         (op(m - 1, ",") && frame.clause === "from") ||
         (before === "ON" && up(start) === "CREATE" && up(k) === "INDEX");
-      if (creates || relation) return schemaPrefixError(t[m][1], t[m + 2][1], creates);
+      // Oracle nomme un « user or role » pour CREATE VIEW IF NOT EXISTS.
+      const created = creates && (ifMissing && up(k) === "VIEW" ? "role" : "user");
+      if (creates || relation) return schemaPrefixError(t[m][1], t[m + 2][1], created);
     }
     return null;
   }
@@ -1185,11 +1194,13 @@ class Checker extends Rewriter {
 }
 
 // Erreur d'Oracle pour un objet préfixé d'un schéma inexistant (schema, name : texte des
-// jetons, entre guillemets ou non) ; created : l'objet est celui que crée l'instruction.
+// jetons, entre guillemets ou non) ; created : l'objet est celui que crée l'instruction
+// ("role" : message de CREATE VIEW IF NOT EXISTS).
 export function schemaPrefixError(schema, name, created) {
   const norm = (s) => (s.startsWith('"') ? s.slice(1, -1) : s.toUpperCase());
   const hint = " - le préfixe de schéma n'est pas simulé : les tables du TD sont dans votre propre " +
     "schéma, nommez-les sans préfixe";
+  if (created === "role") return `ORA-01917: user or role '${norm(schema)}' does not exist${hint}`;
   return created
     ? `ORA-01918: user '${norm(schema)}' does not exist${hint}`
     : `ORA-00942: table or view "${norm(schema)}"."${norm(name)}" does not exist${hint}`;
