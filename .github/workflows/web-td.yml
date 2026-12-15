@@ -94,6 +94,10 @@ jobs:
         if: matrix.td == 'r206-td2'
         run: node scripts/test-engine-client.mjs
 
+      - name: Éditeur commun (touches, une seule zone de saisie)
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-editor.mjs
+
       - name: Syntaxe et coloration de l'algèbre
         if: matrix.td == 'r206-td2'
         run: node scripts/test-algebra.mjs
