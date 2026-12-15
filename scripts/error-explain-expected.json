@@ -1,15 +1,15 @@
 {
  "SQL - ambiguë": {
   "sql": "SELECT numPil, nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil",
-  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, Pilote.numPil ou Vol.numPil."
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in VOL and PILOTE - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, Pilote.numPil ou Vol.numPil."
  },
  "SQL - ambiguë (JOIN)": {
   "sql": "SELECT numAv FROM Vol JOIN Avion ON Vol.numAv = Avion.numAv",
-  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in VOL and AVION - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."
+  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in  and  - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."
  },
  "SQL - ambiguë (alias)": {
   "sql": "SELECT numPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil",
-  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, P.numPil ou V.numPil."
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in  and  - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, P.numPil ou V.numPil."
  },
  "SQL - ambiguë (auto-jointure)": {
   "sql": "SELECT villeDep FROM Vol, Vol WHERE numVol = 10",
@@ -17,7 +17,23 @@
  },
  "SQL - même alias deux fois": {
   "sql": "SELECT * FROM Pilote P, Vol P",
-  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - les tables Pilote et Vol portent le même alias P : donnez-leur des alias différents."
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in VOL and PILOTE - les tables Pilote et Vol portent le même alias P : donnez-leur des alias différents."
+ },
+ "SQL - ambiguë dans une sous-requête": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol, Pilote P WHERE P.numPil = Vol.numPil)",
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in PILOTE and VOL - la colonne numPil existe dans plusieurs tables du FROM (Vol et Pilote) : préfixez-la par la table ou l'alias voulu, Vol.numPil ou P.numPil."
+ },
+ "SQL - ambiguë dans une sous-requête de sous-requête": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol WHERE numAv IN (SELECT numAv FROM Avion, Vol V2))",
+  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in VOL and AVION - la colonne numAv existe dans plusieurs tables du FROM (Avion et Vol) : préfixez-la par la table ou l'alias voulu, Avion.numAv ou V2.numAv."
+ },
+ "SQL - colonne d'une table que le bloc ne lit pas": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol) AND numVol = 10",
+  "error": "ORA-00904: \"NUMVOL\": invalid identifier - la colonne numVol n'appartient à aucune table du FROM (Pilote) : elle est dans Vol. Ajoutez cette table au FROM avec sa condition de jointure."
+ },
+ "SQL - ambiguë dans la requête englobante (corrélée)": {
+  "sql": "SELECT nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil AND EXISTS (SELECT * FROM Avion WHERE numPil = 1)",
+  "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in VOL and PILOTE - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, Pilote.numPil ou Vol.numPil."
  },
  "SQL - colonne mal écrite": {
   "sql": "SELECT nomPilote FROM Pilote",
@@ -217,7 +233,7 @@
  },
  "SQL - sous-requête scalaire : colonne inconnue": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPilx FROM Vol)",
-  "error": "ORA-00904: \"NUMPILX\": invalid identifier - aucune table du FROM n'a de colonne numPilx : vouliez-vous dire numPil (Pilote) ?"
+  "error": "ORA-00904: \"NUMPILX\": invalid identifier - aucune table du FROM n'a de colonne numPilx : vouliez-vous dire numPil (Vol) ?"
  },
  "SQL - sous-requête scalaire : colonne qualifiée inconnue": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT V.numPilx FROM Vol V)",
@@ -225,7 +241,7 @@
  },
  "SQL - sous-requête scalaire : colonne ambiguë": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numAv FROM Vol, Avion)",
-  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in VOL and AVION - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."
+  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in AVION and VOL - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."
  },
  "SQL - sous-requête scalaire : table absente": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vols)",
@@ -353,7 +369,7 @@
  },
  "Session - UPDATE Resa SET idC = (SELECT idCx FROM Client WHERE idC = 2)": {
   "sql": "UPDATE Resa SET idC = (SELECT idCx FROM Client WHERE idC = 2)",
-  "error": "ORA-00904: \"IDCX\": invalid identifier - aucune table du FROM n'a de colonne idCx : vouliez-vous dire idC (Resa) ?"
+  "error": "ORA-00904: \"IDCX\": invalid identifier - aucune table du FROM n'a de colonne idCx : vouliez-vous dire idC (Client) ?"
  },
  "Session - DELETE FROM Resa WHERE idC = (SELECT idC FROM Clients)": {
   "sql": "DELETE FROM Resa WHERE idC = (SELECT idC FROM Clients)",
@@ -362,6 +378,70 @@
  "Session - SELECT nom, (SELECT * FROM Resa) FROM Client": {
   "sql": "SELECT nom, (SELECT * FROM Resa) FROM Client",
   "error": "ORA-00913: too many values - la sous-requête renvoie 3 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "Session - UPDATE Resa SET idC = (SELECT idC FROM Client WHERE nomx = 'A')": {
+  "sql": "UPDATE Resa SET idC = (SELECT idC FROM Client WHERE nomx = 'A')",
+  "error": "ORA-00904: \"NOMX\": invalid identifier - aucune table du FROM n'a de colonne nomx : vouliez-vous dire nom (Client) ?"
+ },
+ "Session - UPDATE Resa SET jour = NULL WHERE idC IN (SELECT idC FROM Client, Resa R2 WHERE R2.idR = 1)": {
+  "sql": "UPDATE Resa SET jour = NULL WHERE idC IN (SELECT idC FROM Client, Resa R2 WHERE R2.idR = 1)",
+  "error": "ORA-00918: IDC: column ambiguously specified - appears in RESA and CLIENT - la colonne idC existe dans plusieurs tables du FROM (Client et Resa) : préfixez-la par la table ou l'alias voulu, Client.idC ou R2.idC."
+ },
+ "Session - INSERT INTO Resa (idR, idC) SELECT idR, idC FROM Client": {
+  "sql": "INSERT INTO Resa (idR, idC) SELECT idR, idC FROM Client",
+  "error": "ORA-00904: \"IDR\": invalid identifier - la colonne idR n'appartient à aucune table du FROM (Client) : elle est dans Resa, la table où l'on insère, que le SELECT ne lit pas."
+ },
+ "Session - SELECT nom FROM Client WHERE idC IN (SELECT idC FROM Resa) AND age = (SELECT jourr FROM Client C2)": {
+  "sql": "SELECT nom FROM Client WHERE idC IN (SELECT idC FROM Resa) AND age = (SELECT jourr FROM Client C2)",
+  "error": "ORA-00904: \"JOURR\": invalid identifier - aucune table de la base n'a de colonne jourr : vouliez-vous dire jour ?"
+ },
+ "Session - DELETE Client WHERE nomx = 'A'": {
+  "sql": "DELETE Client WHERE nomx = 'A'",
+  "error": "ORA-00904: \"NOMX\": invalid identifier - la table Client n'a pas de colonne nomx : vouliez-vous dire nom ?"
+ },
+ "Session - SELECT nom FROM Client WHERE idC IN (SELECT idR FROM Resa) AND idR = 1": {
+  "sql": "SELECT nom FROM Client WHERE idC IN (SELECT idR FROM Resa) AND idR = 1",
+  "error": "ORA-00904: \"IDR\": invalid identifier - la colonne idR n'appartient à aucune table du FROM (Client) : elle est dans Resa. Ajoutez cette table au FROM avec sa condition de jointure."
+ },
+ "Session - INSERT INTO Resa VALUES (5, (SELECT idCx FROM Client WHERE nom = 'A'), NULL)": {
+  "sql": "INSERT INTO Resa VALUES (5, (SELECT idCx FROM Client WHERE nom = 'A'), NULL)",
+  "error": "ORA-00904: \"IDCX\": invalid identifier - aucune table du FROM n'a de colonne idCx : vouliez-vous dire idC (Client) ?"
+ },
+ "Session - INSERT INTO Resa (idR, idC) SELECT idCx, idC FROM Client": {
+  "sql": "INSERT INTO Resa (idR, idC) SELECT idCx, idC FROM Client",
+  "error": "ORA-00904: \"IDCX\": invalid identifier - aucune table du FROM n'a de colonne idCx : vouliez-vous dire idC (Client) ?"
+ },
+ "Session - UPDATE Client SET agex = (SELECT COUNT(*) FROM Resa WHERE Resa.idC = Client.idC)": {
+  "sql": "UPDATE Client SET agex = (SELECT COUNT(*) FROM Resa WHERE Resa.idC = Client.idC)",
+  "error": "ORA-00904: \"AGEX\": invalid identifier - la table Client n'a pas de colonne agex : vouliez-vous dire age ?"
+ },
+ "Session - INSERT INTO Client (idC, nomx) VALUES (12, 'A')": {
+  "sql": "INSERT INTO Client (idC, nomx) VALUES (12, 'A')",
+  "error": "ORA-00904: \"NOMX\": invalid identifier - la table Client n'a pas de colonne nomx : vouliez-vous dire nom ?"
+ },
+ "Session - UPDATE Client SET age = 20 WHERE nomx = 'A'": {
+  "sql": "UPDATE Client SET age = 20 WHERE nomx = 'A'",
+  "error": "ORA-00904: \"NOMX\": invalid identifier - la table Client n'a pas de colonne nomx : vouliez-vous dire nom ?"
+ },
+ "Session - UPDATE Client SET age = (SELECT MAX(idRx) FROM Resa)": {
+  "sql": "UPDATE Client SET age = (SELECT MAX(idRx) FROM Resa)",
+  "error": "ORA-00904: \"IDRX\": invalid identifier - aucune table du FROM n'a de colonne idRx : vouliez-vous dire idR (Resa) ?"
+ },
+ "Session - SELECT * FROM VV": {
+  "sql": "SELECT * FROM VV",
+  "error": "ORA-04063: view \"VV\" has errors - elle lit la colonne B, qui n'existe plus : rajoutez-la à sa table (ALTER TABLE … ADD), recréez la vue sans elle (CREATE OR REPLACE VIEW) ou supprimez-la (DROP VIEW)."
+ },
+ "Session - SELECT zz FROM VV": {
+  "sql": "SELECT zz FROM VV",
+  "error": "ORA-04063: view \"VV\" has errors - elle lit la colonne B, qui n'existe plus : rajoutez-la à sa table (ALTER TABLE … ADD), recréez la vue sans elle (CREATE OR REPLACE VIEW) ou supprimez-la (DROP VIEW)."
+ },
+ "Session - SELECT * FROM VVT": {
+  "sql": "SELECT * FROM VVT",
+  "error": "ORA-04063: view \"VVT\" has errors - elle lit la vue VV, qui n'est plus valide : réparez VV, ou supprimez VVT (DROP VIEW)."
+ },
+ "Session - UPDATE VV SET a = 1": {
+  "sql": "UPDATE VV SET a = 1",
+  "error": "ORA-04063: view \"VV\" has errors - elle lit la colonne B, qui n'existe plus : rajoutez-la à sa table (ALTER TABLE … ADD), recréez la vue sans elle (CREATE OR REPLACE VIEW) ou supprimez-la (DROP VIEW)."
  },
  "Session - CREATE VIEW V AS SELECT zz FROM Client": {
   "sql": "CREATE VIEW V AS SELECT zz FROM Client",

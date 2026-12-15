@@ -122,6 +122,16 @@ const at = (q, text, nth = 0) => {
   check("table dérivée : ses parenthèses", q.tokens[d.open][1] === "(" && q.tokens[d.close][1] === ")");
   check("élément illisible : fin de la liste", readQuery("SELECT a FROM t, 1, u").relations.length === 1);
   check("parenthèse non fermée : fin de la liste", readQuery("SELECT a FROM (SELECT b").relations.length === 0);
+  // Éléments du FROM (source, joined) : une jointure ANSI en est un seul ; la liste reprend
+  // après sa condition ON ou USING ; DELETE sans FROM en tête d'instruction ; at : le mot.
+  const j = readQuery("SELECT 1 FROM a JOIN b ON a.x = (SELECT 1 FROM e) JOIN c USING (x), (SELECT 1 FROM f) g; DELETE h WHERE 1 = 1");
+  const name = (r) => (r.open === null ? j.tokens[r.table][1] : "()");
+  const got = j.relations.map((r) => `${name(r)}:${r.source}${r.joined ? "j" : ""}:${j.tokens[r.at][1]}`).join();
+  check("éléments du FROM, jointures, DELETE", got === "a:1j:FROM,b:1j:JOIN,e:2:FROM,c:1j:JOIN,():3:JOIN,f:4:FROM,h:5:DELETE", got);
+  const two = readQuery("SELECT * FROM a JOIN b ON a.x = b.x; SELECT * FROM c, d").relations.map((r) => r.table);
+  check("condition ON : la liste s'arrête au « ; »", two.length === 4, two.length);
+  check("ON DELETE et DELETE FROM : pas de relation",
+    readQuery("CREATE TABLE t (a REFERENCES u ON DELETE CASCADE); DELETE FROM v").relations.map((r) => r.table).length === 1);
 }
 
 {

@@ -179,5 +179,18 @@ const HEADERS = [
   db.close();
 }
 
+// Panneau des bacs à sable (objects) : il signale une vue invalide (ORA-04063) sans la lire
+// pour l'étudiant, donc sans faire passer ses colonnes en UNDEFINED dans le dictionnaire.
+{
+  const session = new Session(SQL);
+  session.run("CREATE TABLE T (a NUMBER, b NUMBER);\nCREATE VIEW V AS SELECT a, b FROM T;\nALTER TABLE T DROP COLUMN b;");
+  const types = () => JSON.stringify(session.execute("SELECT data_type FROM User_Tab_Columns WHERE table_name = 'V'").rows);
+  const before = types();
+  const error = session.objects().find((o) => o.name === "V")?.error ?? "";
+  if (error.startsWith('ORA-04063: view "V" has errors') && types() === before && before.includes("NUMBER")) pass++;
+  else { fail++; console.log(`  ✗ objects() et vue invalide : ${error} ; types ${before} puis ${types()}`); }
+  session.close();
+}
+
 console.log(`${pass}/${pass + fail} OK - session Oracle simulée : ${jobs.length} scénarios`);
 process.exit(fail === 0 ? 0 : 1);
