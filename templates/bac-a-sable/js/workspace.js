@@ -7,7 +7,7 @@
 
 import { Session } from "./oracle-session.js";
 import { compileAlgebra } from "./algebra.js";
-import { hourOnly, oracleHint } from "./oracle-compat.js";
+import { hourOnly } from "./oracle-compat.js";
 
 const quote = (name) => `"${name.replace(/"/g, '""')}"`;
 
@@ -60,10 +60,8 @@ export function createWorkspace(SQL, { mode, dataScript }) {
   function runSql(text) {
     try {
       return session.run(text).map((step) => {
-        if (step.error !== undefined) {
-          const hint = oracleHint(step.sql, step.error);
-          return hint && !step.error.includes(hint) ? { ...step, error: `${step.error} - ${hint}` } : step;
-        }
+        // Session.explain donne déjà le message d'Oracle et son explication.
+        if (step.error !== undefined) return step;
         return step.rows ? { ...step, rows: step.rows.map((r) => r.map(hourOnly)) } : step;
       });
     } catch (e) {

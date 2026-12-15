@@ -1,0 +1,150 @@
+// test-error-explain.mjs - messages d'erreur montrés aux étudiants (templates/web-td/js/error-explain.js) :
+// pour chaque erreur typique, le texte complet (code et message d'Oracle, puis explication en
+// français), par les deux chemins des pages : engine.runQuery (questions SQL) et Session
+// (questions LDD/LMD, bacs à sable). Les codes ont été relevés sous Oracle 23ai ; la session
+// compare en plus ses codes à Oracle (make verify-oracle-session-*).
+//
+// Les messages attendus sont en clair dans scripts/error-explain-expected.json, pour qu'une
+// modification se relise dans la différence. Après une modification voulue :
+//   node scripts/test-error-explain.mjs --update
+//   node scripts/test-error-explain.mjs
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const JS = join(ROOT, "templates/web-td/js");
+const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
+const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
+const engine = await import(join(JS, "engine.js"));
+const { Session } = await import(join(JS, "oracle-session.js"));
+
+// Une petite Airbase (même schéma que celle des TD1 et TD6).
+const SCHEMA = `
+CREATE TABLE Pilote (numPil INTEGER PRIMARY KEY, nomPil VARCHAR(25) NOT NULL,
+  adresse VARCHAR(20) NOT NULL, salaire NUMERIC(8,2) NOT NULL);
+CREATE TABLE Avion (numAv INTEGER PRIMARY KEY, nomAv VARCHAR(20) NOT NULL,
+  capacite INTEGER NOT NULL, localisation VARCHAR(20) NOT NULL);
+CREATE TABLE Vol (numVol INTEGER PRIMARY KEY, numPil INTEGER NOT NULL REFERENCES Pilote(numPil),
+  numAv INTEGER NOT NULL REFERENCES Avion(numAv), villeDep VARCHAR(20) NOT NULL,
+  villeArr VARCHAR(20) NOT NULL);`;
+const INSERT = `
+INSERT INTO Pilote VALUES (1, 'SERGE', 'NICE', 1000), (2, 'JEAN', 'PARIS', 2000);
+INSERT INTO Avion VALUES (100, 'A300', 300, 'NICE');
+INSERT INTO Vol VALUES (10, 1, 100, 'NICE', 'PARIS'), (11, 2, 100, 'PARIS', 'NICE');`;
+
+const QUERIES = [
+  // Colonnes et tables
+  ["ambiguë", "SELECT numPil, nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil"],
+  ["ambiguë (JOIN)", "SELECT numAv FROM Vol JOIN Avion ON Vol.numAv = Avion.numAv"],
+  ["ambiguë (alias)", "SELECT numPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil"],
+  ["ambiguë (auto-jointure)", "SELECT villeDep FROM Vol, Vol WHERE numVol = 10"],
+  ["même alias deux fois", "SELECT * FROM Pilote P, Vol P"],
+  ["colonne mal écrite", "SELECT nomPilote FROM Pilote"],
+  ["colonne d'une table absente du FROM", "SELECT nomAv FROM Pilote"],
+  ["pas de FROM", "SELECT nomPil"],
+  ["alias inconnu", "SELECT P.nomPil FROM Pilote"],
+  ["nom de table masqué par son alias", "SELECT Pilote.nomPil FROM Pilote P"],
+  ["colonne de l'autre table", "SELECT P.nomAv FROM Pilote P, Avion A"],
+  ["colonne d'une sous-requête", "SELECT T.x FROM (SELECT numPil FROM Pilote) T"],
+  ["table mal écrite", "SELECT * FROM Pilotes"],
+  ["chaîne entre guillemets doubles", "SELECT * FROM Pilote WHERE adresse = \"NICE\""],
+  // Agrégats et sous-requêtes
+  ["agrégat dans WHERE", "SELECT nomPil FROM Pilote WHERE salaire = MAX(salaire)"],
+  ["agrégats imbriqués sans GROUP BY", "SELECT MAX(COUNT(*)) FROM Vol"],
+  ["agrégats imbriqués avec GROUP BY (non simulé)", "SELECT MAX(COUNT(*)) FROM Vol GROUP BY numPil"],
+  ["sous-requête à 2 colonnes (IN)", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil, numAv FROM Vol)"],
+  ["sous-requête à 2 colonnes (=)", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"],
+  ["UNION de largeurs différentes", "SELECT numPil FROM Pilote UNION SELECT numPil, numAv FROM Vol"],
+  ["MINUS de largeurs différentes", "SELECT numPil FROM Pilote MINUS SELECT numPil, numAv FROM Vol"],
+  ["ORDER BY hors du SELECT", "SELECT nomPil FROM Pilote ORDER BY 3"],
+  // Fonctions
+  ["fonction d'un autre SGBD", "SELECT LEN(nomPil) FROM Pilote"],
+  ["fonction inconnue", "SELECT SUBSTRNG(nomPil, 1, 2) FROM Pilote"],
+  ["trop peu d'arguments", "SELECT SUBSTR(nomPil) FROM Pilote"],
+  ["trop d'arguments", "SELECT SUBSTR(nomPil, 1, 2, 3) FROM Pilote"],
+  ["arité fixe", "SELECT NVL(adresse) FROM Pilote"],
+  ["COUNT(DISTINCT a, b)", "SELECT COUNT(DISTINCT villeDep, villeArr) FROM Vol"],
+  // Syntaxe
+  ["instruction mal écrite", "SELCT nomPil FROM Pilote"],
+  ["FORM", "SELECT nomPil FORM Pilote"],
+  ["WHER", "SELECT * FROM Pilote WHER adresse = 'NICE'"],
+  ["GROUPE BY", "SELECT villeDep, COUNT(*) FROM Vol GROUPE BY villeDep"],
+  ["virgule en trop", "SELECT nomPil, FROM Pilote"],
+  ["virgule manquante", "SELECT nomPil salaire adresse FROM Pilote"],
+  ["WHERE avant FROM", "SELECT nomPil WHERE salaire > 1 FROM Pilote"],
+  ["ORDER BY avant GROUP BY", "SELECT villeDep FROM Vol ORDER BY villeDep GROUP BY villeDep"],
+  ["DISTINCT mal placé", "SELECT nomPil, DISTINCT adresse FROM Pilote"],
+  ["IN sans parenthèses", "SELECT * FROM Pilote WHERE adresse IN 'NICE', 'PARIS'"],
+  ["BETWEEN sans AND", "SELECT * FROM Pilote WHERE salaire BETWEEN 1000 OR 2000"],
+  ["AND manquant", "SELECT * FROM Pilote WHERE salaire > 1000 adresse = 'NICE'"],
+  ["parenthèse manquante", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol"],
+  ["parenthèse en trop", "SELECT nomPil FROM Pilote WHERE (salaire > 1000))"],
+  ["requête interrompue", "SELECT * FROM Pilote WHERE"],
+  ["apostrophe non fermée", "SELECT * FROM Pilote WHERE adresse = 'NICE"],
+  ["guillemet double non fermé", "SELECT \"nomPil FROM Pilote"],
+  ["apostrophe typographique", "SELECT * FROM Pilote WHERE adresse = ’NICE’"],
+  ["guillemets typographiques", "SELECT * FROM Pilote WHERE adresse = « NICE »"],
+  // Non simulé
+  ["ROWNUM", "SELECT nomPil FROM Pilote WHERE ROWNUM <= 1"],
+  ["(+)", "SELECT nomPil FROM Pilote P, Vol V WHERE P.numPil = V.numPil(+)"],
+];
+
+const SESSION = `CREATE TABLE Client (idC NUMBER(4) PRIMARY KEY, nom VARCHAR2(10) NOT NULL,
+  age NUMBER(3) CHECK (age >= 18), code VARCHAR2(4), CONSTRAINT uq_code UNIQUE (nom, code));
+CREATE TABLE Resa (idR NUMBER(4) PRIMARY KEY, idC NUMBER(4) REFERENCES Client(idC), jour DATE);
+INSERT INTO Client VALUES (1, 'DUPONT', 30, 'A');
+INSERT INTO Client VALUES (1, 'MARTIN', 40, 'B');
+INSERT INTO Client VALUES (2, 'DUPONT', 30, 'A');
+INSERT INTO Client VALUES (3, NULL, 40, 'C');
+INSERT INTO Client VALUES (4, 'DURAND', 12, 'D');
+INSERT INTO Client VALUES (5, 'UNNOMBIENTROPLONG', 40, 'E');
+INSERT INTO Client VALUES (6, 'X', 'abc', 'F');
+INSERT INTO Client VALUES (7, 'Y', 1234, 'G');
+INSERT INTO Client VALUES (8, 'Z');
+INSERT INTO Client (idC, nom) VALUES (9, 'Z', 40);
+INSERT INTO Resa VALUES (1, 99, NULL);
+INSERT INTO Resa VALUES (2, 1, 'pas une date');
+INSERT INTO Resa VALUES (3, 1, NULL);
+DELETE FROM Client WHERE idC = 1;
+UPDATE Client SET nom = NULL WHERE idC = 1;
+SELECT nom FROM Client, Resa WHERE Client.idC = Resa.idC;
+SELECT nomm FROM Client;
+SELECT nom FROM Client WHERE age = MAX(age);
+SELECT nom, FROM Client;
+SELECT nom FROM Client WHERE ROWNUM <= 1;
+INSERT INTO Clients VALUES (10, 'A', 20, 'H');
+CREATE VIEW V AS SELECT zz FROM Client;`;
+
+const results = {};
+globalThis.fetch = async (name) => ({ text: async () => ({ schema: SCHEMA, insert: INSERT })[name] });
+await engine.initEngine("schema", "insert", SQL);
+for (const [label, sql] of QUERIES) results[`SQL - ${label}`] = { sql, error: engine.runQuery(sql, "sql").error ?? null };
+const session = new Session(SQL);
+for (const step of session.run(SESSION)) {
+  if (step.error !== undefined) results[`Session - ${step.sql.split("\n")[0]}`] = { sql: step.sql, error: step.error };
+}
+session.close();
+
+const EXPECTED = join(ROOT, "scripts/error-explain-expected.json");
+if (process.argv.includes("--update")) {
+  writeFileSync(EXPECTED, JSON.stringify(results, null, 1) + "\n");
+  console.log(`Valeurs attendues réécrites : ${EXPECTED}`);
+  process.exit(0);
+}
+const expected = existsSync(EXPECTED) ? JSON.parse(readFileSync(EXPECTED, "utf8")) : {};
+let failures = 0;
+for (const [key, got] of Object.entries(results)) {
+  const want = expected[key];
+  if (!want || want.error !== got.error) {
+    failures++;
+    console.log(`✗ ${key}\n    attendu : ${want ? want.error : "(absent)"}\n    obtenu  : ${got.error}`);
+  }
+}
+for (const key of Object.keys(expected)) {
+  if (!(key in results)) { failures++; console.log(`✗ ${key} : cas disparu`); }
+}
+const total = Object.keys(results).length;
+console.log(`${total - failures}/${total} OK - messages d'erreur expliqués`);
+process.exit(failures ? 1 : 0);
