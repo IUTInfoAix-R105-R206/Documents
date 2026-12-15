@@ -15,6 +15,9 @@
    "UPDATE T SET a = (SELECT a FROM T);",
    "UPDATE T SET b = (SELECT b FROM U) WHERE a = 2;",
    "WITH \"_ORA_S1\" AS (SELECT a FROM T WHERE a = 2) SELECT (SELECT a FROM \"_ORA_S1\") FROM dual;",
+    "SELECT a FROM T WHERE ABS(a) = (SELECT a FROM T);",
+    "SELECT a FROM T WHERE (a) = (SELECT a FROM T);",
+    "WITH \"ORA-01427 #1\" AS (SELECT a FROM T WHERE a = 2) SELECT (SELECT a FROM \"ORA-01427 #1\") n FROM dual;",
    "SELECT * FROM T"
   ]
  },

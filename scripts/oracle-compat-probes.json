@@ -912,6 +912,26 @@
       "sql": "SELECT nomPil FROM Pilote WHERE (numPil, nomPil) = (SELECT numPil, nomPil FROM Pilote WHERE numPil = 100)"
     },
     {
+      "id": "scalaire-fonction-a-gauche",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE ABS(numPil) = (SELECT numPil FROM Vol)"
+    },
+    {
+      "id": "scalaire-parentheses-a-gauche",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE (numPil) = (SELECT numPil FROM Vol)"
+    },
+    {
+      "id": "scalaire-deux-sous-requetes",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE (SELECT MIN(numPil) FROM Vol) = (SELECT numPil FROM Vol)"
+    },
+    {
+      "id": "scalaire-cte-nom-genere",
+      "db": "airbase",
+      "sql": "WITH \"ORA-01427 #1\" AS (SELECT numPil FROM Pilote WHERE numPil = 100) SELECT (SELECT numPil FROM \"ORA-01427 #1\") n FROM dual"
+    },
+    {
       "id": "scalaire-deux-colonnes",
       "db": "airbase",
       "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"

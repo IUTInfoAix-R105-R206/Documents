@@ -956,9 +956,10 @@ export function translateOracle(sql) {
 // ORA_SINGLE lève ORA-01427 au-delà d'une ligne ; sans ligne, la valeur est NULL, comme sous Oracle.
 // La valeur reste la colonne elle-même : son affinité est conservée (une fonction la perdrait, et
 // « texte = nombre » changerait de résultat). La liste de colonnes du CTE évite de toucher au
-// SELECT de l'étudiant (alias, UNION, WITH) ; les noms entre crochets ne peuvent pas masquer un
-// CTE de l'étudiant. Une affectation ou comparaison de plusieurs colonnes, (a, b) = (SELECT a, b …),
-// n'est pas enveloppée.
+// SELECT de l'étudiant (alias, UNION, WITH) ; si la requête contient déjà « ora-01427 # » (casse
+// ignorée), le nom prend un suffixe (ora-01427_ #N…) pour ne masquer aucun CTE de l'étudiant.
+// Une sous-requête de plusieurs colonnes, ou comparée à une liste (a, b) (virgule au premier
+// niveau, pas un appel de fonction), n'est pas enveloppée : SET (a, b) = (SELECT a, b …).
 // Une sous-requête qui ne renvoie qu'une ligne par construction (un seul agrégat, sans
 // GROUP BY ni opérateur ensembliste) n'est pas enveloppée.
 
@@ -966,7 +967,7 @@ const SCALAR_OPS = ["=", "<>", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "
 // Mots qui précèdent une valeur (BETWEEN … AND …, CASE (…) WHEN, ORDER BY (…)) ou la suivent.
 const SCALAR_BEFORE = ["SELECT", "DISTINCT", "THEN", "ELSE", "WHEN", "CASE", "BETWEEN", "AND", "OR", "NOT", "BY", "HAVING", "WHERE", "ON"];
 const SCALAR_AFTER = ["IS", "BETWEEN", "IN", "NOT", "LIKE", "WHEN", "THEN", "ELSE", "END", "AND", "OR"];
-const CTE = "[ora-01427 #";
+const CTE = "[ora-01427";
 const NOT_SCALAR = ["IN", "EXISTS", "ANY", "ALL", "SOME", "FROM", "JOIN", "AS", "UNION", "INTERSECT",
   "MINUS", "EXCEPT", "INTO", "TABLE", "VIEW", "LATERAL", "USING"];
 export const SINGLE_ROW_ERROR = "ORA-01427: single-row subquery returns more than one row - la sous-requête " +
@@ -1004,9 +1005,50 @@ class Scalar extends Rewriter {
     return false;
   }
 
+  // Parenthèse ouvrante qui correspond à la fermante k.
+  openOf(k) {
+    let depth = 0;
+    for (let m = k; m >= 0; m--) {
+      if (this.isOp(m, ")")) depth++;
+      else if (this.isOp(m, "(") && --depth === 0) return m;
+    }
+    return null;
+  }
+
+  // (a, b) : liste de valeurs entre parenthèses (virgule au premier niveau), pas un appel de fonction.
+  tuple(open, close) {
+    if (open === null || close === null) return false;
+    const before = open > 0 ? this.t[open - 1] : null;
+    if (before !== null && before[0] === "id" && !KEYWORDS.has(before[1].toUpperCase())) return false;
+    let depth = 0;
+    for (let m = open + 1; m < close; m++) {
+      if (this.isOp(m, "(")) depth++;
+      else if (this.isOp(m, ")")) depth--;
+      else if (depth === 0 && this.isOp(m, ",")) return true;
+    }
+    return false;
+  }
+
+  // Nombre de colonnes du SELECT d'une sous-requête simple (a .. b), 1 si inconnu.
+  columns(a, b) {
+    if (this.word(a) !== "SELECT") return 1;
+    let depth = 0, n = 1;
+    for (let m = a + 1; m < b; m++) {
+      if (this.isOp(m, "(")) depth++;
+      else if (this.isOp(m, ")")) depth--;
+      else if (depth === 0 && this.word(m) === "FROM") break;
+      else if (depth === 0 && this.isOp(m, ",")) n++;
+    }
+    return n;
+  }
+
   rewrite() {
     const t = this.t;
     const inserts = [];
+    // Nom des CTE générés : absent du texte de l'étudiant (SQLite ignore la casse des noms).
+    const lower = this.src.toLowerCase();
+    let tag = "ora-01427";
+    while (lower.includes(`${tag} #`)) tag += "_";
     const stack = [{ clause: null, call: false }];
     let n = 0;
     for (let k = 0; k < t.length; k++) {
@@ -1030,8 +1072,10 @@ class Scalar extends Rewriter {
       const selectAll = prevWord === "ALL" && this.word(k - 2) === "SELECT";
       if (NOT_SCALAR.includes(prevWord) && !selectAll) continue;
       // (a, b) = (SELECT a, b …) : plusieurs colonnes, laissé tel quel.
-      if (this.isOp(k - 1, "=", "<>", "!=") && this.isOp(k - 2, ")")) continue;
-      if (this.isOp(close + 1, "=", "<>", "!=") && this.isOp(close + 2, "(") && this.isOp(k - 1, "(")) continue;
+      if (this.columns(k + 1, close) > 1) continue;
+      if (this.isOp(k - 1, "=", "<>", "!=") && this.isOp(k - 2, ")") && this.tuple(this.openOf(k - 2), k - 2)) continue;
+      if (this.isOp(close + 1, "=", "<>", "!=") && this.isOp(close + 2, "(") &&
+          this.tuple(close + 2, this.matchParen(close + 2, t.length))) continue;
       const next = close + 1 < t.length ? t[close + 1] : null;
       const opBefore = prev[0] === "op" && SCALAR_OPS.includes(prev[1]);
       const opAfter = next !== null && ((next[0] === "op" && SCALAR_OPS.includes(next[1])) ||
@@ -1041,7 +1085,7 @@ class Scalar extends Rewriter {
       if (!(opBefore || opAfter || inList)) continue;
       if (this.singleRow(k + 1, close)) continue;
       n++;
-      const cte = `${CTE}${n}]`;
+      const cte = `[${tag} #${n}]`;
       inserts.push([t[k][3], `WITH ${cte}([ora-01427]) AS (`]);
       inserts.push([t[close][2], `) SELECT [ora-01427] FROM ${cte} WHERE ORA_SINGLE((SELECT COUNT(*) FROM ${cte}))`]);
     }
@@ -1057,7 +1101,7 @@ export function rewriteScalarSubqueries(sql) {
 
 // En-tête d'une colonne calculée : SQLite le tire du texte exécuté ; on y retire l'enveloppe
 // pour montrer la sous-requête écrite par l'étudiant.
-const SCALAR_HEAD = /WITH \[ora-01427 #\d+\]\(\[ora-01427\]\) AS \(|\) SELECT \[ora-01427\] FROM \[ora-01427 #\d+\] WHERE ORA_SINGLE\(\(SELECT COUNT\(\*\) FROM \[ora-01427 #\d+\]\)\)/g;
+const SCALAR_HEAD = /WITH \[ora-01427_* #\d+\]\(\[ora-01427\]\) AS \(|\) SELECT \[ora-01427\] FROM \[ora-01427_* #\d+\] WHERE ORA_SINGLE\(\(SELECT COUNT\(\*\) FROM \[ora-01427_* #\d+\]\)\)/g;
 export function scalarHeader(name) {
   return name.includes(CTE) ? name.replace(SCALAR_HEAD, "") : name;
 }
