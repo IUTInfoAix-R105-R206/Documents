@@ -369,6 +369,11 @@
       "sql": "((SELECT idV, hotel FROM Voyage WHERE nbEtoiles = 5)) ORDER BY idV"
     },
     {
+      "id": "set-members-quantifier",
+      "db": "voyages",
+      "sql": "SELECT idV FROM Voyage WHERE idV >= ALL ((SELECT idV FROM Planning) UNION ALL (SELECT idV FROM Reservation))"
+    },
+    {
       "id": "fetch-first",
       "db": "voyages",
       "sql": "SELECT idV, tarif FROM Planning ORDER BY tarif, idV, dateDep FETCH FIRST 3 ROWS ONLY"

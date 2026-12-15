@@ -348,40 +348,6 @@ export class Rewriter {
     return [nxt, items[0]];
   }
 
-  // Requête entre parenthèses [k, m] (« ( » en k) qu'Oracle accepte et SQLite refuse : membre
-  // d'une opération ensembliste (après UNION [ALL], INTERSECT, MINUS, EXCEPT, ou avant l'un
-  // d'eux en tête d'instruction ou de sous-requête), ou instruction entière. Les parenthèses
-  // sont retirées quand le membre est un SELECT simple ; s'il porte un ORDER BY, un FETCH,
-  // une opération ensembliste ou un WITH, il devient SELECT * FROM (…), ce qui garde son
-  // regroupement (t UNION ALL (u MINUS v)) et sa limite. Renvoie [suivant, texte] ou null.
-  startsQuery(k) {
-    if (this.isWord(k, "SELECT", "WITH")) return true;
-    return this.isOp(k, "(") && this.startsQuery(k + 1);
-  }
-
-  queryMember(k, j) {
-    if (!this.isOp(k, "(") || !this.startsQuery(k + 1)) return null;
-    const m = this.matchParen(k, j);
-    if (m === null) return null;
-    const opening = k === 0 || this.isOp(k - 1, ";", "(");
-    const afterSetOp = k > 0 && (this.isWord(k - 1, ...SET_OPS) ||
-      (k > 1 && this.isWord(k - 1, "ALL") && this.isWord(k - 2, "UNION")));
-    const beforeSetOp = this.isWord(m + 1, ...SET_OPS);
-    const statement = (k === 0 || this.isOp(k - 1, ";"));
-    if (!(afterSetOp || (opening && beforeSetOp) || statement)) return null;
-    let a = k + 1, b = m;
-    while (this.isOp(a, "(") && this.matchParen(a, b) === b - 1) { a++; b--; }
-    let simple = this.isWord(a, "SELECT"), depth = 0;
-    for (let p = a; p < b && simple; p++) {
-      if (this.isOp(p, "(")) depth++;
-      else if (this.isOp(p, ")")) depth--;
-      else if (depth === 0 && (this.isWord(p, ...SET_OPS, "FETCH", "OFFSET", "LIMIT") ||
-          (this.isWord(p, "ORDER") && this.isWord(p + 1, "BY")))) simple = false;
-    }
-    const body = this.transform(a, b);
-    return [m + 1, simple ? body : `SELECT * FROM (${body})`];
-  }
-
   // Clauses
   orderBy(k, j) {
     let end = k + 2, depth = 0;
@@ -498,13 +464,6 @@ export class Rewriter {
         }
         out.push(this.src.slice(this.t[k][2], this.t[m][3]));
         k = m + 1;
-        continue;
-      }
-      const member = this.queryMember(k, j);
-      if (member !== null) {
-        out.push(member[1]);
-        k = member[0];
-        prev = null;
         continue;
       }
       if (this.isWord(k, "ORDER") && this.isWord(k + 1, "BY")) {
@@ -1030,12 +989,81 @@ export function rewriteHierarchical(sql) {
   return sql;
 }
 
+// ── Requêtes entre parenthèses autour d'une opération ensembliste ────────────
+// Oracle accepte un membre entre parenthèses (SELECT a FROM t UNION ALL (SELECT a FROM u),
+// (SELECT …) MINUS (SELECT …)) et une instruction entière entre parenthèses ; SQLite les
+// refuse. Passe préalable, avant les quantificateurs et la hiérarchie qui doivent voir des
+// membres normaux : les parenthèses sont retirées quand le membre est un SELECT simple ;
+// s'il porte un ORDER BY, un FETCH, une opération ensembliste ou un WITH, il devient
+// SELECT * FROM (…), ce qui garde son regroupement (t MINUS (u MINUS v)) et sa limite.
+
+class QueryMembers extends Rewriter {
+  startsQuery(k) {
+    if (this.isWord(k, "SELECT", "WITH")) return true;
+    return this.isOp(k, "(") && this.startsQuery(k + 1);
+  }
+
+  // « ( » en k ouvrant un membre : après UNION [ALL], INTERSECT, MINUS, EXCEPT ; avant l'un
+  // d'eux en tête d'instruction ou juste après « ( » ; ou instruction entière. Une
+  // sous-requête (IN (SELECT …) UNION …, IN ((SELECT …), 2)) n'en est pas un.
+  // Renvoie [a, b, m, simple] : contenu [a, b) sans parenthèses superflues, « ) » en m.
+  member(k, j) {
+    if (!this.isOp(k, "(") || !this.startsQuery(k + 1)) return null;
+    const m = this.matchParen(k, j);
+    if (m === null) return null;
+    const statement = k === 0 || this.isOp(k - 1, ";");
+    const afterSetOp = k > 0 && (this.isWord(k - 1, ...SET_OPS) ||
+      (k > 1 && this.isWord(k - 1, "ALL") && this.isWord(k - 2, "UNION")));
+    const beforeSetOp = (statement || this.isOp(k - 1, "(")) && this.isWord(m + 1, ...SET_OPS);
+    if (!(statement || afterSetOp || beforeSetOp)) return null;
+    let a = k + 1, b = m;
+    while (this.isOp(a, "(") && this.matchParen(a, b) === b - 1) { a++; b--; }
+    let simple = this.isWord(a, "SELECT"), depth = 0;
+    for (let p = a; p < b && simple; p++) {
+      if (this.isOp(p, "(")) depth++;
+      else if (this.isOp(p, ")")) depth--;
+      else if (depth === 0 && (this.isWord(p, ...SET_OPS, "FETCH", "OFFSET", "LIMIT") ||
+          (this.isWord(p, "ORDER") && this.isWord(p + 1, "BY")))) simple = false;
+    }
+    return [a, b, m, simple];
+  }
+
+  normalize(i, j) {
+    let out = "", k = i;
+    while (k < j) {
+      if (k > i) out += this.gap(k - 1, k);
+      const span = this.member(k, j);
+      if (span === null) {
+        out += this.t[k][1];
+        k++;
+      } else {
+        const [a, b, m, simple] = span;
+        const body = this.normalize(a, b);
+        out += simple ? body : `SELECT * FROM (${body})`;
+        k = m + 1;
+      }
+    }
+    return out;
+  }
+
+  run() {
+    if (this.t.length === 0) return this.src;
+    return this.src.slice(0, this.t[0][2]) + this.normalize(0, this.t.length) +
+      this.src.slice(this.t[this.t.length - 1][3]);
+  }
+}
+
+export function rewriteQueryMembers(sql) {
+  return new QueryMembers(sql).run();
+}
+
 export function rewriteOracleSyntax(sql) {
   return new Rewriter(sql).run();
 }
 
 export function translateOracle(sql) {
-  return rewriteOracleSyntax(rewriteHierarchical(rewriteQuantifiers(rewriteScalarSubqueries(sql))));
+  return rewriteOracleSyntax(rewriteHierarchical(rewriteQuantifiers(rewriteScalarSubqueries(
+    rewriteQueryMembers(sql)))));
 }
 
 // ── Sous-requêtes scalaires : ORA-01427 ──────────────────────────────────────
