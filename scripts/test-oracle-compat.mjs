@@ -106,6 +106,9 @@ const FIXTURES = [
   "ORDER BY",
   "",
   "   ",
+  "UPDATE t SET (a, b) = (SELECT a, b FROM u WHERE u.k = t.k)",
+  "SELECT ALL (SELECT b FROM u), CASE (SELECT b FROM u) WHEN 1 THEN 2 END FROM t ORDER BY (SELECT b FROM u)",
+  "SELECT a FROM t WHERE a = (/* commentaire */ SELECT b FROM u) AND (SELECT (WITH w AS (SELECT b FROM u) SELECT MAX(b) FROM w) FROM v) IS NULL",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].

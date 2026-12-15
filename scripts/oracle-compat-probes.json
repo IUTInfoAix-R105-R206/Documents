@@ -862,6 +862,56 @@
       "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT MIN(numPil) FROM Pilote UNION SELECT MAX(numPil) FROM Pilote)"
     },
     {
+      "id": "scalaire-between",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire BETWEEN (SELECT salaire FROM Pilote) AND 99999"
+    },
+    {
+      "id": "scalaire-case-simple",
+      "db": "airbase",
+      "sql": "SELECT nomPil, CASE (SELECT numPil FROM Vol) WHEN 1 THEN 'UN' END FROM Pilote"
+    },
+    {
+      "id": "scalaire-order-by",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote ORDER BY (SELECT numPil FROM Vol)"
+    },
+    {
+      "id": "scalaire-having-is-not-null",
+      "db": "airbase",
+      "sql": "SELECT adresse FROM Pilote GROUP BY adresse HAVING (SELECT numPil FROM Vol) IS NOT NULL"
+    },
+    {
+      "id": "scalaire-select-all",
+      "db": "airbase",
+      "sql": "SELECT ALL (SELECT numPil FROM Vol) FROM Pilote"
+    },
+    {
+      "id": "scalaire-commentaire",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE numPil = (/* le pilote */ SELECT numPil FROM Vol)"
+    },
+    {
+      "id": "scalaire-with-imbrique",
+      "db": "airbase",
+      "sql": "SELECT (SELECT (WITH m AS (SELECT numPil FROM Vol) SELECT MAX(numPil) FROM m) FROM Vol) FROM dual"
+    },
+    {
+      "id": "scalaire-affinite-texte",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE '100' = (SELECT numPil FROM Pilote WHERE numPil = 100)"
+    },
+    {
+      "id": "scalaire-cte-etudiant",
+      "db": "airbase",
+      "sql": "WITH \"_ORA_S1\" AS (SELECT numPil FROM Pilote WHERE numPil = 100) SELECT (SELECT numPil FROM \"_ORA_S1\") n FROM dual"
+    },
+    {
+      "id": "scalaire-ligne-comparee",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE (numPil, nomPil) = (SELECT numPil, nomPil FROM Pilote WHERE numPil = 100)"
+    },
+    {
       "id": "scalaire-deux-colonnes",
       "db": "airbase",
       "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"
