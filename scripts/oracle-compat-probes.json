@@ -932,6 +932,21 @@
       "sql": "WITH \"ORA-01427 #1\" AS (SELECT numPil FROM Pilote WHERE numPil = 100) SELECT (SELECT numPil FROM \"ORA-01427 #1\") n FROM dual"
     },
     {
+      "id": "scalaire-virgule-from-gauche",
+      "db": "airbase",
+      "sql": "SELECT 1 FROM dual WHERE (SELECT p.numPil FROM Pilote p, Avion a WHERE p.numPil = 100 AND a.numAv = (SELECT MIN(numAv) FROM Avion)) = (SELECT numPil FROM Pilote)"
+    },
+    {
+      "id": "scalaire-virgule-from-droite",
+      "db": "airbase",
+      "sql": "SELECT 1 FROM dual WHERE (SELECT numPil FROM Pilote) = (SELECT p.numPil FROM Pilote p, Avion a WHERE p.numPil = 100 AND a.numAv = (SELECT MIN(numAv) FROM Avion))"
+    },
+    {
+      "id": "scalaire-virgule-order-by",
+      "db": "airbase",
+      "sql": "SELECT 1 FROM dual WHERE (SELECT numPil FROM Pilote ORDER BY nomPil, numPil FETCH FIRST ROW ONLY) = (SELECT numPil FROM Pilote)"
+    },
+    {
       "id": "scalaire-deux-colonnes",
       "db": "airbase",
       "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"

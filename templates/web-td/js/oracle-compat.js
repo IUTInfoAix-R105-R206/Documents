@@ -1015,9 +1015,10 @@ class Scalar extends Rewriter {
     return null;
   }
 
-  // (a, b) : liste de valeurs entre parenthèses (virgule au premier niveau), pas un appel de fonction.
+  // (a, b) : liste de valeurs entre parenthèses (virgule au premier niveau), ni appel de fonction,
+  // ni sous-requête (FROM t, u ; ORDER BY a, b).
   tuple(open, close) {
-    if (open === null || close === null) return false;
+    if (open === null || close === null || ["SELECT", "WITH"].includes(this.word(open + 1))) return false;
     const before = open > 0 ? this.t[open - 1] : null;
     if (before !== null && before[0] === "id" && !KEYWORDS.has(before[1].toUpperCase())) return false;
     let depth = 0;
