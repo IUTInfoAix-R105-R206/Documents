@@ -72,7 +72,7 @@ const TYPE_NAMES = new Set(`NUMBER NUMERIC DECIMAL DEC INTEGER INT SMALLINT FLOA
   BINARY_DOUBLE BINARY_FLOAT VARCHAR2 VARCHAR NVARCHAR2 CHAR NCHAR RAW TIMESTAMP INTERVAL UROWID ROWID`.split(/\s+/));
 const NOT_CALLS = new Set(["MODIFY", "KEEP", "PIVOT", "UNPIVOT", "LATERAL", "RENAME", "CYCLE", "SEARCH",
   "CASE", "ROLLUP", "CUBE", "SETS", "IDENTITY", "STORAGE", "NOCYCLE", "APPLY", "SAMPLE", "MEASURES",
-  "DIMENSION", "RULES", "MATCH_RECOGNIZE", "VARYING",
+  "DIMENSION", "RULES", "MATCH_RECOGNIZE", "VARYING", "LEADING", "TRAILING", "BOTH",
   // Requêtes hiérarchiques : leur contrôle propre donne un message plus précis.
   "SYS_CONNECT_BY_PATH", "CONNECT_BY_ROOT"]);
 const TIME_UNITS = new Set(["YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND"]);
@@ -1226,6 +1226,8 @@ class Checker extends Rewriter {
       if (KEYWORDS.has(up) || NOT_CALLS.has(up) || TYPE_NAMES.has(up)) continue;
       const prev = k > start ? (t[k - 1][0] === "id" ? t[k - 1][1].toUpperCase() : t[k - 1][1]) : null;
       if (prev === "." || ["INTO", "TABLE", "VIEW", "REFERENCES"].includes(prev)) continue;
+      // CREATE TABLE IF NOT EXISTS t (…) : un nom de table.
+      if (prev === "EXISTS" && this.isWord(k - 2, "NOT") && this.isWord(k - 3, "IF")) continue;
       // Précision d'un intervalle : INTERVAL '1' DAY(2), INTERVAL DAY(2) TO SECOND(6).
       if (TIME_UNITS.has(up) && (["INTERVAL", "TO"].includes(prev) || this.isWord(k - 2, "INTERVAL"))) continue;
       if (prev === "ON" && this.isWord(start, "CREATE") &&

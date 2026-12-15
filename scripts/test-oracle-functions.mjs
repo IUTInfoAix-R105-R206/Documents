@@ -130,6 +130,10 @@ for (const sql of [
   "SELECT * FROM T SAMPLE (10)",
   "CREATE TABLE V (c CHARACTER VARYING(10), r UROWID(10))",
 ]) check(`pas un appel : ${sql}`, !/ORA-009(04|09|38|39)/.test(String(checkOracle(sql))));
+for (const sql of ["SELECT TRIM(LEADING (SELECT b FROM U) FROM a) FROM T",
+  "CREATE TABLE IF NOT EXISTS trim (a INTEGER, b INTEGER)"]) {
+  check(`pas un appel : ${sql}`, !/ORA-009(04|09|38|39)/.test(String(checkOracle(sql))));
+}
 check("faute de frappe : suggestion", String(checkOracle("SELECT NVLL(a, 0) FROM T")).includes("vouliez-vous dire NVL"));
 check("COUNT(DISTINCT a, b) expliqué", String(checkOracle("SELECT COUNT(DISTINCT a, b) FROM T")).includes("COUNT(DISTINCT …) ne prend qu'une colonne"));
 
