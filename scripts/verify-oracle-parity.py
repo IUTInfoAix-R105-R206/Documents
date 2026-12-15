@@ -111,9 +111,14 @@ def js_reserved_words():
             "const o = [...new Set([...c.KEYWORDS, 'FIRST', 'KEY', 'NEXT'])]"
             ".filter((w) => !f.RESERVED.has(w)).sort();"
             "console.log(JSON.stringify([r, o]));")
-    out = subprocess.run(["node", "--input-type=module", "-e", code],
-                         capture_output=True, text=True, check=True).stdout
-    return json.loads(out)
+    try:
+        proc = subprocess.run(["node", "--input-type=module", "-e", code],
+                              capture_output=True, text=True)
+    except FileNotFoundError:
+        sys.exit("Erreur : node est requis pour lire la liste des mots réservés (oracle-functions.js).")
+    if proc.returncode != 0:
+        sys.exit(f"Erreur : lecture des mots réservés par node impossible :\n{proc.stderr.strip()}")
+    return json.loads(proc.stdout)
 
 
 def oracle_alias_verdicts(engine, words):

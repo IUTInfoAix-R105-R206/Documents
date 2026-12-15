@@ -1250,6 +1250,13 @@ class Checker extends Rewriter {
   // AS), alias de table ou nom de CTE : refusé avec le code d'Oracle 23ai pour chaque place.
   // Les mots qui ouvrent une clause (FROM, WHERE, UNION…) changent la structure de la requête
   // et relèvent des autres contrôles ; ON suit une table dans une jointure.
+  // Nombre de parenthèses ouvertes avant le jeton k.
+  depthAt(k) {
+    let depth = 0;
+    for (let m = 0; m < k; m++) depth += (this.isOp(m, "(") ? 1 : 0) - (this.isOp(m, ")") ? 1 : 0);
+    return depth;
+  }
+
   reservedNames() {
     const t = this.t;
     const word = (m) => m >= 0 && m < t.length && t[m][0] === "id" ? t[m][1].toUpperCase() : null;
@@ -1285,12 +1292,17 @@ class Checker extends Rewriter {
       let depth = 0;
       for (let m = frm[0]; m < frm[1]; m++) {
         depth += (this.isOp(m, "(") ? 1 : 0) - (this.isOp(m, ")") ? 1 : 0);
-        if (depth !== 0 || !reserved(m) || this.isWord(m, "ON")) continue;
+        if (depth !== 0 || !reserved(m) || this.isWord(m, "ON", "AS") ||
+            (this.isWord(m, "WITH") && this.isWord(m + 1, "READ", "CHECK"))) continue;
         let r = m - 1;                                   // début de la table qui précède
         if (this.isOp(r, ")")) r = this.openOf(r);
         else if (["id", "qid"].includes(t[r]?.[0])) { while (this.isOp(r - 1, ".")) r -= 2; }
         else continue;
         if (r !== null && (r === frm[0] || this.isOp(r - 1, ",") || this.isWord(r - 1, "JOIN"))) {
+          // Codes d'Oracle 23ai : après JOIN, le mot est lu comme une clause (ON ou USING
+          // attendu) ; dans une sous-requête entre parenthèses, comme la fin de celle-ci.
+          if (this.isWord(r - 1, "JOIN")) return `ORA-02000: missing ON or USING keyword${hint(m)}`;
+          if (this.depthAt(k) > 0) return `ORA-00907: missing right parenthesis${hint(m)}`;
           return `ORA-03048: SQL reserved word '${word(m)}' is not syntactically valid following '${t[m - 1][1]}'${hint(m)}`;
         }
       }
