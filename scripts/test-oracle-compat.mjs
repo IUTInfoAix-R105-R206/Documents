@@ -165,6 +165,36 @@ const CHECKS = [
   ["SELECT V.numVol FROM Vol AS V WHERE numVol = 1", "ORA-03048"],
   ["SELECT * FROM (SELECT adresse FROM Pilote) AS X", "ORA-03048"],
   ["SELECT COUNT(*) FROM Pilote WHERE nomPil = \"Martin\"", "ORA-00904"],
+  // Alias de colonne : admis dans GROUP BY, HAVING et ORDER BY de son bloc (Oracle 23ai),
+  // refusés dans WHERE, ON, START WITH / CONNECT BY et dans les sous-requêtes ; un nom de
+  // vraie colonne (table, table dérivée, WITH, LDD du texte) reste la colonne.
+  ["SELECT nomPil N FROM Pilote WHERE N = 'LEROY'", "ORA-00904"],
+  ["SELECT nomPil \"Nom\" FROM Pilote WHERE \"Nom\" = 'LEROY'", "ORA-00904"],
+  ["SELECT salaire * 2 AS double_sal FROM Pilote WHERE double_sal > 10000", "ORA-00904"],
+  ["SELECT nomPil N FROM Pilote WHERE UPPER(N) LIKE 'L%'", "ORA-00904"],
+  ["SELECT P.nomPil N FROM Pilote P JOIN Vol V ON N = 'LEROY'", "ORA-00904"],
+  ["SELECT nomPil N FROM Pilote P WHERE EXISTS (SELECT 1 FROM Vol V WHERE V.numPil = P.numPil AND N = 'LEROY')", "ORA-00904"],
+  ["SELECT nomPil N FROM Pilote WHERE salaire > 0 UNION SELECT nomAv FROM Avion WHERE N = 'X'", null],
+  ["SELECT adresse ville, COUNT(*) FROM Pilote GROUP BY ville", null],
+  ["SELECT adresse, COUNT(*) nb FROM Pilote GROUP BY adresse HAVING nb > 1", null],
+  ["SELECT adresse ville, COUNT(*) FROM Pilote GROUP BY adresse HAVING ville <> 'PARIS'", null],
+  ["SELECT adresse \"Ville\", COUNT(*) \"Nb\" FROM Pilote GROUP BY \"Ville\" HAVING \"Nb\" > 1", null],
+  ["SELECT nomPil N FROM Pilote ORDER BY N", null],
+  ["SELECT salaire nomPil FROM Pilote WHERE nomPil = 'LEROY'", null],
+  ["SELECT nomPil AS villeDep FROM Pilote WHERE villeDep = 'X'", "ORA-00904"],
+  ["SELECT nomPil villeDep FROM Pilote P WHERE EXISTS (SELECT 1 FROM Avion A WHERE villeDep = 'X')", "ORA-00904"],
+  ["SELECT nomPil villeDep FROM Vol V, Pilote P WHERE EXISTS (SELECT 1 FROM Avion A WHERE villeDep = 'X')", null],
+  ["SELECT P.nomPil villeDep FROM Pilote P JOIN Vol V ON villeDep = 'X'", null],
+  ["SELECT nomPil nom FROM Pilote WHERE nomPil = :nom", null],
+  ["SELECT P.nomPil numVol FROM Pilote P, Vol V WHERE P.numPil = V.numPil AND numVol = 1", null],
+  ["SELECT N FROM (SELECT nomPil N FROM Pilote) WHERE N = 'LEROY'", null],
+  ["SELECT N M FROM (SELECT nomPil N FROM Pilote) WHERE N = 'LEROY'", null],
+  ["WITH r (n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r WHERE n < 3) SELECT n FROM r", null],
+  ["WITH c AS (SELECT nomPil N FROM Pilote) SELECT N X FROM c WHERE N = 'LEROY'", null],
+  ["SELECT nomPil upper FROM Pilote WHERE UPPER(nomPil) = 'LEROY'", null],
+  ["SELECT nomPil N FROM Pilote WHERE nomPil = 'N'", null],
+  ["CREATE TABLE T2 (n INTEGER); SELECT 1 n FROM T2 WHERE n = 1", null],
+  ["CREATE VIEW V2 AS SELECT nomPil N FROM Pilote; SELECT 1 N FROM V2 WHERE N = 'X'", null],
   ["SELECT \"numPil\" FROM Pilote", "ORA-00904"],
   // Noms définis dans la requête même : valides avec leur casse exacte entre guillemets.
   ["WITH \"ora-01427 #1\" AS (SELECT a FROM t WHERE a=2) SELECT (SELECT a FROM \"ora-01427 #1\") x FROM dual", null],
@@ -435,13 +465,35 @@ CALLS.forEach((c, i) => {
   if (got === want) ok++;
   else { ko++; console.log(`✗ ${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) : ${got}, attendu ${want}`); }
 });
+// Colonnes de toutes les bases (docs/shared/data/*/schema.sql) : le contrôle des alias de
+// colonne hors de leur clause (WHERE, ON…) ne refuse jamais un nom de vraie colonne.
+const ALL_COLUMNS = JSON.parse(execFileSync("python3", ["-c", `
+import glob, json, sqlite3, sys
+sys.path.insert(0, 'scripts')
+from sqlite_compat import filter_schema
+out = {}
+for path in sorted(glob.glob('docs/shared/data/*/schema.sql')):
+    db = sqlite3.connect(':memory:')
+    try:
+        db.executescript(filter_schema(open(path).read()))
+    except sqlite3.Error:
+        continue
+    for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')"):
+        out.setdefault(name, set()).update(r[1] for r in db.execute(f'PRAGMA table_info("{name}")'))
+print(json.dumps({k: sorted(v) for k, v in out.items()}))
+`], { encoding: "utf8" }));
+// Base airbase des cas ciblés (Pilote, Vol, Avion), et t(a), u(b) des cas abstraits.
+const AIRBASE = {
+  Pilote: ["numPil", "nomPil", "adresse", "salaire"], Avion: ["numAv", "nomAv", "capacite", "localisation"],
+  Vol: ["numVol", "numPil", "numAv", "villeDep", "villeArr", "heureDep", "heureArr"], t: ["a", "b", "c"], u: ["b"],
+};
 corpus.forEach((sql) => {
-  const js = checkOracle(sql);
+  const js = checkOracle(sql, null, () => ALL_COLUMNS);
   if (js === null) ok++;
   else { ko++; console.log(`✗ refus d'une variante de corrigé acceptée par Oracle : ${js}\n  ${sql.slice(0, 120)}`); }
 });
 CHECKS.forEach(([sql, want]) => {
-  const js = checkOracle(sql);
+  const js = checkOracle(sql, null, () => AIRBASE);
   const problem = want === null ? (js !== null ? `refus à tort : ${js}` : null)
     : (!(js || "").startsWith(want) ? `${want} attendu, obtenu ${js}` : null);
   if (problem) { ko++; console.log(`✗ contrôle : ${sql.slice(0, 80)}\n  ${problem}`); }

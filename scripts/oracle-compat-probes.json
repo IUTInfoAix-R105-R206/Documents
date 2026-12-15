@@ -867,6 +867,61 @@
       "sql": "SELECT nomPil FROM Pilote WHERE numPil IN ((SELECT numPil \"Num\" FROM Vol)) ORDER BY \"Num\""
     },
     {
+      "id": "strict-alias-in-where",
+      "db": "airbase",
+      "sql": "SELECT nomPil N FROM Pilote WHERE N = 'LEROY'"
+    },
+    {
+      "id": "strict-quoted-alias-in-where",
+      "db": "airbase",
+      "sql": "SELECT nomPil \"Nom\" FROM Pilote WHERE \"Nom\" = 'LEROY'"
+    },
+    {
+      "id": "strict-alias-in-on",
+      "db": "airbase",
+      "sql": "SELECT P.nomPil N FROM Pilote P JOIN Vol V ON N = 'LEROY'"
+    },
+    {
+      "id": "strict-alias-in-correlated-where",
+      "db": "airbase",
+      "sql": "SELECT nomPil N FROM Pilote P WHERE EXISTS (SELECT 1 FROM Vol V WHERE V.numPil = P.numPil AND N = 'LEROY')"
+    },
+    {
+      "id": "strict-alias-in-where-expression",
+      "db": "airbase",
+      "sql": "SELECT salaire * 2 AS double_sal FROM Pilote WHERE double_sal > 10000"
+    },
+    {
+      "id": "strict-ok-alias-in-having",
+      "db": "airbase",
+      "sql": "SELECT adresse, COUNT(*) nb FROM Pilote GROUP BY adresse HAVING nb > 1"
+    },
+    {
+      "id": "strict-ok-alias-in-having-grouped",
+      "db": "airbase",
+      "sql": "SELECT adresse ville, COUNT(*) FROM Pilote GROUP BY adresse HAVING ville <> 'PARIS'"
+    },
+    {
+      "id": "strict-ok-alias-in-group-by",
+      "db": "airbase",
+      "sql": "SELECT adresse ville, COUNT(*) FROM Pilote GROUP BY ville"
+    },
+    {
+      "id": "strict-ok-alias-shadows-column",
+      "db": "airbase",
+      "sql": "SELECT salaire nomPil FROM Pilote WHERE nomPil = 'LEROY'"
+    },
+    {
+      "id": "strict-ok-alias-shadows-other-table-column",
+      "db": "airbase",
+      "sql": "SELECT P.nomPil numVol FROM Pilote P, Vol V WHERE P.numPil = V.numPil AND numVol = 1"
+    },
+    {
+      "id": "strict-ok-derived-column-in-where",
+      "db": "airbase",
+      "sql": "SELECT N M FROM (SELECT nomPil N FROM Pilote) WHERE N = 'LEROY'"
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"
