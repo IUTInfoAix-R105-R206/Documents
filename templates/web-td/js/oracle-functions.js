@@ -80,10 +80,10 @@ export const FUNCTIONS = {
   COSH: f(1, 1, "COSH(nombre)", ["COSH(0)", 1]),
   TANH: f(1, 1, "TANH(nombre)", ["TANH(0)", 0]),
   // Conversions et dates
-  TO_CHAR: f(1, 2, "TO_CHAR(valeur [, format])", ["TO_CHAR(12.5)", "12.5"], { target: "ORA_TO_CHAR", defaults: ["NULL"] }),
+  TO_CHAR: f(1, 2, "TO_CHAR(valeur [, format])", ["TO_CHAR(12.5)", "12.5"], { target: "ORA_TO_CHAR", defaults: ["NULL"], oracleMax: 3 }),
   TO_DATE: f(1, 2, "TO_DATE(texte [, format])",
-    ["TO_CHAR(TO_DATE('15/03/2024', 'DD/MM/YYYY'), 'YYYY-MM-DD')", "2024-03-15"], { target: "ORA_TO_DATE", defaults: ["NULL"] }),
-  TO_NUMBER: f(1, 1, "TO_NUMBER(texte)", ["TO_NUMBER('12.5')", 12.5], { target: "ORA_TO_NUMBER", defaults: [] }),
+    ["TO_CHAR(TO_DATE('15/03/2024', 'DD/MM/YYYY'), 'YYYY-MM-DD')", "2024-03-15"], { target: "ORA_TO_DATE", defaults: ["NULL"], oracleMax: 3 }),
+  TO_NUMBER: f(1, 1, "TO_NUMBER(texte)", ["TO_NUMBER('12.5')", 12.5], { target: "ORA_TO_NUMBER", defaults: [], oracleMax: 3 }),
   CAST: f(1, 1, "CAST(valeur AS type)", ["CAST('12' AS NUMBER)", 12]),
   EXTRACT: f(1, 1, "EXTRACT(YEAR FROM date)", ["EXTRACT(YEAR FROM DATE '2024-03-15')", 2024]),
   ADD_MONTHS: f(2, 2, "ADD_MONTHS(date, nombre de mois)",
@@ -127,6 +127,38 @@ export const FUNCTIONS = {
   REGEXP_COUNT: absent(2, 4, "REGEXP_COUNT(texte, motif […])"),
   NEXT_DAY: absent(2, 2, "NEXT_DAY(date, jour)"),
   TO_TIMESTAMP: absent(1, 2, "TO_TIMESTAMP(texte [, format])"),
+  BITAND: absent(2, 2, "BITAND(n1, n2)"),
+  REMAINDER: absent(2, 2, "REMAINDER(n1, n2)"),
+  NANVL: absent(2, 2, "NANVL(n1, n2)"),
+  LNNVL: absent(1, 1, "LNNVL(condition)"),
+  NUMTODSINTERVAL: absent(2, 2, "NUMTODSINTERVAL(n, unité)"),
+  NUMTOYMINTERVAL: absent(2, 2, "NUMTOYMINTERVAL(n, unité)"),
+  LENGTHB: absent(1, 1, "LENGTHB(texte)"),
+  SUBSTRB: absent(2, 3, "SUBSTRB(texte, début [, longueur])"),
+  TO_NCHAR: absent(1, 3, "TO_NCHAR(valeur [, format])"),
+  TO_CLOB: absent(1, 1, "TO_CLOB(valeur)"),
+  DUMP: absent(1, 4, "DUMP(expression)"),
+  VSIZE: absent(1, 1, "VSIZE(expression)"),
+  SYS_CONTEXT: absent(2, 3, "SYS_CONTEXT(espace, paramètre)"),
+  SYS_GUID: absent(0, 0, "SYS_GUID()"),
+  ROWIDTOCHAR: absent(1, 1, "ROWIDTOCHAR(rowid)"),
+  NEW_TIME: absent(3, 3, "NEW_TIME(date, fuseau1, fuseau2)"),
+  FROM_TZ: absent(2, 2, "FROM_TZ(horodatage, fuseau)"),
+  SYS_CONNECT_BY_PATH: absent(2, 2, "SYS_CONNECT_BY_PATH(colonne, séparateur)"),
+  CONNECT_BY_ROOT: absent(1, 1, "CONNECT_BY_ROOT colonne"),
+  JSON_VALUE: absent(2, 2, "JSON_VALUE(document, chemin)"),
+  JSON_QUERY: absent(2, 2, "JSON_QUERY(document, chemin)"),
+  JSON_OBJECT: absent(0, Infinity, "JSON_OBJECT(clé VALUE valeur, …)"),
+  JSON_ARRAY: absent(0, Infinity, "JSON_ARRAY(valeur, …)"),
+  JSON_TABLE: absent(2, Infinity, "JSON_TABLE(document, chemin COLUMNS (…))"),
+  XMLTABLE: absent(1, Infinity, "XMLTABLE(…)"),
+  CONTAINS: absent(2, 3, "CONTAINS(colonne, texte)"),
+  RATIO_TO_REPORT: absent(1, 1, "RATIO_TO_REPORT(valeur) OVER (…)"),
+  PERCENTILE_CONT: absent(1, 1, "PERCENTILE_CONT(fraction) WITHIN GROUP (ORDER BY …)", { kind: "agrégat" }),
+  PERCENTILE_DISC: absent(1, 1, "PERCENTILE_DISC(fraction) WITHIN GROUP (ORDER BY …)", { kind: "agrégat" }),
+  ANY_VALUE: absent(1, 1, "ANY_VALUE(expression)", { kind: "agrégat" }),
+  APPROX_COUNT_DISTINCT: absent(1, 1, "APPROX_COUNT_DISTINCT(expression)", { kind: "agrégat" }),
+  STATS_MODE: absent(1, 1, "STATS_MODE(expression)", { kind: "agrégat" }),
 };
 
 // Agrégats d'Oracle (contrôles GROUP BY, ORA-00934, ORA-00937), simulés ou non.
@@ -199,20 +231,26 @@ export function functionError(name, n, written = name.toUpperCase(), distinct = 
     const head = `ORA-00904: "${written}": invalid identifier`;
     if (OTHER_DBMS[up]) return `${head} - ${up} n'existe pas en Oracle : utilisez ${OTHER_DBMS[up]}.`;
     const near = closest(up, SIMULATED);
-    return near ? `${head} - ${up} n'est pas une fonction Oracle : vouliez-vous dire ${near} ?`
-      : `${head} - ${up} n'est pas une fonction Oracle.`;
+    return near ? `${head} - ${up} n'est pas une fonction courante d'Oracle : vouliez-vous dire ${near} ?`
+      : `${head} - ${up} n'est pas une fonction courante d'Oracle.`;
   }
   if (!fn.simulated) {
     return `${up} est une fonction Oracle que cette page ne simule pas : exécutez cette requête sous Oracle ` +
       "(Oracle Live SQL) ou écrivez-la autrement.";
   }
-  if (n !== null && (n < fn.min || n > fn.max)) return argumentsError(up, n, distinct);
+  // Forme qu'Oracle accepte mais que la page ne simule pas (TO_CHAR avec paramètre NLS…).
+  if (n !== null && n > fn.max && n <= (fn.oracleMax ?? fn.max)) {
+    return `${up} à ${n} arguments est une forme d'Oracle que cette page ne simule pas : elle connaît ` +
+      `${fn.usage}. Exécutez cette requête sous Oracle (Oracle Live SQL) ou écrivez-la autrement.`;
+  }
+  if (n !== null && (n < fn.min || n > (fn.oracleMax ?? fn.max))) return argumentsError(up, n, distinct);
   return null;
 }
 
 // ORA-00909 / 00938 / 00939 pour name appelée avec n arguments, avec sa forme.
 export function argumentsError(name, n, distinct = false) {
-  const { min, max, usage } = FUNCTIONS[name];
+  const { min, usage } = FUNCTIONS[name];
+  const max = FUNCTIONS[name].oracleMax ?? FUNCTIONS[name].max;   // bornes d'Oracle
   const code = min === max ? "ORA-00909: invalid number of arguments"
     : n < min ? "ORA-00938: not enough arguments for function" : "ORA-00939: too many arguments for function";
   if (name === "COUNT" && distinct && n > 1) {

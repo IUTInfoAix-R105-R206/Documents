@@ -53,7 +53,7 @@ for (const [call, fn, hint] of [["IFNULL(a, 1)", "IFNULL", "NVL"], ["GROUP_CONCA
 }
 for (const call of ["JULIANDAY('2024-01-01')", "TYPEOF(a)", "PRINTF('%d', a)", "ORA_NVL(a, 1)"]) {
   const got = last(T + `SELECT ${call} FROM T;`);
-  check(`${call} refusée`, typeof got === "string" && got.startsWith("ORA-00904:") && got.includes("n'est pas une fonction Oracle"), String(got));
+  check(`${call} refusée`, typeof got === "string" && got.startsWith("ORA-00904:") && got.includes("n'est pas une fonction courante d'Oracle"), String(got));
 }
 check("refus aussi sans ligne à lire", String(last(T + "SELECT IFNULL(a, 1) FROM T WHERE 1 = 0;")).startsWith("ORA-00904"));
 check("refus dans WHERE", String(last(T + "SELECT a FROM T WHERE IFNULL(a, 0) > 0;")).startsWith("ORA-00904"));
@@ -106,6 +106,30 @@ for (const sql of [
   "CREATE TABLE V (d INTERVAL DAY(2) TO SECOND(6), id NUMBER GENERATED ALWAYS AS IDENTITY (START WITH 1))",
 ]) check(`pas un appel : ${sql}`, checkOracle(sql) === null);
 check("appel après ON dans une jointure", String(checkOracle("SELECT 1 FROM T JOIN U ON IFNULL(T.a, 0) = U.a")).startsWith("ORA-00904"));
+// Relecture #101 : formes d'Oracle plus larges que la forme simulée, vraies fonctions Oracle
+// hors catalogue, constructions rares qui ne sont pas des appels.
+for (const sql of ["SELECT TO_NUMBER('12.5', '999.99') FROM T",
+  "SELECT TO_CHAR(a, '999', 'NLS_NUMERIC_CHARACTERS=,.') FROM T",
+  "SELECT TO_DATE('01/02/2024', 'DD/MM/YYYY', 'NLS_DATE_LANGUAGE=FRENCH') FROM T"]) {
+  const e = String(checkOracle(sql));
+  check(`forme d'Oracle non simulée : ${sql}`, e.includes("forme d'Oracle que cette page ne simule pas") && !e.startsWith("ORA-009"));
+}
+check("TO_NUMBER à 4 arguments : ORA-00939", String(checkOracle("SELECT TO_NUMBER('1', '9', 'x', 'y') FROM T")).startsWith("ORA-00939"));
+for (const name of ["BITAND(6, 3)", "NUMTODSINTERVAL(1, 'DAY')", "REMAINDER(7, 3)", "NANVL(1, 2)",
+  "LENGTHB('a')", "TO_NCHAR(1)", "DUMP(1)", "ANY_VALUE(a)", "APPROX_COUNT_DISTINCT(a)", "JSON_VALUE(a, '$.x')"]) {
+  check(`fonction Oracle non simulée : ${name}`, String(checkOracle(`SELECT ${name} FROM T`)).includes("ne simule pas"));
+}
+check("nom inconnu : pas d'affirmation trop forte",
+  String(checkOracle("SELECT FOOBARBAZ(a) FROM T")).includes("n'est pas une fonction courante d'Oracle."));
+check("SYS_CONNECT_BY_PATH : message des requêtes hiérarchiques",
+  !String(checkOracle("SELECT SYS_CONNECT_BY_PATH(a, '/') FROM T START WITH b IS NULL CONNECT BY PRIOR a = b")).includes("ORA-00904"));
+for (const sql of [
+  "CREATE TABLE V (a NUMBER) TABLESPACE users STORAGE (INITIAL 1M)",
+  "SELECT a FROM T START WITH b IS NULL CONNECT BY NOCYCLE (PRIOR a) = b",
+  "SELECT * FROM T t1 CROSS APPLY (SELECT 1 FROM DUAL) x",
+  "SELECT * FROM T SAMPLE (10)",
+  "CREATE TABLE V (c CHARACTER VARYING(10), r UROWID(10))",
+]) check(`pas un appel : ${sql}`, !/ORA-009(04|09|38|39)/.test(String(checkOracle(sql))));
 check("faute de frappe : suggestion", String(checkOracle("SELECT NVLL(a, 0) FROM T")).includes("vouliez-vous dire NVL"));
 check("COUNT(DISTINCT a, b) expliqué", String(checkOracle("SELECT COUNT(DISTINCT a, b) FROM T")).includes("COUNT(DISTINCT …) ne prend qu'une colonne"));
 
