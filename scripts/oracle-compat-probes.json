@@ -697,6 +697,16 @@
       "sql": "SELECT \"p\" FROM Pilote WHERE EXISTS (SELECT 1 FROM Vol \"p\" WHERE 1 = 1)"
     },
     {
+      "id": "strict-ok-quoted-in-extract",
+      "db": "airbase",
+      "sql": "SELECT EXTRACT(YEAR FROM \"d\") FROM (SELECT DATE '2020-01-01' AS \"d\" FROM DUAL)"
+    },
+    {
+      "id": "strict-ok-quoted-cte-after-join",
+      "db": "airbase",
+      "sql": "WITH \"Lyonnais\" AS (SELECT nomPil FROM Pilote WHERE adresse = 'LYON') SELECT P.nomPil, L.nomPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil, \"Lyonnais\" L WHERE V.numVol = 1"
+    },
+    {
       "id": "round-decimal",
       "db": "airbase",
       "sql": "SELECT ROUND(2.675, 2), ROUND(-2.5), ROUND(2.5), ROUND(1234.567, -2), ROUND(0.125, 2), ROUND(999.995, 2) FROM DUAL"

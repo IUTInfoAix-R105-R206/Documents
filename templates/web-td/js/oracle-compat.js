@@ -760,19 +760,29 @@ class Checker extends Rewriter {
       this.isOp(m, ";") || (this.t[m][0] === "id" && KEYWORDS.has(this.t[m][1].toUpperCase()));
     const role = new Array(n).fill("col");
     const defs = { rel: new Set(), col: new Set() };
-    // Clause courante à chaque niveau de parenthèses : FROM/JOIN ouvrent une liste de relations.
+    // Clause courante à chaque niveau de parenthèses : FROM/JOIN ouvrent une liste de relations,
+    // que reprend une virgule après la condition d'une jointure (ON, USING). Les arguments
+    // d'une fonction (FROM de EXTRACT, TRIM) n'ouvrent jamais de clause.
     const clause = ["other"];
+    const top = () => clause[clause.length - 1];
+    const set = (c) => { if (top() !== "call") clause[clause.length - 1] = c; };
     for (let m = 0; m < n; m++) {
-      if (this.isOp(m, "(")) { clause.push("other"); continue; }
+      if (this.isOp(m, "(")) {
+        const call = m > 0 && this.t[m - 1][0] === "id" && !KEYWORDS.has(this.t[m - 1][1].toUpperCase());
+        clause.push(call ? "call" : "other");
+        continue;
+      }
       if (this.isOp(m, ")")) { if (clause.length > 1) clause.pop(); continue; }
-      if (this.isWord(m, "FROM", "JOIN")) { clause[clause.length - 1] = "from"; continue; }
-      if (this.isWord(m, "SELECT", "WHERE", "ON", "USING", "GROUP", "HAVING", "ORDER", "CONNECT",
+      if (this.isWord(m, "FROM", "JOIN")) { set("from"); continue; }
+      if (this.isWord(m, "ON", "USING")) { set("join"); continue; }
+      if (this.isOp(m, ",") && top() === "join") { set("from"); continue; }
+      if (this.isWord(m, "SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT",
         "START", "UNION", "INTERSECT", "MINUS", "EXCEPT", "FETCH", "OFFSET", "SET", "VALUES")) {
-        clause[clause.length - 1] = "other";
+        set("other");
         continue;
       }
       if (!quoted(m)) continue;
-      const inFrom = clause[clause.length - 1] === "from";
+      const inFrom = top() === "from";
       if (this.isOp(m + 1, ".") || inFrom) role[m] = "rel";
       if (m > 0 && (this.isWord(m - 1, "AS") || (operandEnd(m - 1) && afterAlias(m + 1)))) {
         defs[inFrom ? "rel" : "col"].add(this.t[m][1]);

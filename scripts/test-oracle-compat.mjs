@@ -152,6 +152,10 @@ const CHECKS = [
   ["SELECT \"a\" FROM t WHERE EXISTS (SELECT 1 FROM u \"a\" WHERE 1=1)", "ORA-00904"],
   ["WITH \"a\" AS (SELECT 1 FROM dual) SELECT \"a\" FROM t", "ORA-00904"],
   ["SELECT \"Nom\".x FROM (SELECT nomPil \"Nom\" FROM Pilote)", "ORA-00904"],
+  ["SELECT EXTRACT(YEAR FROM \"d\") FROM (SELECT DATE '2020-01-01' AS \"d\" FROM dual)", null],
+  ["SELECT TRIM(LEADING '0' FROM \"n\") FROM (SELECT '007' \"n\" FROM dual)", null],
+  ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u ON t.a=u.b, \"cte\"", null],
+  ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u USING (a), \"cte\"", null],
 ];
 
 // [fonction, ...arguments] (SYSDATE exclue : non déterministe).
