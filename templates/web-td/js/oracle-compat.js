@@ -599,11 +599,11 @@ const ORA_00979 = (name, where) => `ORA-00979: "${name}": must appear in the GRO
 class Checker extends Rewriter {
   // Lecture du texte (query-reading.js), faite une fois : les jetons ne changent pas.
   reading() {
-    return (this.lecture ??= readQuery(this));
+    return (this.queryReading ??= readQuery(this));
   }
 
   // Requête SELECT dont le mot SELECT est en k.
-  select(k) {
+  selectAt(k) {
     return this.reading().selects.find((s) => s.k === k);
   }
 
@@ -739,24 +739,8 @@ class Checker extends Rewriter {
     return null;
   }
 
-  // Éléments du SELECT, sans leur alias : [début, fin, alias].
-  selectItems(a, b) {
-    if (this.isWord(a, "DISTINCT", "UNIQUE", "ALL")) a++;
-    return this.splitTop(a, b).map(([s, e]) => {
-      let alias = null;
-      if (e - s >= 3 && this.isWord(e - 2, "AS")) {
-        alias = this.t[e - 1][1].toUpperCase(); e -= 2;
-      } else if (e - s >= 2 && ["id", "qid"].includes(this.t[e - 1][0]) &&
-          !(this.t[e - 1][0] === "id" && KEYWORDS.has(this.t[e - 1][1].toUpperCase())) &&
-          !(this.t[e - 2][0] === "op" && this.t[e - 2][1] !== ")")) {
-        alias = this.t[e - 1][1].toUpperCase(); e -= 1;
-      }
-      return [s, e, alias];
-    });
-  }
-
   checkBlock(k) {
-    const sel = this.select(k);
+    const sel = this.selectAt(k);
     const frm = sel.region("FROM");
     if (frm) {
       let depth = 0;
@@ -1019,7 +1003,7 @@ class Checker extends Rewriter {
       const columns = [];
       for (const it of sel.from) {
         if (it.table === null || !isName(it.start)) continue;
-        const t = isName(it.table) ? it.table : it.start;  // schéma.table
+        const t = op(it.start + 1, ".") && isName(it.start + 2) ? it.start + 2 : it.start;  // schéma.table
         const cols = tableColumns.get(this.t[t][0] === "qid" ? name(t) : this.t[t][1]) ?? tableColumns.get(name(t));
         if (cols) columns.push(cols);
       }
@@ -1174,7 +1158,7 @@ class Checker extends Rewriter {
         }
       }
       if (!this.isWord(k, "SELECT")) continue;
-      const sel = this.select(k);
+      const sel = this.selectAt(k);
       // Alias de colonne : « expr AS mot » ou « expr mot », mot en dernier dans l'élément.
       let a = k + 1;
       if (this.isWord(a, "DISTINCT", "UNIQUE", "ALL")) a++;

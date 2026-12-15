@@ -180,6 +180,7 @@ const CHECKS = [
   ["SELECT * FROM Pilote P JOIN Vol level ON P.numPil = level.numPil", "ORA-02000"],
   ["SELECT * FROM Pilote P LEFT JOIN (SELECT numPil FROM Vol) rows ON P.numPil = rows.numPil", "ORA-02000"],
   ["SELECT * FROM (SELECT nomPil FROM Pilote) session", "ORA-03048"],
+  ["SELECT nomPil FROM a.b.c session", "ORA-03048"],
   ["SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil FROM Vol rows)", "ORA-00907"],
   ["SELECT nomPil FROM Pilote WHERE EXISTS (SELECT 1 FROM Vol rows)", "ORA-00907"],
   ["CREATE VIEW V AS SELECT nomPil FROM Pilote WITH READ ONLY", null],

@@ -124,5 +124,12 @@ const at = (q, text, nth = 0) => {
   check("parenthèse non fermée : fin de la liste", readQuery("SELECT a FROM (SELECT b").relations.length === 0);
 }
 
+{
+  // Nom en plusieurs parties : la relation va jusqu'à la dernière, l'alias la suit.
+  const q = readQuery("SELECT x FROM a.b.c d");
+  const [it] = q.selects[0].from;
+  check("a.b.c : table c, alias d", q.tokens[it.table][1] === "c" && q.tokens[it.schema][1] === "b" && q.tokens[it.alias][1] === "d");
+}
+
 console.log(`${ko ? "✗" : "✓"} ${ok}/${ok + ko} - lecture d'une requête`);
 process.exit(ko ? 1 : 0);

@@ -40,16 +40,18 @@ const OTHER_CLAUSES = ["SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "CONNECT",
 //   region(nom, saut = 1) ([début, fin[ d'une clause, null si absente), items ([début, fin,
 //   alias] des éléments du SELECT, alias en majuscules ou null, hors de [début, fin[),
 //   from ([{ start, schema, table, open, after, alias }] : relations du FROM au premier
-//   niveau, après FROM, une virgule ou JOIN ; table et schema : positions du nom, null pour
-//   une table dérivée dont open est la « ( » ; after : position qui suit la relation ;
-//   alias : after si c'est un nom qui n'est pas un mot clé, null sinon), ons ([début, fin[ des
-//   conditions ON des jointures) } ;
+//   niveau, après FROM, une virgule ou JOIN ; table : position de la dernière partie du nom
+//   (c dans a.b.c), schema : celle de la partie qui la précède, null pour un nom simple ;
+//   table et schema null pour une table dérivée dont open est la « ( » ; after : position
+//   qui suit la relation (dernière partie du nom ou « ) ») ; alias : after si c'est un nom
+//   qui n'est pas un mot clé, null sinon), ons ([début, fin[ des conditions ON des
+//   jointures) } ; calculées à la première demande ;
 // - selectOf(k) : la requête SELECT la plus intérieure qui contient k (mot SELECT exclu), null ;
 // - relations : [{ start, schema, table, open, close, alias }], relations nommées après FROM, JOIN,
 //   INTO et UPDATE, à tout niveau, dans l'ordre de ces mots puis des virgules qui les
 //   suivent ; lecture tolérante, celle des explications d'erreurs : AS admis devant l'alias,
 //   la liste s'arrête au premier élément qui n'est ni un nom ni une parenthèse fermée ;
-//   table dérivée : open et close (ses parenthèses), table null.
+//   table dérivée : open et close (ses parenthèses), table null ; calculées à la première demande.
 export function readQuery(source) {
   const rw = typeof source === "string" ? new Rewriter(source) : source;
   const t = rw.t;
@@ -143,14 +145,20 @@ export function readQuery(source) {
   }
   statements.forEach((s, i) => { s.end = i + 1 < statements.length ? statements[i + 1].start - 1 : n; });
 
-  const selects = [];
-  const selectAt = new Array(n).fill(null);
-  for (let k = 0; k < n; k++) {
-    if (!rw.isWord(k, "SELECT")) continue;
-    const sel = readSelect(rw, k);
-    selects.push(sel);
-    for (let m = k + 1; m < sel.end; m++) selectAt[m] = sel;
-  }
+  // Requêtes SELECT et relations : lues à la première demande (les explications d'erreurs ne
+  // veulent que les relations).
+  let selects = null, selectAt = null, relations = null;
+  const readSelects = () => {
+    if (selects !== null) return;
+    selects = [];
+    selectAt = new Array(n).fill(null);
+    for (let k = 0; k < n; k++) {
+      if (!rw.isWord(k, "SELECT")) continue;
+      const sel = readSelect(rw, k);
+      selects.push(sel);
+      for (let m = k + 1; m < sel.end; m++) selectAt[m] = sel;
+    }
+  };
 
   return {
     tokens: t,
@@ -162,12 +170,14 @@ export function readQuery(source) {
     clauseAt: (k) => clause[k],
     ctes,
     afterSetOp: (k) => afterSet[k],
-    selects,
-    selectOf: (k) => selectAt[k] ?? null,
-    relations: readRelations(rw),
+    get selects() { readSelects(); return selects; },
+    selectOf: (k) => { readSelects(); return selectAt[k] ?? null; },
+    get relations() { return (relations ??= readRelations(rw)); },
   };
 }
 
+// Relations nommées après FROM, JOIN, INTO et UPDATE (voir relations ci-dessus) : la lecture
+// tolérante des explications d'erreurs, qui suit un texte souvent erroné.
 function readRelations(rw) {
   const t = rw.t;
   const word = (k) => (k >= 0 && k < t.length && t[k][0] === "id" ? t[k][1].toUpperCase() : null);
@@ -259,8 +269,8 @@ function readSelect(rw, k) {
       if (depth === 0 && (m === frm[0] || rw.isOp(m - 1, ",") || rw.isWord(m - 1, "JOIN"))) {
         const item = { start: m, schema: null, table: null, open: null, after: null, alias: null };
         if (isName(m)) {
-          if (rw.isOp(m + 1, ".") && isName(m + 2)) { item.schema = m; item.table = m + 2; }
-          else item.table = m;
+          item.table = m;                                   // [schéma.]table, ou a.b.c
+          while (rw.isOp(item.table + 1, ".") && isName(item.table + 2)) { item.schema = item.table; item.table += 2; }
           item.after = item.table + 1;
         } else if (rw.isOp(m, "(")) {
           item.open = m;
