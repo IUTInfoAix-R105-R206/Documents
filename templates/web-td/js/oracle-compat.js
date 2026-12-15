@@ -626,8 +626,6 @@ const CONSTANTS = new Set(`
   NULL TRUE FALSE SYSDATE SYSTIMESTAMP CURRENT_DATE CURRENT_TIMESTAMP USER LEVEL ROWNUM
   LEADING TRAILING BOTH INTERVAL
 `.split(/\s+/).filter(Boolean));
-const CLAUSES = ["FROM", "WHERE", "GROUP", "HAVING", "ORDER", "FETCH", "OFFSET", "LIMIT", "WINDOW",
-  "CONNECT", "START"];
 const ORA_00979 = (name, where) => `ORA-00979: "${name}": must appear in the GROUP BY clause or be used in an ` +
   `aggregate function - ${where}`;
 
@@ -646,43 +644,6 @@ class Checker extends Rewriter {
     let s = "";
     for (let m = a; m < b; m++) s += this.t[m][0] === "str" ? this.t[m][1] : this.t[m][1].toUpperCase();
     return s;
-  }
-
-  blockEnd(k) {
-    let depth = 0, m = k + 1;
-    while (m < this.t.length) {
-      if (this.isOp(m, "(")) depth++;
-      else if (this.isOp(m, ")")) {
-        if (depth === 0) break;
-        depth--;
-      } else if (depth === 0 && (this.isOp(m, ";") || this.isWord(m, "UNION", "INTERSECT", "EXCEPT", "MINUS"))) {
-        break;
-      }
-      m++;
-    }
-    return m;
-  }
-
-  clauses(k, end) {
-    const pos = {};
-    let depth = 0;
-    for (let m = k + 1; m < end; m++) {
-      if (this.isOp(m, "(")) depth++;
-      else if (this.isOp(m, ")")) depth--;
-      else if (depth === 0 && this.t[m][0] === "id") {
-        const up = this.t[m][1].toUpperCase();
-        if (CLAUSES.includes(up) && !(up in pos) && (!["GROUP", "ORDER"].includes(up) || this.isWord(m + 1, "BY"))) {
-          pos[up] = m;
-        }
-      }
-    }
-    return pos;
-  }
-
-  region(pos, name, end, skip = 1) {
-    if (!(name in pos)) return null;
-    const after = Object.values(pos).filter((p) => p > pos[name]);
-    return [pos[name] + skip, after.length ? Math.min(...after) : end];
   }
 
   isSubquery(m) {
@@ -1356,9 +1317,8 @@ export function checkOracle(sql, known = null, schema = null) {
 // Le WHERE d'origine s'applique après la construction de la hiérarchie, comme sous Oracle.
 
 class Hierarchy extends Checker {
-  isHierarchical(k, end) {
-    const pos = this.clauses(k, end);
-    return "CONNECT" in pos && this.isWord(pos.CONNECT + 1, "BY");
+  isHierarchical(sel) {
+    return "CONNECT" in sel.clauses && this.isWord(sel.clauses.CONNECT + 1, "BY");
   }
 
   text(a, b) {
@@ -1420,15 +1380,10 @@ class Hierarchy extends Checker {
     return out;
   }
 
-  translateBlock(k, end, n) {
-    const pos = this.clauses(k, end);
+  translateBlock(sel, n) {
+    const { k, end, clauses: pos, region: part } = sel;
     if (!("FROM" in pos) || "GROUP" in pos || "HAVING" in pos) return null;
     if ("START" in pos && !this.isWord(pos.START + 1, "WITH")) return null;
-    const part = (name, skip) => {
-      if (!(name in pos)) return null;
-      const after = Object.values(pos).filter((p) => p > pos[name]);
-      return [pos[name] + skip, after.length ? Math.min(...after) : end];
-    };
     const [fa, fb] = part("FROM", 1);
     let table, alias;
     if (fb - fa === 1 && this.t[fa][0] === "id") {
@@ -1472,24 +1427,20 @@ class Hierarchy extends Checker {
     // précédé d'un WITH de premier niveau → encapsulé dans une sous-requête.
     const compound = this.isWord(end, ...SET_OPS) || (k > 0 && this.isWord(k - 1, ...SET_OPS)) ||
       (k > 1 && this.isWord(k - 1, "ALL") && this.isWord(k - 2, "UNION"));
-    let depth = 0, stmt = k;
-    while (stmt > 0 && !this.isOp(stmt - 1, ";")) stmt--;
+    const q = this.reading();
+    const stmt = q.statements[q.statementOf(k)].start;
+    let depth = 0;
     for (let m = stmt; m < k; m++) depth += (this.isOp(m, "(") ? 1 : 0) - (this.isOp(m, ")") ? 1 : 0);
     if (compound || (depth === 0 && this.isWord(stmt, "WITH"))) return `SELECT * FROM (${cte} ${final})`;
     return `${cte} ${final}`;
   }
 
   rewriteOne(n) {
-    const blocks = [];
-    for (let k = 0; k < this.t.length; k++) {
-      if (this.isWord(k, "SELECT")) {
-        const e = this.blockEnd(k);
-        if (this.isHierarchical(k, e)) blocks.push([k, e]);
-      }
-    }
-    for (const [k, end] of blocks) {
-      if (blocks.some(([k2]) => k < k2 && k2 < end)) continue;   // du plus imbriqué vers l'extérieur
-      const text = this.translateBlock(k, end, n);
+    const blocks = this.reading().selects.filter((sel) => this.isHierarchical(sel));
+    for (const sel of blocks) {
+      const { k, end } = sel;
+      if (blocks.some((b) => k < b.k && b.k < end)) continue;   // du plus imbriqué vers l'extérieur
+      const text = this.translateBlock(sel, n);
       if (text !== null) return this.src.slice(0, this.t[k][2]) + text + this.src.slice(this.t[end - 1][3]);
     }
     return null;
@@ -1899,16 +1850,14 @@ class Headers extends Checker {
 
   // Éléments du SELECT au jeton k : [[début, fin], …] et position de la fin de la liste.
   items(k) {
-    const end = this.blockEnd(k);
-    const pos = this.clauses(k, end);
-    const stop = Object.keys(pos).length ? Math.min(...Object.values(pos)) : end;
+    const sel = this.selectAt(k);
+    const stop = sel.first;
     let a = k + 1;
     if (this.isWord(a, "DISTINCT", "UNIQUE", "ALL")) a++;
     if (a >= stop) return null;
     const items = this.splitTop(a, stop);
     if (items.some(([s, e]) => s >= e)) return null;
-    const from = "FROM" in pos ? this.region(pos, "FROM", end) : null;
-    return { items, from };
+    return { items, from: sel.region("FROM") };
   }
 
   isStar([s, e]) {
