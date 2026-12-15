@@ -155,11 +155,15 @@ export function statementNode(text) {
   const root = el("div", { class: "q-statement" });
   for (const b of statementBlocks(text)) {
     if (b.type === "text") { root.appendChild(inlineCode(el("p"), b.text)); continue; }
+    // <figure> + <figcaption> plutôt que <caption> : la légende n'est pas bornée à la largeur
+    // (souvent étroite) du tableau.
     const table = el("table", { class: "result-table statement-table" });
-    if (b.caption) table.appendChild(inlineCode(el("caption"), b.caption));
     table.appendChild(el("thead", {}, [el("tr", {}, b.header.map((c) => inlineCode(el("th"), c)))]));
     table.appendChild(el("tbody", {}, b.rows.map((r) => el("tr", {}, r.map((c) => inlineCode(el("td"), c))))));
-    root.appendChild(table);
+    const figure = el("figure", { class: "statement-figure" });
+    if (b.caption) figure.appendChild(inlineCode(el("figcaption"), b.caption));
+    figure.appendChild(table);
+    root.appendChild(figure);
   }
   return root;
 }
