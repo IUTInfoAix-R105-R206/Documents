@@ -386,6 +386,20 @@ check("FROM Client U -> UNION", has("SELECT * FROM Client U", "UNION"));
 check("FROM Client M -> MINUS", has("SELECT * FROM Client M", "MINUS"));
 check("ON … valeur W -> WHERE", has("SELECT * FROM Client c JOIN Voyage v ON c.numCl = 1 W", "WHERE"));
 check("ON … valeur J -> JOIN", has("SELECT * FROM Client c JOIN Voyage v ON c.numCl = 1 J", "JOIN"));
+// ── Agrégats : interdits dans WHERE et ON (ORA-00934), proposés dans SELECT, HAVING, ORDER BY ──
+const AGG = ["COUNT", "SUM", "AVG", "MIN", "MAX"];
+const lbl = (t) => labels(suggest("sql", t, SCHEMA, true));
+check("WHERE -> pas d'agrégat", !AGG.some((f) => lbl("SELECT * FROM Client WHERE ").includes(f)));
+check("WHERE -> fonctions de ligne", ["UPPER", "SUBSTR", "ROUND"].every((f) => lbl("SELECT * FROM Client WHERE ").includes(f)));
+check("WHERE … AND -> pas d'agrégat", !lbl("SELECT * FROM Client WHERE numCl = 1 AND ").includes("COUNT"));
+check("ON -> pas d'agrégat", !lbl("SELECT * FROM Client c JOIN Voyage v ON ").includes("MAX"));
+check("HAVING -> agrégats", AGG.every((f) => lbl("SELECT ville FROM Client GROUP BY ville HAVING ").includes(f)));
+check("SELECT -> agrégats", lbl("SELECT ").includes("COUNT"));
+check("ORDER BY -> agrégats", lbl("SELECT ville FROM Client GROUP BY ville ORDER BY ").includes("COUNT"));
+check("sous-requête du WHERE : son SELECT propose les agrégats",
+  lbl("SELECT * FROM Voyage WHERE idV > (SELECT ").includes("AVG"));
+check("WHERE : COUNT(*) reste reconnu comme opérande",
+  lbl("SELECT * FROM Client WHERE COUNT(*) ").includes("="));
 check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", SCHEMA)).includes("NOM"));
 
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);
