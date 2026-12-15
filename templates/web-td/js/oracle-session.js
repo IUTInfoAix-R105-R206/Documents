@@ -32,7 +32,7 @@
 //   session.close();
 
 import {
-  ORACLE_SETUP_SQL, Rewriter, oracleHeaders, sqliteColumns, TOKEN_RE, checkOracle, registerOracleFunctions, translateOracle,
+  KEYWORDS, ORACLE_SETUP_SQL, Rewriter, oracleHeaders, sqliteColumns, TOKEN_RE, checkOracle, registerOracleFunctions, translateOracle,
   scalarHeader,
 } from "./oracle-compat.js";
 import { canonCell } from "./canon.js";
@@ -706,7 +706,10 @@ export class Session {
         for (let k = 0; k < r.t.length; k++) {
           const [kind, tok] = r.t[k];
           if (r.isOp(k, "(")) {
-            clause.push(k > 0 && r.t[k - 1][0] === "id" && !r.isWord(k - 1, "FROM", "JOIN", "IN", "EXISTS", "AS", "ANY", "ALL", "SOME", "INTO", "VALUES") ? "call" : "other");
+            // Appel de fonction : « ( » après un nom qui n'est pas un mot-clé, sauf une sous-requête.
+            const call = k > 0 && r.t[k - 1][0] === "id" && !KEYWORDS.has(r.t[k - 1][1].toUpperCase()) &&
+              !r.isWord(k + 1, "SELECT", "WITH");
+            clause.push(call ? "call" : "other");
           } else if (r.isOp(k, ")")) {
             if (clause.length > 1) clause.pop();
           } else if (r.isWord(k, "FROM", "JOIN")) {
@@ -796,8 +799,11 @@ export class Session {
       action();
       this.refreshDictionary();
       this.sql("COMMIT");
+      // Seuls les noms créés (table, vue et leurs colonnes) : pas un alias ou un WITH du corps.
+      const names = new Set([...this.tables, ...this.views].flatMap((o) => [o.name, ...o.cols.map((c) => c.name)]));
       for (const [kind, text] of created?.t ?? []) {
-        if (kind === "qid" && text.startsWith('"') && text.slice(1, -1) !== text.slice(1, -1).toUpperCase()) this.quoted.add(text);
+        const inner = text.slice(1, -1);
+        if (kind === "qid" && text.startsWith('"') && inner !== inner.toUpperCase() && names.has(inner)) this.quoted.add(text);
       }
     } catch (e) {
       this.sql("ROLLBACK");
