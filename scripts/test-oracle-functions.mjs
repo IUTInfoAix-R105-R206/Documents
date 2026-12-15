@@ -1,0 +1,123 @@
+// test-oracle-functions.mjs - le catalogue des fonctions Oracle (templates/web-td/js/oracle-functions.js)
+// et ses lecteurs : contrôle strict, traduction, explications, autocomplétion, coloration.
+// Chaque fonction simulée s'exécute sur sql.js avec son exemple et doit rendre la valeur
+// qu'Oracle rend : le jour où une mise à jour de sql.js retire une fonction, ce test le dit.
+//   node scripts/test-oracle-functions.mjs
+import { createRequire } from "node:module";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { FUNCTIONS, AGGREGATES as CATALOG_AGGREGATES } from "../templates/web-td/js/oracle-functions.js";
+import { checkOracle, AGGREGATES } from "../templates/web-td/js/oracle-compat.js";
+import { Session } from "../templates/web-td/js/oracle-session.js";
+import { suggest } from "../templates/web-td/js/autocomplete.js";
+import { highlightSQL } from "../templates/web-td/js/highlight.js";
+
+// sql.js annonce le retrait de ses anciennes fonctions d'extension : ce test le verrait.
+const warn = console.warn, log = console.log;
+const quiet = (out) => (...a) => { if (!String(a[0]).startsWith("sql.js: legacy function")) out(...a); };
+console.warn = quiet(warn); console.log = quiet(log);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
+const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
+
+let n = 0, failed = 0;
+function check(name, ok, detail = "") {
+  n++;
+  if (!ok) { failed++; console.error(`✗ ${name}${detail ? " : " + detail : ""}`); }
+}
+const T = "CREATE TABLE T (a NUMBER, b VARCHAR2(10)); INSERT INTO T VALUES (1, 'x'); INSERT INTO T VALUES (2, 'y');\n";
+function last(sql) {
+  const out = new Session(SQL).run(sql).at(-1);
+  return out.error ?? out.rows;
+}
+const same = (got, want) => typeof want === "number"
+  ? typeof got === "number" && Math.abs(got - want) < 1e-9 : got === want;
+
+// ── Fonctions simulées : chacune rend la valeur d'Oracle ─────────────────────
+const simulated = Object.entries(FUNCTIONS).filter(([, f]) => f.simulated);
+check("au moins 60 fonctions simulées", simulated.length >= 60, String(simulated.length));
+for (const [name, f] of simulated) {
+  check(`${name} : exemple et valeur Oracle`, Array.isArray(f.example) && f.example.length === 2);
+  if (!Array.isArray(f.example)) continue;
+  const [call, want] = f.example;
+  const got = last(`SELECT ${call} FROM DUAL;`);
+  check(`${name} : ${call} = ${JSON.stringify(want)}`, Array.isArray(got) && same(got[0][0], want), JSON.stringify(got));
+  check(`${name} : nombre d'arguments`, Number.isInteger(f.min) && f.max >= f.min && typeof f.usage === "string");
+}
+
+// ── Fonctions d'autres SGBD : refusées comme par Oracle, avec l'équivalent ───
+for (const [call, fn, hint] of [["IFNULL(a, 1)", "IFNULL", "NVL"], ["GROUP_CONCAT(b)", "GROUP_CONCAT", "LISTAGG"],
+  ["IIF(a > 1, 'o', 'n')", "IIF", "CASE"], ["SUBSTRING(b, 1, 1)", "SUBSTRING", "SUBSTR"], ["STRFTIME('%Y', 'now')", "STRFTIME", "TO_CHAR"]]) {
+  const got = last(T + `SELECT ${call} FROM T;`);
+  check(`${fn} refusée`, typeof got === "string" && got.startsWith(`ORA-00904: "${fn}": invalid identifier`) && got.includes(hint), String(got));
+}
+for (const call of ["JULIANDAY('2024-01-01')", "TYPEOF(a)", "PRINTF('%d', a)", "ORA_NVL(a, 1)"]) {
+  const got = last(T + `SELECT ${call} FROM T;`);
+  check(`${call} refusée`, typeof got === "string" && got.startsWith("ORA-00904:") && got.includes("n'est pas une fonction Oracle"), String(got));
+}
+check("refus aussi sans ligne à lire", String(last(T + "SELECT IFNULL(a, 1) FROM T WHERE 1 = 0;")).startsWith("ORA-00904"));
+check("refus dans WHERE", String(last(T + "SELECT a FROM T WHERE IFNULL(a, 0) > 0;")).startsWith("ORA-00904"));
+check("refus dans une sous-requête", String(last(T + "SELECT a FROM T WHERE a IN (SELECT IFNULL(a, 0) FROM T);")).startsWith("ORA-00904"));
+check("contrôle strict seul (checkOracle)", String(checkOracle("SELECT IFNULL(a, 1) FROM T")).startsWith("ORA-00904"));
+
+// ── Fonctions Oracle non simulées : dites telles ─────────────────────────────
+for (const fn of ["STDDEV", "CHR", "ASCII", "TRANSLATE", "SOUNDEX"]) {
+  check(`${fn} au catalogue, non simulée`, FUNCTIONS[fn] && !FUNCTIONS[fn].simulated);
+  const got = last(T + `SELECT ${fn}(a) FROM T;`);
+  check(`${fn} : non simulée`, typeof got === "string" && got.includes(`${fn} est une fonction Oracle`) && got.includes("ne simule pas"), String(got));
+}
+
+// ── Nombre d'arguments, contrôlé avant l'exécution ───────────────────────────
+for (const [call, code] of [["LOG(100)", "ORA-00909"], ["CONCAT(b, b, b)", "ORA-00909"], ["NVL(a)", "ORA-00909"],
+  ["SUBSTR(b)", "ORA-00938"], ["ROUND(a, 1, 2)", "ORA-00939"], ["RANK(a) OVER (ORDER BY a)", "ORA-00909"]]) {
+  const got = last(T + `SELECT ${call} FROM T;`);
+  check(`${call} : ${code}`, typeof got === "string" && got.startsWith(code), String(got));
+}
+check("REPLACE à deux arguments", JSON.stringify(last("SELECT REPLACE('abc', 'b') FROM DUAL;")) === '[["ac"]]',
+  JSON.stringify(last("SELECT REPLACE('abc', 'b') FROM DUAL;")));
+
+// ── Ce qui ressemble à un appel sans en être un ──────────────────────────────
+for (const script of [
+  "CREATE TABLE U (a NUMBER(5), b VARCHAR2(10) CHECK (UPPER(b) = b), c CHAR(2), PRIMARY KEY (a), UNIQUE (b));",
+  "CREATE TABLE U (a NUMBER(5) PRIMARY KEY); INSERT INTO U (a) VALUES (1);",
+  "CREATE TABLE U (a NUMBER PRIMARY KEY); CREATE TABLE V (b NUMBER REFERENCES U (a));",
+  "CREATE TABLE U (a NUMBER); ALTER TABLE U MODIFY (a NUMBER(4)); ALTER TABLE U ADD (b DATE);",
+  "CREATE VIEW W (x, y) AS SELECT a, b FROM T;",
+  "WITH w (x) AS (SELECT a FROM T), v (y) AS (SELECT x FROM w) SELECT y FROM v;",
+  "SELECT COUNT(DISTINCT a) AS n, NVL(MAX(a), 0) AS m FROM T;",
+  "SELECT a FROM T WHERE EXISTS (SELECT 1 FROM T u WHERE u.a = T.a) AND a IN (1, 2);",
+  "SELECT a, RANK() OVER (PARTITION BY b ORDER BY a) FROM T;",
+  "SELECT CAST(a AS NUMBER(5, 2)), EXTRACT(YEAR FROM DATE '2024-01-01') FROM T;",
+  "SELECT a FROM T t1 JOIN T t2 USING (a);",
+]) {
+  const got = new Session(SQL).run(T + script).find((r) => r.error);
+  check(`pas un appel : ${script}`, !got, got && got.error);
+}
+
+check("pas un appel : CREATE INDEX i ON U (a)", checkOracle("CREATE INDEX i ON U (a)") === null);
+check("pas un appel : CREATE UNIQUE INDEX i ON U (a, b)", checkOracle("CREATE UNIQUE INDEX i ON U (a, b)") === null);
+for (const sql of [
+  "SELECT CASE (SELECT b FROM U) WHEN 1 THEN 2 END FROM T",
+  "SELECT a, b, SUM(a) FROM T GROUP BY ROLLUP (a, b)",
+  "SELECT a, b, SUM(a) FROM T GROUP BY CUBE (a, b)",
+  "SELECT a, b, SUM(a) FROM T GROUP BY GROUPING SETS ((a), (b))",
+  "WITH RECURSIVE r (n) AS (SELECT 1 FROM T) SELECT n FROM r",
+  "SELECT INTERVAL '1' DAY(2) FROM T",
+  "CREATE TABLE V (d INTERVAL DAY(2) TO SECOND(6), id NUMBER GENERATED ALWAYS AS IDENTITY (START WITH 1))",
+]) check(`pas un appel : ${sql}`, checkOracle(sql) === null);
+check("appel après ON dans une jointure", String(checkOracle("SELECT 1 FROM T JOIN U ON IFNULL(T.a, 0) = U.a")).startsWith("ORA-00904"));
+check("faute de frappe : suggestion", String(checkOracle("SELECT NVLL(a, 0) FROM T")).includes("vouliez-vous dire NVL"));
+check("COUNT(DISTINCT a, b) expliqué", String(checkOracle("SELECT COUNT(DISTINCT a, b) FROM T")).includes("COUNT(DISTINCT …) ne prend qu'une colonne"));
+
+// ── Lecteurs du catalogue ────────────────────────────────────────────────────
+check("AGGREGATES vient du catalogue", AGGREGATES === CATALOG_AGGREGATES && AGGREGATES.has("COUNT") && AGGREGATES.has("STDDEV"));
+const labels = (text) => suggest("sql", text, { T: ["A", "B"] }, true).items.map((i) => i.label);
+for (const [text, fn] of [["SELECT NV", "NVL"], ["SELECT TO_", "TO_CHAR"], ["SELECT TO_", "TO_DATE"], ["SELECT ADD", "ADD_MONTHS"]]) {
+  check(`autocomplétion : ${text} → ${fn}`, labels(text).includes(fn), labels(text).join(" "));
+}
+check("autocomplétion : pas IFNULL", !labels("SELECT IF").includes("IFNULL"));
+check("autocomplétion : pas de RANK dans WHERE", !labels("SELECT a FROM T WHERE RA").includes("RANK"));
+check("coloration : NVL est une fonction", highlightSQL("SELECT NVL(a, 0) FROM T").includes('<span class="tok-function">NVL</span>'));
+
+console.log(failed ? `${n - failed}/${n} vérifications réussies` : `✓ ${n} vérifications réussies`);
+process.exit(failed ? 1 : 0);
