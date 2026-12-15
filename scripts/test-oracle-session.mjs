@@ -10,6 +10,7 @@
 //   node scripts/test-oracle-session.mjs --update
 //   node scripts/test-oracle-session.mjs
 import { Session, splitScript, DICTIONARY } from "../templates/web-td/js/oracle-session.js";
+import { sqliteColumns } from "../templates/web-td/js/oracle-compat.js";
 import { canonCell } from "../templates/web-td/js/canon.js";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
@@ -164,6 +165,18 @@ const HEADERS = [
     else { fail++; console.log(`  ✗ en-têtes de « ${sql} »\n      obtenus  ${JSON.stringify(r.cols ?? r.error)}\n      attendus ${JSON.stringify(want)}`); }
   }
   session.close();
+}
+// Colonnes d'une table d'un schéma chargé (pages) : seule une DÉCLARATION entre guillemets
+// garde sa casse, pas un nom homonyme cité dans une contrainte ou un REFERENCES.
+{
+  const db = new SQL.Database();
+  db.run('CREATE TABLE P ("MiXeD" INTEGER PRIMARY KEY); CREATE TABLE TCON (a INTEGER, mixed INTEGER REFERENCES P ("MiXeD"), ' +
+    '"b" INTEGER, CONSTRAINT "a" CHECK (a > 0))');
+  const got = sqliteColumns(db)("TCON");
+  const want = ["A", "MIXED", "b"];
+  if (JSON.stringify(got) === JSON.stringify(want)) pass++;
+  else { fail++; console.log(`  ✗ colonnes de TCON : ${JSON.stringify(got)}, attendues ${JSON.stringify(want)}`); }
+  db.close();
 }
 
 console.log(`${pass}/${pass + fail} OK - session Oracle simulée : ${jobs.length} scénarios`);

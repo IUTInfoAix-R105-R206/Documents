@@ -1409,7 +1409,13 @@ export function sqliteColumns(db, { quoted = true } = {}) {
       const heads = r.isWord(k, "AS") ? r.query(k + 1) : null;
       return heads && heads.length === names.length ? heads : upper;
     }
-    const kept = new Set(r.t.filter(([kind]) => kind === "qid").map(([, t]) => unquoteId(t)));
+    // Colonnes déclarées entre guillemets : premier jeton de chaque élément de la liste
+    // (pas une contrainte, ni un nom cité dans CHECK ou REFERENCES).
+    const open = r.t.findIndex(([kind, t]) => kind === "op" && t === "(");
+    const close = open < 0 ? null : r.matchParen(open, r.t.length);
+    const kept = new Set(close === null ? [] : r.splitTop(open + 1, close)
+      .filter(([x, y]) => y > x && r.t[x][0] === "qid")
+      .map(([x]) => unquoteId(r.t[x][1])));
     return names.map((n, i) => (kept.has(n) ? n : upper[i]));
   };
   return (name) => columnsOf(name);
