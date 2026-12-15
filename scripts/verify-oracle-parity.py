@@ -165,12 +165,12 @@ def run_oracle_batch(engine, queries, nls=None, setups=None):
     cmd = ["env", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8"] + engine._sqlplus()
     proc = engine._run(cmd, input="".join(parts))
     blocks = {int(m.group(1)): m.group(2) for m in RE_BLOCK.finditer(proc.stdout)}
-    setup_errors = {int(m.group(1)): e.group(0) for m in RE_SETUP.finditer(proc.stdout)
-                    if (e := test_sql.RE_ORACLE_ERROR.search(m.group(2)))}
+    setup_errors = {int(m.group(1)): e.group(1) for m in RE_SETUP.finditer(proc.stdout)
+                    if (e := RE_ORA_ERROR.search(m.group(2)))}
     results = []
     for i in range(len(queries)):
         if i in setup_errors:
-            results.append({"error": f"préparation refusée par Oracle ({setup_errors[i]})"})
+            results.append({"error": setup_errors[i], "setup": True})
             continue
         if i not in blocks:
             detail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["sortie vide"]
@@ -459,10 +459,19 @@ def main():
             results = with_page_shape(data, run_oracle_batch(
                 engine, [p["sql"] for p in items], [p.get("nls") for p in items],
                 [p.get("setup") for p in items]))
-            # Page : préparation et requête dans une même saisie, comme l'écrirait un étudiant.
+            # Page : préparation et requête dans une même saisie, comme l'écrirait un étudiant ;
+            # la préparation est aussi jouée seule, pour qu'un refus ne passe pas pour conforme.
             web_results = run_web(data, [";\n".join(p.get("setup", []) + [p["sql"]]) for p in items])
+            prepared = [p for p in items if p.get("setup")]
+            web_setup = dict(zip((p["id"] for p in prepared), run_web(
+                data, [";\n".join(p["setup"] + ["SELECT 1 FROM DUAL"]) for p in prepared])))
             for probe, ora, lite in zip(items, results, web_results):
                 status, detail = compare_probe(probe["sql"], ora, lite, probe.get("ordered"))
+                page_setup = web_setup.get(probe["id"], {})
+                if ora.get("setup"):
+                    status, detail = "oracle", f"préparation refusée par Oracle ({ora['error'][:90]})"
+                elif "error" in page_setup:
+                    status, detail = "divergence", f"préparation refusée par la page ({page_setup['error'][:90]})"
                 key = f"probe {probe['id']}"
                 if status in ERROR_STATUSES and key in known:
                     known_seen.add(key)
