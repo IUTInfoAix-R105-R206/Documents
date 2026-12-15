@@ -232,21 +232,21 @@ test("se désabonner deux fois ne retire pas un autre abonné", async () => {
 // ── Vrai moteur, vraies questions (R2.06 TD1) ───────────────────────────────
 const site = process.argv[2] && resolve(process.argv[2]);
 if (site) {
-  const SQL = await createRequire(import.meta.url)(resolve(site, "vendor/sqljs/sql-wasm.js"))(
-    { locateFile: () => resolve(site, "vendor/sqljs/sql-wasm.wasm") });
-  const { runSessionAnswer, gradeSession } = await import(resolve(site, "js/session-grade.js"));
+  globalThis.initSqlJs = createRequire(import.meta.url)(resolve(site, "vendor/sqljs/sql-wasm.js"));
+  globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(site, p), "utf8") });
+  const engine = await import(resolve(site, "js/engine.js"));
+  const { makeEvaluator } = await import(resolve(site, "js/evaluator.js"));
   const questions = JSON.parse(readFileSync(resolve(site, "questions.json"), "utf8"));
-  const data = readFileSync(resolve(site, questions.database.oracleFile), "utf8");
+  const cwd = process.cwd();
+  process.chdir(site);
+  await engine.initEngine(questions.database.schemaFile, questions.database.insertFile);
+  await engine.initSession(questions.database.oracleFile);
+  process.chdir(cwd);
   const items = questions.sections.flatMap((s) => s.items).filter((i) => i.session);
-  const evaluate = async (q, input, prereqs) => {
-    const run = runSessionAnswer(SQL, data, prereqs, input, q.session.probes, q.session.mode);
-    if (run.error) return { state: "erreur", detail: run };
-    const g = await gradeSession(q, run);
-    return { state: g.exact ? "exacte" : "inexacte", detail: { g } };
-  };
+  const { evaluate, execute } = makeEvaluator({ engine });
   test(`${questions.tdId} : vrai moteur, q16 se verrouille quand q11 est vidée`, async () => {
     const answers = {};
-    const sheet = makeSheet({ questions: items, answers, evaluate, execute: evaluate, save: () => {} });
+    const sheet = makeSheet({ questions: items, answers, evaluate, execute, save: () => {} });
     sheet.edit("q11", "ALTER TABLE Planning ADD tarifEnf NUMBER(6,2);\nALTER TABLE Reservation ADD nbEnf NUMBER(2);");
     sheet.edit("q16", "UPDATE Reservation SET nbEnf = 2 WHERE numCl = 2103;\nUPDATE Reservation SET nbEnf = 1 WHERE numCl = (SELECT numCl FROM Client WHERE nom = 'JAROLIM' AND prenom = 'THOMAS');");
     await sheet.reevaluateAll();

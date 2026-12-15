@@ -7,13 +7,18 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const site = resolve(process.argv[2] ?? "output/web/r206-td1");
-const SQL = await createRequire(import.meta.url)(resolve(site, "vendor/sqljs/sql-wasm.js"))(
-  { locateFile: () => resolve(site, "vendor/sqljs/sql-wasm.wasm") });
-const { runSessionAnswer, gradeSession, lastResult, missingPrerequisites } = await import(resolve(site, "js/session-grade.js"));
+// Notation que voit l'étudiant : evaluator.js LIVRÉ, moteur appelé directement.
+globalThis.initSqlJs = createRequire(import.meta.url)(resolve(site, "vendor/sqljs/sql-wasm.js"));
+globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(site, p), "utf8") });
+process.chdir(site);
+const engine = await import(resolve(site, "js/engine.js"));
+const { makeEvaluator } = await import(resolve(site, "js/evaluator.js"));
+const { missingPrerequisites } = await import(resolve(site, "js/session-grade.js"));
 const questions = JSON.parse(readFileSync(resolve(site, "questions.json"), "utf8"));
-const data = readFileSync(resolve(site, questions.database.oracleFile), "utf8");
+await engine.initEngine(questions.database.schemaFile, questions.database.insertFile);
+await engine.initSession(questions.database.oracleFile);
+const { evaluate } = makeEvaluator({ engine });
 const byId = new Map(questions.sections.flatMap((s) => s.items).filter((i) => i.session).map((i) => [i.id, i]));
-const { hashResult } = await import(resolve(site, "js/canon.js"));
 
 // Réponses justes de l'étudiant aux prérequis (elles-mêmes vérifiées ci-dessous).
 const GOOD = {
@@ -115,19 +120,14 @@ let pass = 0, fail = 0;
 for (const [id, wanted, what, answer] of CASES) {
   const q = byId.get(id);
   const prefix = q.session.requires.map((r) => GOOD[r]);
-  const run = runSessionAnswer(SQL, data, prefix, answer, q.session.probes, q.session.mode);
-  const g = await gradeSession(q, run);
-  if (q.expectedCols !== null) {
-    const r = lastResult(run.steps);
-    g.result = Boolean(r) && q.hashesSorted.includes(await hashResult(r.cols.length, r.rows, false));
-    g.exact = g.exact && g.result;
-  }
-  if (g.exact === wanted) pass++;
+  const verdict = await evaluate(q, answer, prefix);
+  const exact = verdict.state === "exacte";
+  if (exact === wanted) pass++;
   else {
     fail++;
-    const errors = run.steps.filter((s) => s.error).map((s) => s.error.slice(0, 60));
-    console.log(`  ✗ ${id} « ${what} » : ${g.exact ? "acceptée" : "refusée"}, attendu ${wanted ? "acceptée" : "refusée"}`,
-      JSON.stringify({ ...g, errors }));
+    const errors = (verdict.detail.steps ?? []).filter((s) => s.error).map((s) => s.error.slice(0, 60));
+    console.log(`  ✗ ${id} « ${what} » : ${exact ? "acceptée" : "refusée"}, attendu ${wanted ? "acceptée" : "refusée"}`,
+      JSON.stringify({ ...verdict.detail.g, compileError: verdict.detail.compileError, errors }));
   }
 }
 

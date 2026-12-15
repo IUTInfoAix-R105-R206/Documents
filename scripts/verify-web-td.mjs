@@ -1,10 +1,10 @@
 // verify-web-td.mjs - preuve que hash Python (générateur) == hash WASM (navigateur).
 //
-// Rejoue chaque variante de correction (output/web-verify/<td>/solutions.json) à
-// travers les OCTETS LIVRÉS du moteur (output/web/<td>/vendor/sqljs/sql-wasm.wasm)
-// et le canon.js LIVRÉ (output/web/<td>/js/canon.js), puis compare les hashes
-// obtenus à ceux de questions.json. Vérifie aussi la parité des fixtures de
-// canonicalisation. Code de sortie ≠ 0 en cas de divergence.
+// Note chaque variante de correction (output/web-verify/<td>/solutions.json, texte Oracle
+// d'origine) avec l'évaluateur LIVRÉ (evaluator.js, engine.js, canon.js, sql.js du site),
+// comme une saisie d'étudiant, et exige un verdict exact sans tolérance : les empreintes JS
+// sont alors celles que Python a calculées dans questions.json. Vérifie aussi la parité
+// des fixtures de canonicalisation. Code de sortie ≠ 0 en cas de divergence.
 //
 // Usage : node scripts/verify-web-td.mjs <site_dir> <verify_dir>
 
@@ -28,46 +28,15 @@ function readJson(p) { return JSON.parse(readFileSync(p, "utf8")); }
 // ── Charger le canon.js LIVRÉ (contrat partagé) ──────────────────────────────
 const canon = await import(resolve(siteDir, "js/canon.js"));
 
-// ── Charger le moteur sql.js LIVRÉ ───────────────────────────────────────────
-const sqlWasmJs = resolve(siteDir, "vendor/sqljs/sql-wasm.js");
-const sqlWasmBin = resolve(siteDir, "vendor/sqljs/sql-wasm.wasm");
-const initSqlJs = require(sqlWasmJs);
-const SQL = await initSqlJs({ locateFile: () => sqlWasmBin });
-
-// Couche de compatibilité Oracle LIVRÉE (fonctions + traduction) : prouve que le
-// navigateur calcule les mêmes valeurs que scripts/oracle_compat.py.
-const oracleCompat = await import(resolve(siteDir, "js/oracle-compat.js"));
-
-function registerFunctions(db) {
-  oracleCompat.registerOracleFunctions(db);
-}
-
-// Base « maître » depuis les data LIVRÉES → snapshot réutilisé par requête.
-const schema = readFileSync(resolve(siteDir, "data/schema.sql"), "utf8");
-const insert = readFileSync(resolve(siteDir, "data/insert.sql"), "utf8");
-const master = new SQL.Database();
-registerFunctions(master);
-master.run(schema);
-if (insert.trim()) master.run(insert);
-master.run(oracleCompat.ORACLE_SETUP_SQL);
-const snapshot = master.export();
-master.close();
-
-function runQuery(sql) {
-  const db = new SQL.Database(snapshot);
-  registerFunctions(db);
-  try {
-    let cols = [], rows = [];
-    for (const stmt of db.iterateStatements(sql)) {
-      cols = stmt.getColumnNames();
-      rows = [];
-      while (stmt.step()) rows.push(stmt.get().map(oracleCompat.hourOnly));
-    }
-    return { cols, rows };
-  } finally {
-    db.close();
-  }
-}
+// ── Moteur et évaluateur LIVRÉS ──────────────────────────────────────────────
+// engine.js (sql.js, couche Oracle, clés étrangères) et evaluator.js (la notation que voit
+// l'étudiant), appelés directement : sql.js en global et fichiers lus sur disque, comme
+// dans la page ; engine.js résout vendor/sqljs/ relativement au répertoire du site.
+globalThis.initSqlJs = require(resolve(siteDir, "vendor/sqljs/sql-wasm.js"));
+globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(siteDir, p), "utf8") });
+process.chdir(siteDir);
+const engine = await import(resolve(siteDir, "js/engine.js"));
+const { makeEvaluator } = await import(resolve(siteDir, "js/evaluator.js"));
 
 // ── Données de référence ─────────────────────────────────────────────────────
 const questions = readJson(resolve(siteDir, "questions.json"));
@@ -116,35 +85,41 @@ for (let i = 0; i < fixtures.resultFixtures.length; i++) {
 console.log(`${DIM}Fixtures de canonicalisation : ${fixtures.cellFixtures.length} cellules + ${fixtures.resultFixtures.length} résultats${NC}`);
 
 // ── 2. Rejeu de toutes les variantes de correction ───────────────────────────
-// Questions LDD/LMD : session LIVRÉE (oracle-session.js) sur le script Oracle LIVRÉ, avec
-// les prérequis du corrigé, puis empreintes d'état et sondes, comme le fait app.js.
-let grader = null, oracleScript = null;
-async function verifySession(q, sol) {
-  if (!grader) {
-    grader = await import(resolve(siteDir, "js/session-grade.js"));
-    oracleScript = readFileSync(resolve(siteDir, questions.database.oracleFile), "utf8");
+// Chaque variante est notée par l'évaluateur LIVRÉ comme une saisie d'étudiant : texte Oracle
+// d'origine, contrôles stricts, traduction, exécution, notation. Le corrigé doit être exact
+// SANS tolérance ; l'empreinte JS doit être l'une de celles calculées par Python.
+await engine.initEngine(questions.database.schemaFile, questions.database.insertFile);
+if (questions.database.oracleFile) await engine.initSession(questions.database.oracleFile);
+const { evaluate } = makeEvaluator({ engine, mode: "sql" });
+
+// Écarts d'un résultat noté (g) : colonnes, lignes, empreintes.
+function resultProblems(q, g) {
+  if (g.kind === "error" || g.kind === "hashfail") return [g.message];
+  const problems = [];
+  if (g.ncols !== q.expectedCols) problems.push(`colonnes ${g.ncols}≠${q.expectedCols}`);
+  if (g.nrows !== q.expectedRows) problems.push(`lignes ${g.nrows}≠${q.expectedRows}`);
+  if (!q.hashesSorted.includes(g.hashes.sorted)) problems.push(`hash trié ${g.hashes.sorted.slice(0, 10)} absent`);
+  if (q.orderSensitive && g.hashes.ordered !== q.hashOrdered) {
+    problems.push(`hash ordonné ${(g.hashes.ordered || "").slice(0, 10)}≠${(q.hashOrdered || "").slice(0, 10)}`);
   }
+  if (g.tolerated) problems.push(`exact seulement avec tolérance (${g.tolerated})`);
+  return problems;
+}
+
+async function verifySession(q, sol) {
   for (let v = 0; v < sol.session.variants.length; v++) {
     checks++;
-    const run = grader.runSessionAnswer(SQL, oracleScript, sol.session.prefix, sol.session.variants[v],
-      q.session.probes, q.session.mode);
-    const g = await grader.gradeSession(q, run);
+    const verdict = await evaluate(q, sol.session.variants[v], sol.session.prefix);
     const tag = sol.session.variants.length > 1 ? `${sol.id} v${v + 1}` : sol.id;
-    const diff = [...g.missing, ...g.extra, ...g.different];
-    if (!g.probes) diff.push("sondes");
-    if (q.expectedCols !== null) {
-      const r = grader.lastResult(run.steps);
-      if (!r) diff.push("aucun résultat");
-      else {
-        if (!q.hashesSorted.includes(await canon.hashResult(r.cols.length, r.rows, false))) diff.push("résultat");
-        if (q.orderSensitive && await canon.hashResult(r.cols.length, r.rows, true) !== q.hashOrdered) diff.push("ordre");
-      }
-    }
-    if (diff.length) {
+    const g = verdict.detail.g;
+    const diff = g ? [...g.missing, ...g.extra, ...g.different] : [verdict.detail.compileError];
+    if (g && !g.probes) diff.push("sondes");
+    if (g?.result) diff.push(...resultProblems(q, g.result));
+    if (verdict.state !== "exacte" || diff.length) {
       fails++;
-      console.log(`${RED}✗${NC} ${tag} - état différent : ${diff.join(", ")}`);
+      console.log(`${RED}✗${NC} ${tag} - état différent : ${diff.join(", ") || verdict.state}`);
     } else {
-      console.log(`${GREEN}✓${NC} ${tag} - ${q.session.mode} (${q.session.states.length ? Object.keys(q.session.states[0].objects).length : 0} objets, ${q.session.probes.length} sondes${q.expectedCols !== null ? ", résultat" : ""})`);
+      console.log(`${GREEN}✓${NC} ${tag} - ${q.session.mode} (${q.session.states.length ? Object.keys(q.session.states[0].objects).length : 0} objets, ${q.session.probes.length} sondes${g.result ? `, résultat ${g.result.ncols}c × ${g.result.nrows}r, hash ${g.result.hashes.sorted.slice(0, 10)}` : ""})`);
     }
   }
 }
@@ -154,28 +129,19 @@ for (const sol of solutions) {
   if (!q) { fails++; console.log(`${RED}✗${NC} ${sol.id} absent de questions.json`); continue; }
   if (sol.session) { await verifySession(q, sol); continue; }
 
-  for (let v = 0; v < sol.variants.length; v++) {
+  const texts = sol.oracle ?? sol.variants;
+  for (let v = 0; v < texts.length; v++) {
     checks++;
-    // Les variantes sont déjà traduites par le générateur ; la traduction JS est
-    // idempotente et la reproduit, comme le fait engine.js pour une saisie étudiante.
-    const sql = oracleCompat.translateOracle(sol.variants[v]);
-    const res = runQuery(sql);
-    const ncols = res.cols.length, nrows = res.rows.length;
-    const sortedHash = await canon.hashResult(ncols, res.rows, false);
-    const orderedHash = q.orderSensitive ? await canon.hashResult(ncols, res.rows, true) : null;
-
-    const problems = [];
-    if (ncols !== q.expectedCols) problems.push(`colonnes ${ncols}≠${q.expectedCols}`);
-    if (nrows !== q.expectedRows) problems.push(`lignes ${nrows}≠${q.expectedRows}`);
-    if (!q.hashesSorted.includes(sortedHash)) problems.push(`hash trié ${sortedHash.slice(0, 10)} absent`);
-    if (q.orderSensitive && orderedHash !== q.hashOrdered) problems.push(`hash ordonné ${orderedHash.slice(0, 10)}≠${(q.hashOrdered || "").slice(0, 10)}`);
-
-    const tag = sol.variants.length > 1 ? `${sol.id} v${v + 1}` : sol.id;
+    const verdict = await evaluate(q, texts[v]);
+    const { g, result } = verdict.detail;
+    const problems = resultProblems(q, g);
+    if (verdict.state !== "exacte" && !problems.length) problems.push(verdict.state);
+    const tag = texts.length > 1 ? `${sol.id} v${v + 1}` : sol.id;
     if (problems.length) {
       fails++;
       console.log(`${RED}✗${NC} ${tag} - ${problems.join(", ")}`);
     } else {
-      console.log(`${GREEN}✓${NC} ${tag} - ${ncols}c × ${nrows}r, hash ${sortedHash.slice(0, 10)}${q.orderSensitive ? " (ordonné vérifié)" : ""}`);
+      console.log(`${GREEN}✓${NC} ${tag} - ${result.cols.length}c × ${result.rows.length}r, hash ${g.hashes.sorted.slice(0, 10)}${q.orderSensitive ? " (ordonné vérifié)" : ""}`);
     }
   }
 }

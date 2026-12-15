@@ -29,6 +29,7 @@ on:
       - 'scripts/test-store.mjs'
       - 'scripts/test-engine-client.mjs'
       - 'scripts/test-sheet.mjs'
+      - 'scripts/test-evaluator.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -76,6 +77,7 @@ on:
       - 'scripts/test-store.mjs'
       - 'scripts/test-engine-client.mjs'
       - 'scripts/test-sheet.mjs'
+      - 'scripts/test-evaluator.mjs'
       - 'scripts/test-algebra.mjs'
       - 'scripts/td_correction.py'
       - 'scripts/sqlite_compat.py'
@@ -157,6 +159,10 @@ jobs:
       - name: Notation LDD/LMD sur des réponses d'étudiant
         if: matrix.td == 'r206-td1' || matrix.td == 'r206-td6'
         run: node scripts/test-session-grading.mjs output/web/${{ matrix.td }}
+
+      - name: Évaluateur (exécuter et noter, règle unique)
+        if: contains(fromJSON('["td7", "td1-algebre", "r206-td1", "r206-td6"]'), matrix.td)
+        run: node scripts/test-evaluator.mjs output/web/${{ matrix.td }}
 
       - name: Feuille de réponses (verdicts, verrous, file d'exécution)
         if: matrix.td == 'r206-td1'

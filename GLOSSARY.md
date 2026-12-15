@@ -33,6 +33,8 @@ la marque « question de cours ».
 _À distinguer_ d'une **question LDD/LMD** (`session`), qui a aussi `expectedCols: null` mais
 est notée sur l'état de la base.
 
-**Évaluateur** : ce qui exécute et note une réponse pour la feuille. Dans la page : le Worker
-puis `grade` / `gradeSession` (`app.js`) ; en test : un évaluateur simulé ou le moteur sous
-Node (`scripts/test-sheet.mjs`).
+**Évaluateur** : ce qui exécute et note une réponse ; c'est la seule règle d'exactitude.
+Module : `js/evaluator.js`. Dans la page, il tourne dans l'exécutant (`serve-td.js`, sous la
+limite de 6 s) et la feuille le reçoit par `engine-client.js` ; les vérificateurs et les tests
+Node l'appellent directement. Le verdict dit quelle **tolérance** il a appliquée (en algèbre,
+attributs dans un autre ordre) : le corrigé doit être exact sans tolérance.
