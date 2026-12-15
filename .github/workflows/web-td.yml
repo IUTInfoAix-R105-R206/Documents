@@ -110,6 +110,10 @@ jobs:
         if: matrix.td == 'r206-td2'
         run: python3 scripts/test-webtd-site.py
 
+      - name: Pages « PDF seul » et accueil du TD2 (une seule charte)
+        if: matrix.td == 'r206-td2'
+        run: python3 scripts/test-webtd-landing.py
+
       - name: Exécution des corrigés par le moteur des pages (générateur)
         if: matrix.td == 'r206-td2'
         run: python3 scripts/test-webtd-run.py
