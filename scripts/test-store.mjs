@@ -1,7 +1,12 @@
 // test-store.mjs - une feuille enregistrée (buildExport) puis reprise (parseExport) redonne
-// les mêmes réponses.  node scripts/test-store.mjs
+// les mêmes réponses ; nature des questions (nature.js).
+//   node scripts/test-store.mjs                   (feuille fabriquée)
+//   node scripts/test-store.mjs output/web/td6 …  (en plus : feuille complète de chaque site)
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { buildExport, parseExport } from "../templates/web-td/js/store.js";
+import { natureOf } from "../templates/web-td/js/nature.js";
 
 const q = (num, statement, extra = {}) => ({ type: "question", id: "q" + num, num: String(num), statement, expectedCols: 1, ...extra });
 const sheet = (mode) => ({
@@ -35,4 +40,28 @@ assert.deepEqual(parseExport(alg, buildExport(alg, algState)), algState);
 assert.ok(parseExport({ ...sql, tdLabel: "R1.05 - TD7" }, text).error, "feuille d'un autre TD");
 assert.ok(parseExport(sql, "SELECT 1").error, "fichier quelconque");
 assert.ok(parseExport(sql, "").error, "fichier vide");
+
+// Nature : déduite de expectedCols et session, à cet endroit seulement.
+const items = sql.sections.flatMap((s) => s.items).filter((i) => i.type === "question");
+assert.deepEqual(items.map((i) => [i.id, natureOf(i)]),
+  [["q1", "requête"], ["q2", "cours"], ["q3", "requête"], ["q4", "requête"], ["q10", "requête"], ["q11", "session"]]);
+assert.equal(natureOf({ expectedCols: 1, session: { requires: [] } }), "session", "session avec résultat");
+
+// Feuille complète de chaque site : chaque question notée a une réponse ; toutes reviennent,
+// les questions de cours sont marquées comme telles et n'en ont pas.
+for (const site of process.argv.slice(2)) {
+  const questions = JSON.parse(readFileSync(resolve(site, "questions.json"), "utf8"));
+  const all = questions.sections.flatMap((s) => s.items).filter((i) => i.type === "question");
+  const answers = {};
+  for (const i of all) answers[i.id] = `SELECT '${i.id}' FROM DUAL;`;
+  const text = buildExport(questions, { answers, name: "x" });
+  const back = parseExport(questions, text);
+  const graded = all.filter((i) => natureOf(i) !== "cours");
+  assert.deepEqual(Object.keys(back.answers).sort(), graded.map((i) => i.id).sort(), `${questions.tdId} : réponses reprises`);
+  for (const i of graded) assert.equal(back.answers[i.id], answers[i.id], `${questions.tdId} ${i.id}`);
+  const theory = all.length - graded.length;
+  const marked = text.split("\n").filter((l) => l === "-- (question de cours : réponse rédigée sur feuille)").length;
+  assert.equal(marked, theory, `${questions.tdId} : questions de cours marquées`);
+  console.log(`OK - ${questions.tdId} : ${graded.length} réponses reprises, ${theory} question(s) de cours`);
+}
 console.log("OK - enregistrement et reprise d'une feuille");
