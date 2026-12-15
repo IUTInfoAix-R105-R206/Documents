@@ -295,7 +295,7 @@ function unqualified(q, schema, col) {
   const items = q.items;
   const elsewhere = Object.keys(schema).filter((t) => hasColumn(schema[t], col) &&
     !items.some((i) => i.table && same(i.table, t)));
-  if (!items.length) {
+  if (!items.length && !q.t.some((_, k) => q.word(k) === "FROM")) {
     return elsewhere.length
       ? `la requête n'a pas de FROM : ${col} est une colonne de ${list(elsewhere, "ou de")} ` +
         `(SELECT … FROM ${elsewhere[0]}).`
@@ -555,7 +555,7 @@ function misspelledKeyword(q, schema) {
 // Erreur de syntaxe : cherche dans la requête d'origine la cause la plus probable.
 function syntax(q, schema, near) {
   const t = q.t;
-  if (!t.length) return "Requête vide.";
+  if (!t.length) return near !== null ? `Erreur de syntaxe près de ${near}.` : "Requête vide.";
   // 1. Instruction inconnue (SELCT).
   const first = q.word(0);
   if (first && !STATEMENTS.includes(first)) {
