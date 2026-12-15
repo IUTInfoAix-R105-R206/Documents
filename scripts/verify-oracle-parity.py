@@ -241,7 +241,9 @@ def parse_csv_block(block):
         lines.pop(0)
     if lines and lines[-1] == "":
         lines.pop()
-    if not lines:
+    # L'en-tête est entre guillemets (QUOTE ON) : un message de sqlplus (« Commit complete. »,
+    # avertissement…) n'en est pas un, et l'instruction n'a pas de résultat.
+    if not lines or not lines[0].startswith('"'):
         return {"ncols": None, "rows": []}
     # L'en-tête (lines[0]) n'est pas fiable pour compter les colonnes : sqlplus n'y échappe
     # pas les guillemets d'une expression non aliasée. Les données, elles, sont échappées.

@@ -23,6 +23,12 @@ CASES = [
     ("SELECT 1 FROM DUAL WHERE 1 = 0", "", {"ncols": None, "rows": []}),
     ("SELECT 1 a, NULL b FROM DUAL", '"A","B"\n1,\n', {"ncols": 2, "rows": [[1, None]]}),
     ("SELECT 'x' FROM DUAL", "\"'X'\"\n\"x\"\n", {"ncols": 1, "rows": [["x"]]}),
+    ("dernière ligne NULL", '"X"\n"a"\n\n', {"ncols": 1, "rows": [["a"], [None]]}),
+    ("ligne vide avant l'en-tête", '\n"X"\n\n', {"ncols": 1, "rows": [[None]]}),
+    ("instruction sans résultat", "\n", {"ncols": None, "rows": []}),
+    ("message de sqlplus", "\nWarning: View created with compilation errors.\n\n", {"ncols": None, "rows": []}),
+    ("erreur", "SELECT x FROM t\n       *\nERROR at line 1:\nORA-00942: table or view does not exist\n",
+     {"error": "ORA-00942: table or view does not exist"}),
 ]
 
 fail = 0
