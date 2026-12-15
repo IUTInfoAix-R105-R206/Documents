@@ -111,6 +111,16 @@ const FIXTURES = [
   "SELECT a FROM t WHERE a = (/* commentaire */ SELECT b FROM u) AND (SELECT (WITH w AS (SELECT b FROM u) SELECT MAX(b) FROM w) FROM v) IS NULL",
   "SELECT a FROM t WHERE ABS(a) = (SELECT b FROM u) AND (a) = (SELECT b FROM u) AND (a, b) = (SELECT a, b FROM u) AND (SELECT a, b FROM u) = (a, b)",
   'WITH "ORA-01427 #1" AS (SELECT a FROM t) SELECT (SELECT a FROM "ORA-01427 #1") FROM dual',
+  // Requêtes entre parenthèses (membres d'opération ensembliste, instruction entière)
+  "SELECT a FROM t UNION ALL (SELECT a FROM u) ORDER BY 1",
+  "(SELECT a FROM t) MINUS (SELECT a FROM u); ((SELECT a FROM t)) ORDER BY a",
+  "SELECT a FROM t UNION (SELECT a FROM u MINUS SELECT a FROM v) INTERSECT (SELECT a FROM w ORDER BY a FETCH FIRST 2 ROWS ONLY)",
+  "SELECT a FROM t WHERE a IN ((SELECT a FROM u) UNION (WITH w AS (SELECT 1 AS a FROM DUAL) SELECT a FROM w))",
+  "SELECT a FROM t WHERE a IN (SELECT a FROM u) UNION SELECT a FROM v WHERE a IN ((SELECT MAX(a) FROM u), 2)",
+  "SELECT a FROM v WHERE a >= ALL ((SELECT a FROM t) UNION ALL (SELECT a FROM u))",
+  "SELECT a FROM v WHERE a >= ALL ((SELECT a FROM t MINUS SELECT a FROM u) UNION ALL (SELECT a FROM u)) AND a < ANY (SELECT * FROM u)",
+  "SELECT a FROM v UNION ALL (SELECT a FROM t START WITH p IS NULL CONNECT BY PRIOR a = p) ORDER BY 1 FETCH FIRST 2 ROWS ONLY",
+  "WITH Q_ AS (SELECT a FROM u), q_1 AS (SELECT a FROM t) SELECT a FROM v WHERE a >= ALL ((SELECT a FROM Q_ MINUS SELECT a FROM q_1) UNION ALL (SELECT * FROM q_))",
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
