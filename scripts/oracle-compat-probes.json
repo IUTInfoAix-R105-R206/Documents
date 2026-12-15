@@ -434,6 +434,51 @@
       "sql": "SELECT COUNT(*) FROM Pilote WHERE salaire > ALL (SELECT salaire FROM Pilote WHERE 1 = 0)"
     },
     {
+      "id": "all-comment-paren",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire >= ALL (SELECT salaire FROM Pilote /* ) */)"
+    },
+    {
+      "id": "all-string-paren-line-comment",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire >= ALL (SELECT salaire FROM Pilote WHERE adresse <> ')' -- )\n)"
+    },
+    {
+      "id": "all-quoted-alias-paren",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire >= ALL (SELECT salaire \")\" FROM Pilote)"
+    },
+    {
+      "id": "all-alias-without-as",
+      "db": "airbase",
+      "sql": "SELECT adresse FROM Pilote GROUP BY adresse HAVING COUNT(*) >= ALL (SELECT COUNT(*) nb FROM Pilote GROUP BY adresse)"
+    },
+    {
+      "id": "any-comment-before-quantifier",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire < /* c */ ANY (SELECT salaire + 1 -- c\n FROM Pilote)"
+    },
+    {
+      "id": "all-inside-string",
+      "db": "airbase",
+      "sql": "SELECT COUNT(*) FROM Pilote WHERE nomPil <> '>= ALL (SELECT salaire FROM Pilote)'"
+    },
+    {
+      "id": "all-keyword-alias",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire >= ALL (SELECT salaire AS first FROM Pilote)"
+    },
+    {
+      "id": "all-keyword-alias-key",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire <= ALL (SELECT salaire AS key FROM Pilote)"
+    },
+    {
+      "id": "any-keyword-alias-without-as",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire > ANY (SELECT salaire next FROM Pilote)"
+    },
+    {
       "id": "rownum",
       "db": "voyages",
       "sql": "SELECT COUNT(*) FROM Planning WHERE ROWNUM <= 3"
