@@ -69,7 +69,17 @@ check("schéma : DROP … IF EXISTS app.T, \"APP.T\" local intact", (await engin
   'CREATE TABLE "APP.T" (a INTEGER); INSERT INTO "APP.T" VALUES (1); DROP TABLE IF EXISTS app.T; SELECT a FROM "APP.T"')).rows, [[1]]);
 check("schéma : DROP … IF EXISTS … CASCADE CONSTRAINTS PURGE",
   (await engine.runQuery(`DROP TABLE IF EXISTS app.T CASCADE CONSTRAINTS PURGE; ${COUNT}`)).rows, [[2]]);
-check("schéma : DROP … IF EXISTS en dernier", (await engine.runQuery("DROP VIEW IF EXISTS app.V")).empty, true);
+{ // comme un DROP ordinaire
+  const plain = await engine.runQuery("DROP VIEW IF EXISTS Absente");
+  check("schéma : DROP … IF EXISTS en dernier", await engine.runQuery("DROP VIEW IF EXISTS app.V"), plain);
+}
+{
+  const after = await engine.runQuery(`${COUNT}; DROP VIEW IF EXISTS app.V`);
+  check("schéma : DROP … IF EXISTS après un SELECT, sans résultat", [after.cols, after.rows], [[], []]);
+}
+check("schéma : DROP … IF EXISTS suivi d'un mot invalide", !!(await engine.runQuery(`DROP TABLE IF EXISTS app.T BOGUS; ${COUNT}`)).error, true);
+check("schéma : DROP … IF EXISTS sans point-virgule", !!(await engine.runQuery(`DROP TABLE IF EXISTS app.T ${COUNT}`)).error, true);
+check("schéma : DROP VIEW … PURGE", !!(await engine.runQuery(`DROP VIEW IF EXISTS app.V PURGE; ${COUNT}`)).error, true);
 // En-têtes d'Oracle (relevés sous Oracle 23ai), pas ceux du SQL traduit (ORA_NVL, ORA_ADD, LEVEL_).
 check("en-têtes d'Oracle", (await engine.runQuery("SELECT NVL(villeDep, 'x'), numVol + 1, v.numVol, villeDep ville, v.* FROM Vol v;")).cols,
   ["NVL(VILLEDEP,'X')", "NUMVOL+1", "NUMVOL", "VILLE", "NUMVOL", "VILLEDEP"]);

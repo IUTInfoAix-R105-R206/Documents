@@ -1477,8 +1477,11 @@ export function translateOracle(sql) {
 }
 
 // DROP TABLE|VIEW IF EXISTS S.T : la page n'a pas d'autre schéma, Oracle ne fait rien.
-// L'instruction entière (CASCADE CONSTRAINTS, PURGE compris) est retirée : aucun DROP n'atteint
-// SQLite, où main.T supprimerait T (main est son schéma) et "S.T" un objet ainsi nommé.
+// L'instruction (avec CASCADE CONSTRAINTS, et PURGE pour une table) devient une instruction
+// sans effet ni résultat : aucun DROP n'atteint SQLite, où main.T supprimerait T (main est son
+// schéma) et "S.T" un objet ainsi nommé ; en dernière position, comme un DROP, rien ne
+// s'affiche. Une suite invalide est laissée telle quelle : SQLite la refuse.
+const NO_OP = 'SAVEPOINT "ora-noop"; RELEASE "ora-noop"';
 function rewriteDropPrefixed(sql) {
   const r = new Rewriter(sql);
   const t = r.t;
@@ -1491,8 +1494,10 @@ function rewriteDropPrefixed(sql) {
         up(m + 2) !== "IF" || up(m + 3) !== "EXISTS" || !isName(m + 4) || !r.isOp(m + 5, ".") ||
         !isName(m + 6)) continue;
     let e = m + 7;
-    while (e < t.length && !r.isOp(e, ";")) e++;
-    out += sql.slice(last, t[m][2]);
+    if (up(e) === "CASCADE" && up(e + 1) === "CONSTRAINTS") e += 2;
+    if (up(m + 1) === "TABLE" && up(e) === "PURGE") e++;
+    if (e < t.length && !r.isOp(e, ";")) continue;
+    out += sql.slice(last, t[m][2]) + NO_OP;
     last = t[e - 1][3];
     m = e - 1;
   }
