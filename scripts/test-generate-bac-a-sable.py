@@ -94,6 +94,9 @@ const motif = /["']/; import { e } from "./apres-regex.js";
 /* import "./bloc.js";
    import "./bloc-suite.js"; */
 const texte = "// pas un commentaire"; import { g } from "./apres-chaine.js";
+if (true) /["]/.test("x"); import { h } from "./apres-if.js";
+const loader = { import: () => 0 }; loader.import("./sans-rapport.js");
+import { i } from "./sous/entree.js";
 """
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -101,10 +104,14 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(os.path.join(ROOT, "templates"), templates)
     web = os.path.join(templates, "web-td", "js")
     importes = ("apostrophes.js", "effets.js", "sur-plusieurs-lignes.js", "reexporte.js", "dynamique.js",
-                "apres-url.js", "apres-regex.js", "apres-chaine.js")
+                "apres-url.js", "apres-regex.js", "apres-chaine.js", "apres-if.js")
     commentes = ("commente.js", "bloc.js", "bloc-suite.js")
     for name in importes + commentes:
         module(web, name)
+    # Un module dans un sous-dossier, qui importe son voisin (chemin relatif à lui).
+    os.mkdir(os.path.join(web, "sous"))
+    module(web, os.path.join("sous", "entree.js"), 'import { v } from "./voisin.js";\nexport const i = v;\n')
+    module(web, os.path.join("sous", "voisin.js"), "export const v = 1;\n")
     with open(os.path.join(templates, "bac-a-sable", "js", "sandbox.js"), "a", encoding="utf-8") as f:
         f.write(FORMES)
     shipped = generate(templates, os.path.join(tmp, "out"))
@@ -112,6 +119,9 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{name} (importé) livré", name in shipped)
     for name in commentes:
         check(f"{name} (import en commentaire) non livré", name not in shipped)
+    check("méthode import d'un objet : ignorée", "sans-rapport.js" not in shipped)
+    for name in ("sous/entree.js", "sous/voisin.js"):
+        check(f"{name} livré à sa place", os.path.isfile(os.path.join(tmp, "out", "js", name)))
 
     # Une dépendance locale introuvable fait échouer la génération, en la nommant.
     module(os.path.join(templates, "bac-a-sable", "js"), "serve.js",

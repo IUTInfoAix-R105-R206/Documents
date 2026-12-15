@@ -13,6 +13,7 @@ Usage :
 """
 import argparse
 import json
+import posixpath
 import shutil
 from pathlib import Path
 
@@ -20,6 +21,8 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 # Points d'entrée du bac à sable : la page, le Worker et le module qu'il charge par son nom.
 ENTRIES = ("sandbox.js", "worker.js", "serve.js")
 # Après ces mots, « / » ouvre une expression régulière et non une division.
+# Après la parenthèse fermante de ces mots aussi : if (x) /re/.test(y).
+CONTROL = {"if", "while", "for", "with"}
 REGEX_AFTER = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw",
                "instanceof", "yield", "await"}
 
@@ -31,7 +34,11 @@ def js_tokens(src):
     comme des noms, gabarits et expressions régulières sont sautés.
     """
     tokens, i, n = [], 0, len(src)
+    parens, control_close = [], False  # parens : vrai pour la parenthèse d'un if, while, for, with
     while i < n:
+        regex_ok = (not tokens or control_close or (tokens[-1][0] == "ponct" and tokens[-1][1] not in ")]}")
+                    or (tokens[-1][0] == "nom" and tokens[-1][1] in REGEX_AFTER))
+        before = len(tokens)
         c = src[i]
         if c.isspace():
             i += 1
@@ -52,8 +59,7 @@ def js_tokens(src):
             while j < n and src[j] != "`":
                 j += 2 if src[j] == "\\" else 1
             i = j + 1
-        elif c == "/" and (not tokens or (tokens[-1][0] == "ponct" and tokens[-1][1] not in ")]}")
-                           or (tokens[-1][0] == "nom" and tokens[-1][1] in REGEX_AFTER)):
+        elif c == "/" and regex_ok:
             j, in_class = i + 1, False
             while j < n and src[j] != "\n" and (in_class or src[j] != "/"):
                 if src[j] == "\\":
@@ -71,42 +77,49 @@ def js_tokens(src):
             tokens.append(("nom", src[i:j]))
             i = j
         else:
+            if c == "(":
+                parens.append(bool(tokens) and tokens[-1][0] == "nom" and tokens[-1][1] in CONTROL)
             tokens.append(("ponct", c))
             i += 1
+        if len(tokens) > before:
+            control_close = tokens[-1] == ("ponct", ")") and bool(parens) and parens.pop()
     return tokens
 
 
 def local_imports(src):
-    """Modules locaux (« ./x.js ») qu'importe src : import … from, export … from, import "…",
-    import(…) ; un import en commentaire ne compte pas."""
+    """Chemins relatifs (« ./x.js », « ../x.js ») qu'importe src : import … from, export … from,
+    import "…", import(…) ; ni un import en commentaire, ni une méthode (objet.import(…))."""
     found, tokens = [], js_tokens(src)
     for k, (kind, text) in enumerate(tokens):
-        if kind != "nom" or text not in ("import", "from"):
+        if kind != "nom" or text not in ("import", "from") or (k and tokens[k - 1] == ("ponct", ".")):
             continue
         rest = tokens[k + 1:k + 4]
         if text == "import" and rest[:1] == [("ponct", "(")]:
             # import(…) ne compte que si son argument est une chaîne seule : import("./" + nom)
             # est un chargement par nom (worker.js → serve.js, point d'entrée déclaré).
             rest = rest[1:] if rest[2:3] == [("ponct", ")")] else []
-        if rest and rest[0][0] == "chaîne" and rest[0][1].startswith("./"):
-            found.append(rest[0][1][2:])
+        if rest and rest[0][0] == "chaîne" and rest[0][1].startswith(("./", "../")):
+            found.append(rest[0][1])
     return found
 
 
 def needed_modules(page_js, common_js):
-    """Modules de common_js atteints, par leurs import, depuis ENTRIES (page_js d'abord).
+    """Modules de common_js atteints, par leurs import, depuis ENTRIES (page_js d'abord) :
+    chemins relatifs à js/, résolus depuis le module qui importe.
 
-    Un module importé qui n'est dans aucun des deux dossiers arrête la génération."""
+    Un module importé qui n'est dans aucun des deux dossiers, ou hors de js/, arrête la génération."""
     seen, todo = set(), [(name, "points d'entrée") for name in ENTRIES]
     while todo:
         name, importer = todo.pop()
         if name in seen:
             continue
         path = page_js / name if (page_js / name).exists() else common_js / name
-        if not path.exists():
-            raise SystemExit(f"✗ {importer} importe ./{name}, introuvable dans {page_js} et {common_js}")
+        if name.startswith("../") or not path.is_file():
+            raise SystemExit(f"✗ {importer} importe {name}, introuvable dans {page_js} et {common_js}")
         seen.add(name)
-        todo += [(dep, name) for dep in local_imports(path.read_text(encoding="utf-8"))]
+        base = posixpath.dirname(name)
+        todo += [(posixpath.normpath(posixpath.join(base, dep)), name)
+                 for dep in local_imports(path.read_text(encoding="utf-8"))]
     return {name for name in seen if not (page_js / name).exists()}
 
 
@@ -131,6 +144,7 @@ def main():
     common = templates / "web-td"
     (out / "js").mkdir(parents=True)
     for name in sorted(needed_modules(templates / "bac-a-sable" / "js", common / "js")):
+        (out / "js" / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(common / "js" / name, out / "js" / name)
     for name in ("css", "polices", "vendor", ".github"):
         shutil.copytree(common / name, out / name)
