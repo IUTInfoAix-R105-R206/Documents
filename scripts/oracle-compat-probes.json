@@ -1451,6 +1451,16 @@
         "ALTER TABLE Pilote ADD refAvion REFERENCES Avion"
       ],
       "sql": "SELECT COUNT(refAvion) FROM Pilote"
+    },
+    {
+      "id": "ligne-de-null-agregat-vide",
+      "db": "voyages",
+      "sql": "SELECT AVG(nbPers) FROM Reservation WHERE numCl = 0"
+    },
+    {
+      "id": "ligne-de-null-union",
+      "db": "voyages",
+      "sql": "SELECT categorie FROM Client UNION SELECT NULL FROM DUAL"
     }
   ]
 }

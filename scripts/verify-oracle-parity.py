@@ -233,8 +233,17 @@ def parse_csv_block(block):
     err = RE_ORA_ERROR.search(block)
     if err:
         return {"error": err.group(1).strip()}
-    lines = [ln for ln in block.splitlines() if ln.strip()]
-    if not lines:
+    # Résultat vide : sqlplus n'affiche rien, pas même l'en-tête. Sinon chaque ligne qui suit
+    # l'en-tête est une ligne du résultat, y compris une ligne vide : celle d'une ligne dont
+    # toutes les colonnes sont NULL (SET NULL '').
+    lines = block.split("\n")
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    if lines and lines[-1] == "":
+        lines.pop()
+    # L'en-tête est entre guillemets (QUOTE ON) : un message de sqlplus (« Commit complete. »,
+    # avertissement…) n'en est pas un, et l'instruction n'a pas de résultat.
+    if not lines or not lines[0].startswith('"'):
         return {"ncols": None, "rows": []}
     # L'en-tête (lines[0]) n'est pas fiable pour compter les colonnes : sqlplus n'y échappe
     # pas les guillemets d'une expression non aliasée. Les données, elles, sont échappées.
