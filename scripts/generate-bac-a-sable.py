@@ -17,7 +17,7 @@ from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 # Modules propres aux TD (questions, notation) : inutiles ici.
-TD_ONLY = ("app.js", "engine.js", "engine-client.js", "serve-td.js", "session-grade.js", "sheet.js", "evaluator.js", "nature.js")
+TD_ONLY = ("app.js", "engine.js", "engine-client.js", "serve-td.js", "session-grade.js", "sheet.js", "evaluator.js")
 DATA_FILE = "data/oracle.sql"
 
 
