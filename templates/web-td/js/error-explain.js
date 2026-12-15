@@ -533,6 +533,17 @@ function strictFirst(sql, strict, schema) {
   return typo ?? strict;
 }
 
+// Alias de colonne ou de table bien placé (« AS ordre », « villeDep ordre, », « FROM Vol groupe
+// WHERE ») : un nom français proche d'un mot-clé (ORDRE, GROUPE, VALEUR) n'est pas une faute.
+function isAlias(q, k) {
+  if (q.word(k - 1) === "AS") return true;
+  const next = k + 1 < q.t.length ? q.t[k + 1] : null;
+  const ends = next === null || q.isOp(k + 1, ",", ")", ";") ||
+    ["FROM", "WHERE", "GROUP", "ORDER", "HAVING", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS",
+      "NATURAL", "ON", "UNION", "MINUS", "INTERSECT", "EXCEPT", "FETCH", "CONNECT", "START"].includes(q.word(k + 1));
+  return ends && (q.isName(k - 1) || q.isOp(k - 1, ")") || ["num", "str"].includes(q.t[k - 1]?.[0]));
+}
+
 function misspelledKeyword(q, schema) {
   const t = q.t;
   const known = new Set(Object.entries(schema).flatMap(([n, cols]) => [n, ...cols]).map(up));
@@ -541,7 +552,7 @@ function misspelledKeyword(q, schema) {
   for (let k = 0; k < t.length; k++) {
     const w = q.word(k);
     if (!w || KEYWORDS.has(w) || known.has(w) || w.length < 4 || q.isOp(k + 1, "(") ||
-        q.isOp(k - 1, ".") || q.isOp(k + 1, ".")) continue;
+        q.isOp(k - 1, ".") || q.isOp(k + 1, ".") || isAlias(q, k)) continue;
     const kw = CLAUSE_WORDS.find((c) => c !== w && distance(w, c) <= (c.length >= 6 ? 2 : 1));
     if (!kw) continue;
     const code = kw === "FROM" && q.info[k].clause === "SELECT"

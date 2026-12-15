@@ -127,6 +127,18 @@
   "sql": "SELECT villeDep, COUNT(*) FROM Vol GROUPE BY villeDep",
   "error": "ORA-03048: SQL reserved word 'BY' is not syntactically valid following '..., COUNT(*) FROM Vol GROUPE ' - GROUPE n'est pas un mot-clé : vouliez-vous dire GROUP ?"
  },
+ "SQL - alias ordre (pas une faute de frappe)": {
+  "sql": "SELECT villeDep AS ordre, COUNT(*) FROM Vol",
+  "error": "ORA-00937: not a single-group group function - « VILLEDEP » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT"
+ },
+ "SQL - alias groupe sans AS": {
+  "sql": "SELECT COUNT(*) groupe, villeDep FROM Vol",
+  "error": "ORA-00937: not a single-group group function - « VILLEDEP » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT"
+ },
+ "SQL - alias de table proche d'un mot-clé": {
+  "sql": "SELECT nomPil, COUNT(*) FROM Pilote groupe WHERE salaire > 0",
+  "error": "ORA-00937: not a single-group group function - « NOMPIL » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT"
+ },
  "SQL - virgule en trop": {
   "sql": "SELECT nomPil, FROM Pilote",
   "error": "ORA-00936: missing expression - virgule en trop avant FROM."
@@ -231,6 +243,10 @@
   "sql": "INSERT INTO Client (idC, nom) VALUES (9, 'Z', 40)",
   "error": "ORA-00913: too many values - la liste de colonnes en nomme 2 et VALUES fournit 3 valeur(s) : il en faut autant, dans le même ordre."
  },
+ "Session - INSERT INTO Client VALUES (10, 'A', 20, 'B', 99)": {
+  "sql": "INSERT INTO Client VALUES (10, 'A', 20, 'B', 99)",
+  "error": "ORA-00913: too many values - CLIENT a 4 colonnes (IDC, NOM, AGE, CODE) et VALUES fournit 5 valeur(s) : une valeur par colonne, pas davantage."
+ },
  "Session - INSERT INTO Resa VALUES (1, 99, NULL)": {
   "sql": "INSERT INTO Resa VALUES (1, 99, NULL)",
   "error": "ORA-02291: integrity constraint violated - parent key not found - la valeur de la clé étrangère IDC → CLIENT ne correspond à aucune ligne de CLIENT : insérez d'abord la ligne référencée."
@@ -263,8 +279,8 @@
   "sql": "SELECT nom FROM Client WHERE ROWNUM <= 1",
   "error": "ROWNUM n'est pas simulé : utilisez FETCH FIRST n ROWS ONLY (après ORDER BY)."
  },
- "Session - INSERT INTO Clients VALUES (10, 'A', 20, 'H')": {
-  "sql": "INSERT INTO Clients VALUES (10, 'A', 20, 'H')",
+ "Session - INSERT INTO Clients VALUES (11, 'A', 20, 'H')": {
+  "sql": "INSERT INTO Clients VALUES (11, 'A', 20, 'H')",
   "error": "ORA-00942: table or view \"CLIENTS\" does not exist - vouliez-vous dire Client ?"
  },
  "Session - CREATE VIEW V AS SELECT zz FROM Client": {

@@ -71,6 +71,9 @@ const QUERIES = [
   ["FORM", "SELECT nomPil FORM Pilote"],
   ["WHER", "SELECT * FROM Pilote WHER adresse = 'NICE'"],
   ["GROUPE BY", "SELECT villeDep, COUNT(*) FROM Vol GROUPE BY villeDep"],
+  ["alias ordre (pas une faute de frappe)", "SELECT villeDep AS ordre, COUNT(*) FROM Vol"],
+  ["alias groupe sans AS", "SELECT COUNT(*) groupe, villeDep FROM Vol"],
+  ["alias de table proche d'un mot-clé", "SELECT nomPil, COUNT(*) FROM Pilote groupe WHERE salaire > 0"],
   ["virgule en trop", "SELECT nomPil, FROM Pilote"],
   ["virgule manquante", "SELECT nomPil salaire adresse FROM Pilote"],
   ["WHERE avant FROM", "SELECT nomPil WHERE salaire > 1 FROM Pilote"],
@@ -104,6 +107,7 @@ INSERT INTO Client VALUES (6, 'X', 'abc', 'F');
 INSERT INTO Client VALUES (7, 'Y', 1234, 'G');
 INSERT INTO Client VALUES (8, 'Z');
 INSERT INTO Client (idC, nom) VALUES (9, 'Z', 40);
+INSERT INTO Client VALUES (10, 'A', 20, 'B', 99);
 INSERT INTO Resa VALUES (1, 99, NULL);
 INSERT INTO Resa VALUES (2, 1, 'pas une date');
 INSERT INTO Resa VALUES (3, 1, NULL);
@@ -114,7 +118,7 @@ SELECT nomm FROM Client;
 SELECT nom FROM Client WHERE age = MAX(age);
 SELECT nom, FROM Client;
 SELECT nom FROM Client WHERE ROWNUM <= 1;
-INSERT INTO Clients VALUES (10, 'A', 20, 'H');
+INSERT INTO Clients VALUES (11, 'A', 20, 'H');
 CREATE VIEW V AS SELECT zz FROM Client;`;
 
 const results = {};

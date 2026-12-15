@@ -669,10 +669,11 @@ export class Session {
           "il en faut autant, dans le même ordre.";
       }
       const names = table ? table.cols.map((c) => c.key) : [];
-      return `${head} - ${table ? table.key : "la table"} a ${cols} colonnes` +
-        (names.length ? ` (${names.join(", ")})` : "") + ` et VALUES fournit ${values} valeur(s) : donnez ` +
-        "une valeur par colonne, dans l'ordre, ou nommez les colonnes remplies, " +
-        `INSERT INTO ${table ? table.key : "T"} (${names.slice(0, Math.min(values, names.length) || 1).join(", ") || "…"}) VALUES (…).`;
+      const what = `${head} - ${table ? table.key : "la table"} a ${cols} colonnes` +
+        (names.length ? ` (${names.join(", ")})` : "") + ` et VALUES fournit ${values} valeur(s) : `;
+      if (values > cols) return `${what}une valeur par colonne, pas davantage.`;
+      return `${what}donnez une valeur par colonne, dans l'ordre, ou nommez les colonnes remplies, ` +
+        `INSERT INTO ${table ? table.key : "T"} (${names.slice(0, values || 1).join(", ") || "…"}) VALUES (…).`;
     }
     if (message.includes("because it is a view")) {
       const view = target ? find(this.views, target) : null;
