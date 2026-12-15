@@ -161,6 +161,35 @@ function fresh() {
   db.close();
 }
 
+// Requête hiérarchique : « non simulée » seulement si la traduction l'a laissée (ou sur une vue,
+// sans rowid) ; traduite, son erreur est expliquée comme les autres.
+{
+  const db = fresh();
+  db.run("CREATE TABLE A (n INTEGER, p INTEGER); INSERT INTO A VALUES (1, NULL), (2, 1), (3, 2); CREATE VIEW V AS SELECT * FROM A");
+  const NOT = /n'est pas simulée/;
+  const leaf = runOracle(db, "SELECT n FROM A WHERE CONNECT_BY_ISLEAF = 1 START WITH p IS NULL CONNECT BY PRIOR n = p");
+  check(JSON.stringify(leaf.rows) === "[[3]]", `CONNECT_BY_ISLEAF : ${JSON.stringify(leaf.rows ?? leaf.error)}`);
+  for (const sql of ["SELECT n FROM V START WITH p IS NULL CONNECT BY PRIOR n = p",
+    "SELECT n FROM A, T START WITH p IS NULL CONNECT BY PRIOR n = p",
+    "SELECT n FROM A START WITH p IS NULL CONNECT BY PRIOR n = p AND p IN (SELECT n FROM A)"]) {
+    const r = runOracle(db, sql);
+    check(NOT.test(r.error ?? ""), `forme non simulée : ${sql} → ${r.error ?? JSON.stringify(r.rows)}`);
+  }
+  // Hiérarchie traduite dans une sous-requête : l'erreur de la requête englobante ressort.
+  const outer = runOracle(db, "SELECT a FROM T JOIN A ON T.a = A.n WHERE n IN (SELECT n FROM A START WITH p IS NULL " +
+    "CONNECT BY PRIOR n = p) AND nope = 1");
+  check(/^ORA-00904/.test(outer.error ?? ""), `colonne inconnue autour d'une hiérarchie : ${outer.error}`);
+  // Boucle : ORA-01436 sans NOCYCLE (aucune ligne rendue), parcours arrêté avec NOCYCLE.
+  db.run("CREATE TABLE B (n INTEGER, p INTEGER); INSERT INTO B VALUES (7, 8), (8, 7)");
+  const loop = runOracle(db, "SELECT n, LEVEL FROM B START WITH n = 7 CONNECT BY PRIOR n = p");
+  check(code(loop.error) === "ORA-01436", `boucle sans NOCYCLE : ${loop.error ?? JSON.stringify(loop.rows)}`);
+  const nocycle = runOracle(db, "SELECT n, LEVEL FROM B START WITH n = 7 CONNECT BY NOCYCLE PRIOR n = p");
+  check(JSON.stringify(nocycle.rows) === "[[7,1],[8,2]]", `boucle avec NOCYCLE : ${JSON.stringify(nocycle.rows ?? nocycle.error)}`);
+  const level = runOracle(db, "SELECT LEVEL FROM A");
+  check(code(level.error) === "ORA-01788", `LEVEL sans CONNECT BY : ${level.error}`);
+  db.close();
+}
+
 // ── 3. LMD de la session : transaction ouverte après les contrôles stricts ──
 
 {

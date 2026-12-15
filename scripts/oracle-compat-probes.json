@@ -1093,6 +1093,175 @@
       "sql": "SELECT DISTINCT T.libelle FROM Theme T JOIN Traite TQ ON T.idT = TQ.idT START WITH T.libelle = 'JOINTURE' CONNECT BY T.idTPere = PRIOR T.idT"
     },
     {
+      "id": "hier-join-three-tables",
+      "db": "questionnaire",
+      "sql": "SELECT DISTINCT Q.idQ, Q.numTP FROM Question Q INNER JOIN Traite T ON Q.idQ = T.idQ INNER JOIN Theme Th ON T.idT = Th.idT START WITH Th.libelle = 'JOINTURE' CONNECT BY PRIOR Th.idT = Th.idTPere"
+    },
+    {
+      "id": "hier-join-using",
+      "db": "questionnaire",
+      "sql": "SELECT DISTINCT idT, Th.libelle, LEVEL FROM Theme Th JOIN Traite USING (idT) START WITH Th.libelle = 'JOINTURE' CONNECT BY PRIOR idT = Th.idTPere"
+    },
+    {
+      "id": "hier-join-left-outer",
+      "db": "questionnaire",
+      "sql": "SELECT T.libelle, TQ.idQ, LEVEL FROM Theme T LEFT OUTER JOIN Traite TQ ON T.idT = TQ.idT START WITH T.libelle = 'JOINTURE' CONNECT BY PRIOR T.idT = T.idTPere"
+    },
+    {
+      "id": "hier-isleaf-where",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-isleaf-level-limit",
+      "db": "questionnaire",
+      "sql": "SELECT idT, CONNECT_BY_ISLEAF, LEVEL FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere AND LEVEL <= 2"
+    },
+    {
+      "id": "hier-isleaf-nocycle",
+      "db": "airbase",
+      "sql": "SELECT LEVEL, villeArr, CONNECT_BY_ISLEAF FROM Vol START WITH villeDep = 'NICE' CONNECT BY NOCYCLE PRIOR villeArr = villeDep"
+    },
+    {
+      "id": "hier-root-where",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ROOT libelle = 'LANGAGE DE REQUETES' CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-root-qualified",
+      "db": "questionnaire",
+      "sql": "SELECT CONNECT_BY_ROOT T.libelle AS racine, T.libelle FROM Theme T START WITH T.idTPere IS NULL CONNECT BY PRIOR T.idT = T.idTPere"
+    },
+    {
+      "id": "hier-root-partition-order",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER (PARTITION BY CONNECT_BY_ROOT code) + 1 - LEVEL), '-') || libelle FROM Module START WITH code IN (SELECT code FROM Enseigne WHERE numEt = (SELECT numEt FROM Etudiant WHERE nomEt = 'ATLANI' AND prenomEt = 'JEROME')) CONNECT BY code = PRIOR codePere ORDER BY CONNECT_BY_ROOT code, LEVEL DESC"
+    },
+    {
+      "id": "hier-root-nested",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme WHERE CONNECT_BY_ISLEAF = 1 AND CONNECT_BY_ROOT idT = (SELECT CONNECT_BY_ROOT idT FROM Theme WHERE libelle = 'JOINTURE' START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere) START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-correlated-where",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme T WHERE NOT EXISTS (SELECT 1 FROM Theme F WHERE F.idTPere = T.idT) START WITH idT = (SELECT idT FROM Theme WHERE CONNECT_BY_ISLEAF = 1 START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idTPere = idT) CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-group-having",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme START WITH libelle IN ('JOINTURE', 'SELECTION SIMPLE') CONNECT BY idT = PRIOR idTPere GROUP BY idT, libelle HAVING COUNT(*) = 2"
+    },
+    {
+      "id": "hier-group-level",
+      "db": "questionnaire",
+      "sql": "SELECT LEVEL, COUNT(*) FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere GROUP BY LEVEL ORDER BY LEVEL"
+    },
+    {
+      "id": "hier-siblings",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT LPAD('-', 2 * LEVEL, '-') || libelle FROM Module START WITH libelle = 'INFORMATIQUE 2DE ANNEE' CONNECT BY PRIOR code = codePere ORDER SIBLINGS BY libelle",
+      "ordered": true
+    },
+    {
+      "id": "hier-siblings-desc",
+      "db": "questionnaire",
+      "sql": "SELECT LEVEL, libelle FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere ORDER SIBLINGS BY libelle DESC",
+      "ordered": true
+    },
+    {
+      "id": "hier-sys-path",
+      "db": "questionnaire",
+      "sql": "SELECT SYS_CONNECT_BY_PATH(libelle, '/') FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-sys-path-number",
+      "db": "questionnaire",
+      "sql": "SELECT SYS_CONNECT_BY_PATH(idT, ' > ') AS chemin, LEVEL FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-prior-select",
+      "db": "questionnaire",
+      "sql": "SELECT libelle, PRIOR libelle AS pere FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-fetch-first",
+      "db": "questionnaire",
+      "sql": "SELECT libelle, LEVEL FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere ORDER BY LEVEL DESC, libelle FETCH FIRST 3 ROWS ONLY"
+    },
+    {
+      "id": "hier-star",
+      "db": "questionnaire",
+      "sql": "SELECT * FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere"
+    },
+    {
+      "id": "hier-union-order",
+      "db": "questionnaire",
+      "sql": "SELECT idT FROM Theme WHERE idT = 3 UNION ALL SELECT idT FROM Theme START WITH idT = 2 CONNECT BY PRIOR idT = idTPere ORDER BY 1"
+    },
+    {
+      "id": "hier-union-order-alias",
+      "db": "questionnaire",
+      "sql": "SELECT idT i FROM Theme WHERE idT = 3 UNION ALL SELECT idT FROM Theme START WITH idT = 2 CONNECT BY PRIOR idT = idTPere ORDER BY i DESC FETCH FIRST 4 ROWS ONLY"
+    },
+    {
+      "id": "hier-siblings-position",
+      "db": "questionnaire",
+      "ordered": true,
+      "sql": "SELECT libelle, LEVEL FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere ORDER SIBLINGS BY 1 DESC"
+    },
+    {
+      "id": "hier-siblings-alias",
+      "db": "questionnaire",
+      "ordered": true,
+      "sql": "SELECT libelle l, LEVEL FROM Theme START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere ORDER SIBLINGS BY l"
+    },
+    {
+      "id": "hier-right-join",
+      "db": "questionnaire",
+      "sql": "SELECT T.idT, TQ.idQ, LEVEL FROM Traite TQ RIGHT OUTER JOIN Theme T ON TQ.idT = T.idT START WITH T.libelle = 'SQL' CONNECT BY PRIOR T.idT = T.idTPere"
+    },
+    {
+      "id": "hier-loop-without-nocycle",
+      "db": "airbase",
+      "sql": "SELECT LEVEL, villeArr FROM Vol START WITH villeDep = 'NICE' CONNECT BY PRIOR villeArr = villeDep"
+    },
+    {
+      "id": "hier-group-before",
+      "db": "questionnaire",
+      "sql": "SELECT LEVEL, COUNT(*) FROM Theme GROUP BY LEVEL HAVING COUNT(*) > 1 START WITH idTPere IS NULL CONNECT BY PRIOR idT = idTPere ORDER BY 1"
+    },
+    {
+      "id": "hier-having-before-connect",
+      "db": "questionnaire",
+      "sql": "SELECT MAX(LEVEL) FROM Theme HAVING COUNT(*) > 0 CONNECT BY PRIOR idT = idTPere START WITH libelle = 'SQL'"
+    },
+    {
+      "id": "hier-where-after",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme START WITH libelle = 'JOINTURE' CONNECT BY PRIOR idT = idTPere WHERE libelle <> 'JOINTURE IMBRIQUEE'"
+    },
+    {
+      "id": "hier-order-before",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme ORDER BY LEVEL DESC START WITH libelle = 'JOINTURE EXTERNE' CONNECT BY idT = PRIOR idTPere"
+    },
+    {
+      "id": "hier-start-without-connect",
+      "db": "questionnaire",
+      "sql": "SELECT idT, libelle FROM Theme START WITH idTPere IS NULL"
+    },
+    {
+      "id": "hier-error-in-outer-query",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT DISTINCT numEt, nomEt FROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt WHERE N.code IN (SELECT code FROM Module START WITH libelle = 'PRINCIPES DES BD' CONNECT BY PRIOR code = codePere)"
+    },
+    {
+      "id": "hier-error-unknown-column",
+      "db": "gestion-pedagogique",
+      "sql": "SELECT LPAD('-', 2 * NIVEAU, '-') || libelle FROM Module START WITH libelle = 'OUTILS MODELES GENIE LOGICIEL' CONNECT BY PRIOR code = codePere"
+    },
+    {
       "id": "regexp-like-tel",
       "db": "voyages",
       "sql": "SELECT CASE WHEN REGEXP_LIKE('01-23-45-67-89', '[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]') THEN 'O' ELSE 'N' END FROM DUAL"

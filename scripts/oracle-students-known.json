@@ -607,96 +607,6 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "ad43dac1600c": {
-   "td": "r2.06/td4",
-   "q": "q1",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "003b4cf4971b": {
-   "td": "r2.06/td4",
-   "q": "q10",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "2bbac47b4442": {
-   "td": "r2.06/td4",
-   "q": "q10",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "112705c33e37": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "1b647f12dba5": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "316c2ddd92e8": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "33c94ff4c972": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "3f794907fee0": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "96a01d023780": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "9bd6d5f3dc9e": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "af1f7d34f67f": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "b872cc64f655": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "df945df5450d": {
-   "td": "r2.06/td4",
-   "q": "q11",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "560659e93efb": {
-   "td": "r2.06/td4",
-   "q": "q12",
-   "famille": "F18 autres",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "6c5f96ea0386": {
-   "td": "r2.06/td4",
-   "q": "q12",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
   "545651d2bf28": {
    "td": "r2.06/td4",
    "q": "q14",
@@ -715,29 +625,11 @@
    "famille": "F8 USING/NATURAL qualifiés",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "26f4ecd643c5": {
-   "td": "r2.06/td4",
-   "q": "q2",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "a76cc35d6c6f": {
-   "td": "r2.06/td4",
-   "q": "q2",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "39f395306701": {
    "td": "r2.06/td4",
    "q": "q21",
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
-  },
-  "3f440896e571": {
-   "td": "r2.06/td4",
-   "q": "q3",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "5c0b383a76c5": {
    "td": "r2.06/td4",
@@ -757,12 +649,6 @@
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "458a8279588e": {
-   "td": "r2.06/td4",
-   "q": "q4",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "70dcc4085f0c": {
    "td": "r2.06/td4",
    "q": "q4",
@@ -772,24 +658,6 @@
   "25b36c70379f": {
    "td": "r2.06/td4",
    "q": "q5",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "5bc0482c7ade": {
-   "td": "r2.06/td4",
-   "q": "q6",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "9a101372db58": {
-   "td": "r2.06/td4",
-   "q": "q6",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "e42d56253679": {
-   "td": "r2.06/td4",
-   "q": "q6",
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
@@ -799,28 +667,10 @@
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "16868cda8ec3": {
-   "td": "r2.06/td4",
-   "q": "q7",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "51eb18395e55": {
-   "td": "r2.06/td4",
-   "q": "q7",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "3e3dc608b321": {
-   "td": "r2.06/td4",
-   "q": "q8",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "a8927c7440ff": {
    "td": "r2.06/td4",
    "q": "q8",
-   "famille": "F1 hiérarchie hors forme simulée",
+   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
    "ecart": "codes"
   },
   "f2734cafefcb": {
@@ -829,29 +679,11 @@
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "379b11cb031c": {
-   "td": "r2.06/td4",
-   "q": "q9",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "39f200fa555b": {
-   "td": "r2.06/td4",
-   "q": "q9",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
   "5efca803a069": {
    "td": "r2.06/td4",
    "q": "q9",
-   "famille": "F1 hiérarchie hors forme simulée",
+   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
    "ecart": "codes"
-  },
-  "d5141eaaf561": {
-   "td": "r2.06/td4",
-   "q": "q9",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "e40ec3898c6d": {
    "td": "r2.06/td5",
@@ -865,35 +697,11 @@
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "a256ec1a2573": {
-   "td": "r2.06/td5",
-   "q": "q10",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "01cf50c25e32": {
    "td": "r2.06/td5",
    "q": "q11",
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "5c2b46730f95": {
-   "td": "r2.06/td5",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "87170ddf79bd": {
-   "td": "r2.06/td5",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "9e15985e2568": {
-   "td": "r2.06/td5",
-   "q": "q11",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "e1c54dce8f94": {
    "td": "r2.06/td5",
@@ -901,28 +709,16 @@
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "codes"
   },
-  "951646057218": {
-   "td": "r2.06/td5",
-   "q": "q12",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "e4590ae769da": {
    "td": "r2.06/td5",
    "q": "q12",
-   "famille": "F1 hiérarchie hors forme simulée",
+   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
    "ecart": "codes"
-  },
-  "014dbd73b4aa": {
-   "td": "r2.06/td5",
-   "q": "q13",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
   },
   "e44bb89c1ead": {
    "td": "r2.06/td5",
    "q": "q13",
-   "famille": "F1 hiérarchie hors forme simulée",
+   "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
   "8053dacbbdec": {
@@ -937,53 +733,11 @@
    "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
-  "b722b3251a9c": {
-   "td": "r2.06/td5",
-   "q": "q18",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "d51c65bf6df7": {
-   "td": "r2.06/td5",
-   "q": "q18",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "e0d8faa93573": {
-   "td": "r2.06/td5",
-   "q": "q18",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "00dca633c318": {
-   "td": "r2.06/td5",
-   "q": "q19",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "9fd4c40a8adf": {
-   "td": "r2.06/td5",
-   "q": "q19",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
   "ab030b1c9b58": {
    "td": "r2.06/td5",
    "q": "q19",
-   "famille": "F1 hiérarchie hors forme simulée",
+   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
    "ecart": "codes"
-  },
-  "39d94d6edcee": {
-   "td": "r2.06/td5",
-   "q": "q21",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
-  },
-  "c9e300386f6e": {
-   "td": "r2.06/td5",
-   "q": "q21",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "db4debda2cd8": {
    "td": "r2.06/td5",
@@ -1218,12 +972,6 @@
    "q": "q8",
    "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
    "ecart": "session refusée par la page/résultat/codes"
-  },
-  "0595ded94e1c": {
-   "td": "r2.06/td6",
-   "q": "q9",
-   "famille": "F1 hiérarchie hors forme simulée",
-   "ecart": "codes"
   },
   "3ec5535baf6a": {
    "td": "r2.06/td6",
