@@ -56,6 +56,14 @@ Une instruction s'exécute comme Oracle par une seule suite d'étapes, `runOracl
 (`js/oracle-run.js`), pour la page, la session et le générateur.
 _À éviter_ : « jumeau Python », « parité Python/JS ».
 
+**Lecture d'une requête** : ce que la page sait de la structure d'un texte SQL, lu une seule
+fois sur les jetons communs (`js/query-reading.js`, `readQuery`) : instructions, blocs SELECT et
+leurs parents (requête, WITH, table dérivée, branche, sous-requête), clause de chaque jeton
+(liste FROM, condition de jointure, arguments d'une fonction), sous-requêtes du WITH. Les
+contrôles stricts et la session l'interrogent au lieu de tenir chacun leur pile de clauses.
+Elle ne refuse rien et tolère un texte incomplet. Tests : `scripts/test-query-reading.mjs`.
+_À éviter_ : « parseur », « AST » (ce n'est pas un analyseur syntaxique complet).
+
 **Catalogue des fonctions Oracle** : la liste blanche des fonctions qu'une page accepte
 (`js/oracle-functions.js`). Pour chaque fonction : nombre d'arguments, forme d'appel,
 exemple avec sa valeur sous Oracle, et si la page la simule. Elle est lue par les contrôles
