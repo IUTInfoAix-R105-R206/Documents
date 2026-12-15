@@ -977,9 +977,10 @@ class Checker extends Rewriter {
   // Alias de colonne employé hors des clauses qui l'admettent. Oracle 23ai lit un alias du
   // SELECT dans GROUP BY, HAVING et ORDER BY de son bloc, mais pas dans WHERE, ON,
   // START WITH / CONNECT BY, ni dans les sous-requêtes (ORA-00904) ; SQLite, lui, l'accepte.
-  // Un nom de vraie colonne reste la colonne : colonnes du schéma (schema), créées par le LDD
-  // du texte, listes de colonnes d'un WITH, alias d'une table dérivée, d'un WITH ou de la
-  // requête d'un CREATE VIEW / CREATE TABLE … AS. Sans schéma, pas de contrôle.
+  // Un nom de vraie colonne reste la colonne : colonne d'une table du FROM du bloc ou d'un
+  // bloc englobant (schema), colonne créée par le LDD du texte, liste de colonnes d'un WITH,
+  // alias d'une table dérivée, d'un WITH ou de la requête d'un CREATE VIEW / TABLE … AS.
+  // Sans schéma, pas de contrôle.
   aliasMisuse(schema) {
     const n = this.t.length;
     const op = (m, ...x) => m >= 0 && this.isOp(m, ...x);
@@ -987,10 +988,16 @@ class Checker extends Rewriter {
     const name = (m) => (this.t[m][0] === "qid" ? this.t[m][1].slice(1, -1) : this.t[m][1].toUpperCase());
     const isName = (m) => m >= 0 && m < n && ((this.t[m][0] === "qid" && this.t[m][1].startsWith('"')) ||
       (this.t[m][0] === "id" && !KEYWORDS.has(this.t[m][1].toUpperCase())));
-    const real = new Set();
-    for (const cols of Object.values(schema ?? {})) {
-      for (const c of cols ?? []) { real.add(String(c)); real.add(String(c).toUpperCase()); }
+    // Colonnes de chaque table du schéma, sous les deux casses (nom SQLite tel qu'écrit,
+    // et en majuscules comme Oracle le lit sans guillemets).
+    const tableColumns = new Map();
+    for (const [table, cols] of Object.entries(schema ?? {})) {
+      const set = new Set();
+      for (const c of cols ?? []) { set.add(String(c)); set.add(String(c).toUpperCase()); }
+      tableColumns.set(table, set);
+      tableColumns.set(table.toUpperCase(), set);
     }
+    const real = new Set();
     // LDD du texte et listes de colonnes : noms après « ( », « , », ADD ou TO d'un CREATE / ALTER,
     // et colonnes d'un « nom (a, b) AS ( » (WITH).
     for (let m = 0, ddl = false; m < n; m++) {
@@ -1019,7 +1026,20 @@ class Checker extends Rewriter {
       const exported = word(k - 1, "AS") || (op(k - 1, "(") &&
         (opener < 0 || word(opener, "FROM", "JOIN", "AS") || op(opener, ",", "(")));
       if (exported) for (const a of aliases.keys()) real.add(a);
-      blocks.push({ k, end, pos, aliases });
+      // Tables du FROM (au premier niveau du bloc) et leurs colonnes.
+      const columns = [];
+      const frm = this.region(pos, "FROM", end);
+      if (frm) {
+        for (let m = frm[0], depth = 0; m < frm[1]; m++) {
+          if (depth === 0 && isName(m) && (word(m - 1, "FROM", "JOIN") || m === frm[0] || op(m - 1, ","))) {
+            const t = op(m + 1, ".") && isName(m + 2) ? m + 2 : m;  // schéma.table
+            const cols = tableColumns.get(this.t[t][0] === "qid" ? name(t) : this.t[t][1]) ?? tableColumns.get(name(t));
+            if (cols) columns.push(cols);
+          }
+          depth += (op(m, "(") ? 1 : 0) - (op(m, ")") ? 1 : 0);
+        }
+      }
+      blocks.push({ k, end, pos, aliases, columns });
     }
     const own = (m) => {
       let best = null;
@@ -1044,9 +1064,12 @@ class Checker extends Rewriter {
       }
       for (const [a, z] of ranges) {
         for (let m = a; m < z; m++) {
-          if (!isName(m) || op(m - 1, ".") || op(m + 1, ".", "(") || own(m) !== b) continue;
+          if (!isName(m) || op(m - 1, ".", ":") || op(m + 1, ".", "(") || own(m) !== b) continue;
           const text = name(m);
           if (real.has(text)) continue;
+          let column = false;
+          for (let c = b; c && !column; c = parentOf.get(c)) column = c.columns.some((cols) => cols.has(text));
+          if (column) continue;
           for (let c = b; c; c = parentOf.get(c)) {
             if (c.aliases.has(text)) {
               return `ORA-00904: "${text}": invalid identifier - « ${text} » est un alias défini dans le SELECT` +
