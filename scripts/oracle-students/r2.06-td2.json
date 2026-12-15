@@ -1,0 +1,2927 @@
+{
+ "td": "r2.06/td2",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "LEFT JOIN sans OUTER, DATE literal",
+   "sql": "SELECT C.numCl, C.nom, R.idV, R.dateRes FROM Client C LEFT JOIN Reservation R ON C.numCl = R.numCl AND R.dateRes < DATE '2003-11-10'"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "RIGHT JOIN inversé, TO_DATE format français",
+   "sql": "SELECT c.numCl, c.nom, r.idV, r.dateRes FROM Reservation r RIGHT OUTER JOIN Client c ON c.numCl = r.numCl AND r.dateRes < TO_DATE('10/11/2003','DD/MM/YYYY')"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "sous-requête dans FROM puis jointure externe",
+   "sql": "SELECT C.numCl, C.nom, R.idV, R.dateRes FROM Client C LEFT OUTER JOIN (SELECT numCl, idV, dateRes FROM Reservation WHERE dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')) R ON C.numCl = R.numCl"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "CTE puis jointure externe, minuscules",
+   "sql": "with resav as (select numCl, idV, dateRes from Reservation where dateRes < to_date('2003-11-10','YYYY-MM-DD')) select c.numCl, c.nom, resav.idV, resav.dateRes from Client c left outer join resav on c.numCl = resav.numCl"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "colonnes dans un autre ordre, alias de table AS interdit évité",
+   "sql": "SELECT nom, C.numCl, dateRes, idV FROM Client C LEFT OUTER JOIN Reservation R ON R.numCl = C.numCl AND TO_DATE('2003-11-10','YYYY-MM-DD') > R.dateRes"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "condition dateRes NOT >= via NOT",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND NOT dateRes >= TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "condition dans WHERE : perd les clients sans réservation",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl WHERE dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "INNER JOIN au lieu d'externe",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C INNER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "numCl ambigu (ORA-00918)",
+   "sql": "SELECT numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "date comparée à une chaîne au format français",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < '10/11/2003'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "notation (+) d'Oracle",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C, Reservation R WHERE C.numCl = R.numCl(+) AND R.dateRes(+) < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "guillemets doubles autour de la date",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < \"2003-11-10\""
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "AS devant alias de table (ORA-00933)",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client AS C LEFT OUTER JOIN Reservation AS R ON C.numCl = R.numCl AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "WHERE sur clé de R, identique corrigé en minuscules",
+   "sql": "select c.numCl, nom, idV, dateRes from Client c left outer join Reservation r on c.numCl = r.numCl and dateRes < to_date('2003-11-10','YYYY-MM-DD') where r.numCl is null"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "test IS NULL sur idV, LEFT JOIN",
+   "sql": "SELECT C.numCl, C.nom, R.idV, R.dateRes FROM Client C LEFT JOIN Reservation R ON C.numCl = R.numCl AND R.dateRes < DATE '2003-11-10' WHERE R.idV IS NULL"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "NOT EXISTS avec colonnes NULL",
+   "sql": "SELECT C.numCl, C.nom, NULL AS idV, NULL AS dateRes FROM Client C WHERE NOT EXISTS (SELECT 1 FROM Reservation R WHERE R.numCl = C.numCl AND R.dateRes < TO_DATE('2003-11-10','YYYY-MM-DD'))"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "NOT IN sur colonne non nulle (clé primaire)",
+   "sql": "SELECT C.numCl, C.nom, CAST(NULL AS INTEGER) idV, CAST(NULL AS DATE) dateRes FROM Client C WHERE C.numCl NOT IN (SELECT numCl FROM Reservation WHERE dateRes < TO_DATE('2003-11-10','YYYY-MM-DD'))"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "RIGHT JOIN + IS NULL",
+   "sql": "SELECT C.numCl, C.nom, R.idV, R.dateRes FROM Reservation R RIGHT OUTER JOIN Client C ON R.numCl = C.numCl AND R.dateRes < TO_DATE('2003-11-10','YYYY-MM-DD') WHERE R.dateRes IS NULL"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "MINUS en deux blocs avec NULL",
+   "sql": "SELECT numCl, nom, NULL, NULL FROM Client MINUS SELECT C.numCl, nom, NULL, NULL FROM Client C INNER JOIN Reservation R ON C.numCl = R.numCl WHERE dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "condition dateRes dans WHERE : résultat vide",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl WHERE R.numCl IS NULL AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "IS NULL sans date : clients jamais réservé seulement",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl WHERE R.numCl IS NULL"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "= NULL au lieu de IS NULL",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD') WHERE R.numCl = NULL"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "dateRes >= : mauvais sens",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes >= TO_DATE('2003-11-10','YYYY-MM-DD') WHERE R.numCl IS NULL"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "numCl ambigu dans WHERE",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD') WHERE numCl IS NULL"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "point-virgule dans l'ON",
+   "sql": "SELECT C.numCl, nom, idV, dateRes FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl AND dateRes < TO_DATE('2003-11-10','YYYY-MM-DD'); WHERE R.numCl IS NULL"
+  },
+  {
+   "q": "q3a",
+   "label": "juste",
+   "why": "LEFT JOIN sans OUTER, ON ville = villeDep",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT JOIN Voyage ON ville = villeDep"
+  },
+  {
+   "q": "q3a",
+   "label": "juste",
+   "why": "alias et préfixes",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C LEFT OUTER JOIN Voyage V ON C.ville = V.villeDep"
+  },
+  {
+   "q": "q3a",
+   "label": "juste",
+   "why": "RIGHT JOIN inversé",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Voyage V RIGHT OUTER JOIN Client C ON V.villeDep = C.ville"
+  },
+  {
+   "q": "q3a",
+   "label": "juste",
+   "why": "ON dans l'ordre inverse, minuscules",
+   "sql": "select numcl, ville, idv, villedep, paysarr from client left outer join voyage on villedep = ville"
+  },
+  {
+   "q": "q3a",
+   "label": "juste",
+   "why": "FULL JOIN puis filtre : pas équivalent mais plausible via UNION",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C INNER JOIN Voyage V ON C.ville = V.villeDep UNION SELECT C.numCl, C.ville, NULL, NULL, NULL FROM Client C WHERE C.ville NOT IN (SELECT villeDep FROM Voyage WHERE villeDep IS NOT NULL)"
+  },
+  {
+   "q": "q3a",
+   "label": "juste",
+   "why": "UNION ALL avec NOT EXISTS",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C JOIN Voyage V ON C.ville = V.villeDep UNION ALL SELECT C.numCl, C.ville, NULL, NULL, NULL FROM Client C WHERE NOT EXISTS (SELECT * FROM Voyage V WHERE V.villeDep = C.ville)"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "INNER JOIN : perd les clients sans voyage",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client INNER JOIN Voyage ON ville = villeDep"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "jointure inversée : Voyage LEFT, perd des clients",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Voyage LEFT OUTER JOIN Client ON ville = villeDep"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "(+) d'Oracle",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client, Voyage WHERE ville = villeDep(+)"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "jointure sans condition (produit cartésien)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client CROSS JOIN Voyage"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "ON manquant (ORA-00905)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "nom de colonne mal orthographié",
+   "sql": "SELECT numCl, ville, idV, villeDepart, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDepart"
+  },
+  {
+   "q": "q3a",
+   "label": "faux",
+   "why": "WHERE au lieu de ON",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage WHERE ville = villeDep"
+  },
+  {
+   "q": "q3b",
+   "label": "juste",
+   "why": "LEFT JOIN depuis Voyage",
+   "sql": "SELECT V.idV, V.villeDep, V.paysArr, C.numCl, C.ville FROM Voyage V LEFT JOIN Client C ON V.villeDep = C.ville"
+  },
+  {
+   "q": "q3b",
+   "label": "juste",
+   "why": "RIGHT OUTER JOIN depuis Client",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client RIGHT OUTER JOIN Voyage ON ville = villeDep"
+  },
+  {
+   "q": "q3b",
+   "label": "juste",
+   "why": "majuscules, alias",
+   "sql": "SELECT V.IDV, V.VILLEDEP, V.PAYSARR, C.NUMCL, C.VILLE FROM VOYAGE V LEFT OUTER JOIN CLIENT C ON C.VILLE = V.VILLEDEP"
+  },
+  {
+   "q": "q3b",
+   "label": "juste",
+   "why": "colonnes dans un autre ordre",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q3b",
+   "label": "juste",
+   "why": "UNION INNER et voyages sans client",
+   "sql": "SELECT V.idV, V.villeDep, V.paysArr, C.numCl, C.ville FROM Voyage V, Client C WHERE V.villeDep = C.ville UNION SELECT V.idV, V.villeDep, V.paysArr, NULL, NULL FROM Voyage V WHERE V.villeDep NOT IN (SELECT ville FROM Client WHERE ville IS NOT NULL)"
+  },
+  {
+   "q": "q3b",
+   "label": "juste",
+   "why": "FULL OUTER JOIN filtré sur idV non nul",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage FULL OUTER JOIN Client ON villeDep = ville WHERE idV IS NOT NULL"
+  },
+  {
+   "q": "q3b",
+   "label": "faux",
+   "why": "INNER JOIN",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage INNER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q3b",
+   "label": "faux",
+   "why": "Client LEFT : mauvais côté",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client LEFT OUTER JOIN Voyage ON villeDep = ville"
+  },
+  {
+   "q": "q3b",
+   "label": "faux",
+   "why": "FULL JOIN sans filtre (clients sans voyage en plus)",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage FULL OUTER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q3b",
+   "label": "faux",
+   "why": "(+) du mauvais côté",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage V, Client C WHERE V.villeDep(+) = C.ville"
+  },
+  {
+   "q": "q3b",
+   "label": "faux",
+   "why": "colonne ambiguë idV inexistante dans Client mais table non préfixée correcte; faute de nom de table",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyages LEFT OUTER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q3b",
+   "label": "faux",
+   "why": "jointure avec = sur NULL non pertinente : ON 1=1",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON 1 = 1"
+  },
+  {
+   "q": "q4a",
+   "label": "juste",
+   "why": "condition Kenya dans ON, LEFT JOIN",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C LEFT JOIN Voyage V ON C.ville = V.villeDep AND V.paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4a",
+   "label": "juste",
+   "why": "RIGHT JOIN inversé",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Voyage RIGHT OUTER JOIN Client ON ville = villeDep AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4a",
+   "label": "juste",
+   "why": "sous-requête dans FROM filtrée",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN (SELECT idV, villeDep, paysArr FROM Voyage WHERE paysArr = 'KENYA') VK ON ville = villeDep"
+  },
+  {
+   "q": "q4a",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH vk AS (SELECT * FROM Voyage WHERE paysArr = 'KENYA') SELECT c.numCl, c.ville, vk.idV, vk.villeDep, vk.paysArr FROM Client c LEFT OUTER JOIN vk ON c.ville = vk.villeDep"
+  },
+  {
+   "q": "q4a",
+   "label": "juste",
+   "why": "paysArr = en minuscules fonction UPPER",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep AND UPPER(paysArr) = 'KENYA'"
+  },
+  {
+   "q": "q4a",
+   "label": "juste",
+   "why": "ordre ON inversé",
+   "sql": "select numCl, ville, idV, villeDep, paysArr from Client left outer join Voyage on 'KENYA' = paysArr and villeDep = ville"
+  },
+  {
+   "q": "q4a",
+   "label": "faux",
+   "why": "condition Kenya dans WHERE : réduit à une jointure interne",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4a",
+   "label": "faux",
+   "why": "INNER JOIN",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client INNER JOIN Voyage ON ville = villeDep AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4a",
+   "label": "faux",
+   "why": "guillemets doubles autour de KENYA (ORA-00904)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep AND paysArr = \"KENYA\""
+  },
+  {
+   "q": "q4a",
+   "label": "faux",
+   "why": "casse de la chaîne : 'Kenya'",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep AND paysArr = 'Kenya'"
+  },
+  {
+   "q": "q4a",
+   "label": "faux",
+   "why": "Voyage LEFT : mauvais côté",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Voyage LEFT OUTER JOIN Client ON ville = villeDep AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4a",
+   "label": "faux",
+   "why": "(+) avec constante",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client C, Voyage V WHERE C.ville = V.villeDep(+) AND V.paysArr(+) = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "juste",
+   "why": "WHERE Kenya, LEFT JOIN",
+   "sql": "SELECT V.idV, V.villeDep, V.paysArr, C.numCl, C.ville FROM Voyage V LEFT JOIN Client C ON V.villeDep = C.ville WHERE V.paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "juste",
+   "why": "RIGHT JOIN inversé",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client RIGHT OUTER JOIN Voyage ON ville = villeDep WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "juste",
+   "why": "sous-requête Kenya dans FROM",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM (SELECT * FROM Voyage WHERE paysArr = 'KENYA') LEFT OUTER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q4b",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "with vk as (select idV, villeDep, paysArr from Voyage where paysArr = 'KENYA') select idV, villeDep, paysArr, numCl, ville from vk left join Client on vk.villeDep = Client.ville"
+  },
+  {
+   "q": "q4b",
+   "label": "juste",
+   "why": "ON + WHERE sur Voyage (Kenya dans ON restreint)",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE paysArr LIKE 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "juste",
+   "why": "FULL JOIN puis filtre",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage FULL OUTER JOIN Client ON villeDep = ville WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "faux",
+   "why": "Kenya dans ON : tous les voyages conservés (non filtrés)",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "faux",
+   "why": "INNER JOIN : perd les voyages sans client",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage INNER JOIN Client ON villeDep = ville WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "faux",
+   "why": "côté inversé : Client LEFT",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client LEFT OUTER JOIN Voyage ON villeDep = ville WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4b",
+   "label": "faux",
+   "why": "guillemets doubles",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE paysArr = \"KENYA\""
+  },
+  {
+   "q": "q4b",
+   "label": "faux",
+   "why": "WHERE placé avant la jointure",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage WHERE paysArr = 'KENYA' LEFT OUTER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q4b",
+   "label": "faux",
+   "why": "alias de Client non défini",
+   "sql": "SELECT idV, villeDep, paysArr, C.numCl, C.ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q4c",
+   "label": "juste",
+   "why": "WHERE numCl > 2200 sur la table gauche",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C LEFT JOIN Voyage V ON C.ville = V.villeDep WHERE C.numCl > 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "juste",
+   "why": "RIGHT JOIN inversé",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Voyage RIGHT OUTER JOIN Client ON ville = villeDep WHERE numCl > 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "juste",
+   "why": "condition sur Client dans ON : faux logiquement mais juste ? non",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM (SELECT * FROM Client WHERE numCl > 2200) LEFT OUTER JOIN Voyage ON ville = villeDep"
+  },
+  {
+   "q": "q4c",
+   "label": "juste",
+   "why": "CTE sur Client",
+   "sql": "WITH cl AS (SELECT numCl, ville FROM Client WHERE numCl > 2200) SELECT cl.numCl, cl.ville, V.idV, V.villeDep, V.paysArr FROM cl LEFT OUTER JOIN Voyage V ON cl.ville = V.villeDep"
+  },
+  {
+   "q": "q4c",
+   "label": "juste",
+   "why": "NOT <= 2200",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep WHERE NOT numCl <= 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "juste",
+   "why": "BETWEEN borne haute large",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep WHERE numCl BETWEEN 2201 AND 99999"
+  },
+  {
+   "q": "q4c",
+   "label": "faux",
+   "why": "condition dans ON : conserve tous les clients",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep AND numCl > 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "faux",
+   "why": ">= 2200 au lieu de > 2200",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep WHERE numCl >= 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "faux",
+   "why": "INNER JOIN",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client INNER JOIN Voyage ON ville = villeDep WHERE numCl > 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "faux",
+   "why": "numCl entre guillemets simples (comparaison texte)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep WHERE numCl > '2200'"
+  },
+  {
+   "q": "q4c",
+   "label": "faux",
+   "why": "jointure inversée Voyage LEFT",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Voyage LEFT OUTER JOIN Client ON ville = villeDep WHERE numCl > 2200"
+  },
+  {
+   "q": "q4c",
+   "label": "faux",
+   "why": "AND sans WHERE (ORA-00933)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep AND numCl > 2200 WHERE"
+  },
+  {
+   "q": "q4d",
+   "label": "juste",
+   "why": "condition dans ON",
+   "sql": "SELECT V.idV, V.villeDep, V.paysArr, C.numCl, C.ville FROM Voyage V LEFT JOIN Client C ON V.villeDep = C.ville AND C.numCl > 2200"
+  },
+  {
+   "q": "q4d",
+   "label": "juste",
+   "why": "RIGHT JOIN inversé",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client RIGHT OUTER JOIN Voyage ON villeDep = ville AND numCl > 2200"
+  },
+  {
+   "q": "q4d",
+   "label": "juste",
+   "why": "sous-requête sur Client",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN (SELECT numCl, ville FROM Client WHERE numCl > 2200) C ON villeDep = C.ville"
+  },
+  {
+   "q": "q4d",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "with grands as (select * from Client where numCl > 2200) select idV, villeDep, paysArr, numCl, ville from Voyage left outer join grands on villeDep = ville"
+  },
+  {
+   "q": "q4d",
+   "label": "juste",
+   "why": "ON condition en premier",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON numCl > 2200 AND villeDep = ville"
+  },
+  {
+   "q": "q4d",
+   "label": "juste",
+   "why": "NOT <= dans ON",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville AND NOT numCl <= 2200"
+  },
+  {
+   "q": "q4d",
+   "label": "faux",
+   "why": "condition dans WHERE : perd les voyages sans client >2200",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE numCl > 2200"
+  },
+  {
+   "q": "q4d",
+   "label": "faux",
+   "why": "INNER JOIN",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage INNER JOIN Client ON villeDep = ville AND numCl > 2200"
+  },
+  {
+   "q": "q4d",
+   "label": "faux",
+   "why": "Client LEFT : mauvais côté",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client LEFT OUTER JOIN Voyage ON villeDep = ville AND numCl > 2200"
+  },
+  {
+   "q": "q4d",
+   "label": "faux",
+   "why": "WHERE numCl > 2200 OR numCl IS NULL (rend aussi clients >2200 manquants différemment)",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE numCl > 2200 OR numCl IS NULL"
+  },
+  {
+   "q": "q4d",
+   "label": "faux",
+   "why": "GROUP BY inutile avec colonnes non agrégées partiellement",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville AND numCl > 2200 GROUP BY idV"
+  },
+  {
+   "q": "q4d",
+   "label": "faux",
+   "why": "== au lieu de =",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep == ville AND numCl > 2200"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "corrigé reformulé en LEFT JOIN, IS NULL sur idV",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C LEFT JOIN Voyage V ON C.ville = V.villeDep AND V.paysArr = 'KENYA' WHERE V.idV IS NULL"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "NOT EXISTS avec NULL",
+   "sql": "SELECT C.numCl, C.ville, NULL, NULL, NULL FROM Client C WHERE NOT EXISTS (SELECT * FROM Voyage V WHERE V.villeDep = C.ville AND V.paysArr = 'KENYA')"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "NOT IN sur villeDep non nul",
+   "sql": "SELECT C.numCl, C.ville, CAST(NULL AS NUMBER) idV, CAST(NULL AS VARCHAR2(20)) villeDep, CAST(NULL AS VARCHAR2(20)) paysArr FROM Client C WHERE C.ville NOT IN (SELECT villeDep FROM Voyage WHERE paysArr = 'KENYA')"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "RIGHT JOIN + IS NULL sur paysArr",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Voyage V RIGHT OUTER JOIN Client C ON C.ville = V.villeDep AND V.paysArr = 'KENYA' WHERE V.paysArr IS NULL"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN (SELECT idV, villeDep, paysArr FROM Voyage WHERE paysArr = 'KENYA') ON ville = villeDep WHERE villeDep IS NULL"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT numCl, ville, NULL, NULL, NULL FROM Client MINUS SELECT C.numCl, C.ville, NULL, NULL, NULL FROM Client C INNER JOIN Voyage V ON C.ville = V.villeDep WHERE V.paysArr = 'KENYA'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "Kenya dans WHERE : résultat vide",
+   "sql": "SELECT C.numCl, ville, idV, villeDep, paysArr FROM Client C LEFT OUTER JOIN Voyage ON ville = villeDep WHERE paysArr = 'KENYA' AND idV IS NULL"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "paysArr <> 'KENYA' : mauvaise logique",
+   "sql": "SELECT C.numCl, ville, idV, villeDep, paysArr FROM Client C LEFT OUTER JOIN Voyage ON ville = villeDep WHERE paysArr <> 'KENYA'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "IS NULL manquant, renvoie tous les clients",
+   "sql": "SELECT C.numCl, ville, idV, villeDep, paysArr FROM Client C LEFT OUTER JOIN Voyage ON ville = villeDep AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "INNER JOIN puis IS NULL : vide",
+   "sql": "SELECT C.numCl, ville, idV, villeDep, paysArr FROM Client C INNER JOIN Voyage ON ville = villeDep AND paysArr = 'KENYA' WHERE idV IS NULL"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT C.numCl, ville, idV, villeDep, paysArr FROM Client C LEFT OUTER JOIN Voyage ON ville = villeDep AND paysArr = 'KENYA' WHERE idV = NULL"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "NOT IN sans filtre NULL sur colonne nullable villeDep",
+   "sql": "SELECT C.numCl, ville, NULL, NULL, NULL FROM Client C WHERE ville NOT IN (SELECT villeDep FROM Voyage WHERE paysArr = 'KENYA' OR villeDep IS NULL)"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "IS NULL sur numCl, alias C",
+   "sql": "SELECT V.idV, V.villeDep, V.paysArr, C.numCl, C.ville FROM Voyage V LEFT JOIN Client C ON V.villeDep = C.ville AND C.numCl > 2200 WHERE C.numCl IS NULL"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "NOT EXISTS avec NULL",
+   "sql": "SELECT V.idV, V.villeDep, V.paysArr, NULL, NULL FROM Voyage V WHERE NOT EXISTS (SELECT * FROM Client C WHERE C.ville = V.villeDep AND C.numCl > 2200)"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "NOT IN avec sous-requête ville (ville nullable filtré)",
+   "sql": "SELECT idV, villeDep, paysArr, CAST(NULL AS INTEGER) numCl, CAST(NULL AS VARCHAR2(20)) ville FROM Voyage WHERE villeDep NOT IN (SELECT ville FROM Client WHERE numCl > 2200 AND ville IS NOT NULL)"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "RIGHT JOIN, IS NULL sur ville",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Client RIGHT OUTER JOIN Voyage ON villeDep = ville AND numCl > 2200 WHERE ville IS NULL"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "CTE puis IS NULL",
+   "sql": "WITH grands AS (SELECT numCl, ville FROM Client WHERE numCl > 2200) SELECT idV, villeDep, paysArr, grands.numCl, grands.ville FROM Voyage LEFT OUTER JOIN grands ON villeDep = grands.ville WHERE grands.numCl IS NULL"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "MINUS sur idV",
+   "sql": "SELECT idV, villeDep, paysArr, NULL, NULL FROM Voyage WHERE idV IN (SELECT idV FROM Voyage MINUS SELECT V.idV FROM Voyage V INNER JOIN Client C ON V.villeDep = C.ville AND C.numCl > 2200)"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "condition >2200 dans WHERE : vide",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE numCl > 2200 AND numCl IS NULL"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "sans filtre IS NULL : renvoie tous les voyages",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville AND numCl > 2200"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "IS NULL sans >2200 : voyages sans aucun client",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville WHERE numCl IS NULL"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "numCl <= 2200 : mauvaise négation",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville AND numCl <= 2200 WHERE numCl IS NULL"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "IS NOT NULL",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage LEFT OUTER JOIN Client ON villeDep = ville AND numCl > 2200 WHERE numCl IS NOT NULL"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "numCl ambigu (alias C défini mais colonne seule dans SELECT de deux tables)",
+   "sql": "SELECT idV, villeDep, paysArr, numCl, ville FROM Voyage V LEFT OUTER JOIN Client C ON V.villeDep = C.ville AND C.numCl > 2200 WHERE numCl IS NULL AND idV = V.idV AND ville = ville"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "COUNT(idV), alias",
+   "sql": "SELECT paysArr, COUNT(idV) AS nb FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "COUNT(*) sans alias",
+   "sql": "SELECT paysArr, COUNT(*) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "colonnes inversées",
+   "sql": "SELECT COUNT(*) nbVoyages, paysArr FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "alias avec guillemets doubles (valide pour alias)",
+   "sql": "SELECT paysArr \"Pays\", COUNT(*) \"Nombre\" FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "ORDER BY ajouté",
+   "sql": "select paysArr, count(*) as nbVoyages from Voyage group by paysArr order by paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "COUNT(1)",
+   "sql": "SELECT V.paysArr, COUNT(1) AS nbVoyages FROM Voyage V GROUP BY V.paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "COUNT(villeArr) (si pas de NULL)",
+   "sql": "SELECT paysArr, COUNT(villeArr) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "GROUP BY manquant (ORA-00937)",
+   "sql": "SELECT paysArr, COUNT(*) FROM Voyage"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "GROUP BY sur mauvaise colonne",
+   "sql": "SELECT paysArr, COUNT(*) FROM Voyage GROUP BY villeArr"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "COUNT(DISTINCT villeArr) : compte les villes",
+   "sql": "SELECT paysArr, COUNT(DISTINCT villeArr) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "alias utilisé dans GROUP BY (ORA-00904)",
+   "sql": "SELECT paysArr AS pays, COUNT(*) AS nb FROM Voyage GROUP BY pays"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "agrégat dans WHERE (ORA-00934)",
+   "sql": "SELECT paysArr, COUNT(*) FROM Voyage WHERE COUNT(*) > 0 GROUP BY paysArr"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "colonne en trop dans SELECT",
+   "sql": "SELECT paysArr, villeArr, COUNT(*) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "GROUP BY pays, ville",
+   "sql": "SELECT paysArr, villeArr, COUNT(*) AS nbVoyages FROM Voyage GROUP BY paysArr, villeArr"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "GROUP BY ordre inversé",
+   "sql": "SELECT paysArr, villeArr, COUNT(idV) FROM Voyage GROUP BY villeArr, paysArr"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "ORDER BY",
+   "sql": "SELECT villeArr, paysArr, COUNT(*) nb FROM Voyage GROUP BY paysArr, villeArr ORDER BY paysArr, villeArr"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "GROUP BY positionnel interdit en Oracle; ici alias de table",
+   "sql": "SELECT V.paysArr, V.villeArr, COUNT(*) FROM Voyage V GROUP BY V.paysArr, V.villeArr"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT paysArr, villeArr, nb FROM (SELECT paysArr, villeArr, COUNT(*) nb FROM Voyage GROUP BY paysArr, villeArr)"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "majuscules",
+   "sql": "SELECT PAYSARR, VILLEARR, COUNT(*) AS NBVOYAGES FROM VOYAGE GROUP BY PAYSARR, VILLEARR"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "GROUP BY incomplet (ORA-00979)",
+   "sql": "SELECT paysArr, villeArr, COUNT(*) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "GROUP BY villeArr seul",
+   "sql": "SELECT paysArr, villeArr, COUNT(*) FROM Voyage GROUP BY villeArr"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "GROUP BY numéros de colonnes (ORA-00979 / invalide)",
+   "sql": "SELECT paysArr, villeArr, COUNT(*) FROM Voyage GROUP BY 1, 2"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "alias dans GROUP BY",
+   "sql": "SELECT paysArr AS p, villeArr AS v, COUNT(*) FROM Voyage GROUP BY p, v"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "HAVING sans GROUP BY",
+   "sql": "SELECT paysArr, villeArr, COUNT(*) FROM Voyage HAVING COUNT(*) > 0"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "virgule en trop avant FROM",
+   "sql": "SELECT paysArr, villeArr, COUNT(*), FROM Voyage GROUP BY paysArr, villeArr"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "COUNT DISTINCT",
+   "sql": "SELECT paysArr, COUNT(DISTINCT villeArr) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "deux niveaux : sous-requête DISTINCT",
+   "sql": "SELECT paysArr, COUNT(*) AS nbVilles FROM (SELECT DISTINCT paysArr, villeArr FROM Voyage) GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH pv AS (SELECT DISTINCT paysArr, villeArr FROM Voyage) SELECT paysArr, COUNT(villeArr) nbVilles FROM pv GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "GROUP BY sous-requête sur pays/ville",
+   "sql": "SELECT paysArr, COUNT(*) FROM (SELECT paysArr, villeArr FROM Voyage GROUP BY paysArr, villeArr) T GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "alias de table",
+   "sql": "SELECT V.paysArr, COUNT(DISTINCT V.villeArr) AS nbVilles FROM Voyage V GROUP BY V.paysArr ORDER BY V.paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "colonnes inversées",
+   "sql": "select count(distinct villeArr) as nbVilles, paysArr from Voyage group by paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "sans DISTINCT : compte les voyages",
+   "sql": "SELECT paysArr, COUNT(villeArr) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "COUNT(*) au lieu de COUNT(DISTINCT)",
+   "sql": "SELECT paysArr, COUNT(*) AS nbVilles FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "DISTINCT mal placé",
+   "sql": "SELECT DISTINCT paysArr, COUNT(villeArr) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "COUNT(DISTINCT paysArr, villeArr) (ORA-00909)",
+   "sql": "SELECT paysArr, COUNT(DISTINCT paysArr, villeArr) FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "GROUP BY sur villeArr",
+   "sql": "SELECT paysArr, COUNT(DISTINCT villeArr) FROM Voyage GROUP BY villeArr"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "parenthèse manquante",
+   "sql": "SELECT paysArr, COUNT(DISTINCT villeArr FROM Voyage GROUP BY paysArr"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "JOIN simple, COUNT(*)",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) AS nbDates FROM Voyage V JOIN Planning P ON V.idV = P.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "COUNT(P.dateDep), NATURAL JOIN pas ; USING",
+   "sql": "SELECT idV, villeArr, COUNT(dateDep) FROM Voyage INNER JOIN Planning USING (idV) GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NATURAL JOIN",
+   "sql": "SELECT idV, villeArr, COUNT(dateDep) nbDates FROM Voyage NATURAL JOIN Planning GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "jointure dans WHERE (ancienne syntaxe)",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(P.dateDep) FROM Voyage V, Planning P WHERE V.idV = P.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "sous-requête agrégée dans FROM",
+   "sql": "SELECT V.idV, V.villeArr, T.nb FROM Voyage V INNER JOIN (SELECT idV, COUNT(*) nb FROM Planning GROUP BY idV) T ON V.idV = T.idV"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "LEFT JOIN et HAVING > 0",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(P.dateDep) AS nbDates FROM Voyage V LEFT OUTER JOIN Planning P ON V.idV = P.idV GROUP BY V.idV, V.villeArr HAVING COUNT(P.dateDep) > 0"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "RIGHT JOIN",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(P.dateDep) FROM Planning P RIGHT JOIN Voyage V ON P.idV = V.idV GROUP BY V.idV, V.villeArr HAVING COUNT(*) >= 1 AND COUNT(P.dateDep) >= 1"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "LEFT JOIN sans HAVING : inclut voyages sans date",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(P.dateDep) AS nbDates FROM Voyage V LEFT OUTER JOIN Planning P ON V.idV = P.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "idV ambigu (ORA-00918)",
+   "sql": "SELECT idV, villeArr, COUNT(dateDep) FROM Voyage V INNER JOIN Planning P ON V.idV = P.idV GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "GROUP BY incomplet (villeArr manquant)",
+   "sql": "SELECT V.idV, villeArr, COUNT(dateDep) FROM Voyage V INNER JOIN Planning P ON V.idV = P.idV GROUP BY V.idV"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "COUNT(*) sur LEFT JOIN : 1 pour voyages sans date",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V LEFT OUTER JOIN Planning P ON V.idV = P.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(dateDep) FROM Voyage V INNER JOIN Planning P ON V.idV = P.idV WHERE COUNT(dateDep) > 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "alias de colonne réutilisé dans HAVING",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(dateDep) AS nbDates FROM Voyage V INNER JOIN Planning P ON V.idV = P.idV GROUP BY V.idV, V.villeArr HAVING nbDates > 0"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "prix = 0 OR prix IS NULL, COUNT(*)",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) AS nbOptions FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE C.prix = 0 OR C.prix IS NULL GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "NVL",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(C.code) FROM Voyage V INNER JOIN Carac C ON V.idV = C.idV WHERE NVL(C.prix, 0) = 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "COALESCE",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) nb FROM Voyage V, Carac C WHERE V.idV = C.idV AND COALESCE(C.prix, 0) = 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "CASE dans SUM",
+   "sql": "SELECT V.idV, V.villeArr, SUM(CASE WHEN C.prix IS NULL OR C.prix = 0 THEN 1 ELSE 0 END) AS nb FROM Voyage V INNER JOIN Carac C ON V.idV = C.idV GROUP BY V.idV, V.villeArr HAVING SUM(CASE WHEN C.prix IS NULL OR C.prix = 0 THEN 1 ELSE 0 END) > 0"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "sous-requête filtrée puis jointure",
+   "sql": "SELECT V.idV, V.villeArr, T.nb FROM Voyage V INNER JOIN (SELECT idV, COUNT(*) nb FROM Carac WHERE prix IS NULL OR prix = 0 GROUP BY idV) T ON T.idV = V.idV"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "USING",
+   "sql": "SELECT idV, villeArr, COUNT(code) FROM Voyage INNER JOIN Carac USING (idV) WHERE prix IS NULL OR prix = 0 GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "prix = 0 seul : oublie NULL",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE C.prix = 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "prix IS NULL seul",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE C.prix IS NULL GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "LEFT JOIN + COUNT(*) : voyages sans option",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V LEFT OUTER JOIN Carac C ON V.idV = C.idV AND (C.prix = 0 OR C.prix IS NULL) GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "prix = NULL",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE C.prix = 0 OR C.prix = NULL GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "idV ambigu",
+   "sql": "SELECT idV, villeArr, COUNT(code) FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE prix = 0 OR prix IS NULL GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "OR sans parenthèses avec AND : mélange",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE prix = 0 OR prix IS NULL AND V.idV > 100 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "WHERE IS NOT NULL",
+   "sql": "SELECT categorie, COUNT(*) FROM Client WHERE categorie IS NOT NULL GROUP BY categorie"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "COUNT(numCl) avec IS NOT NULL",
+   "sql": "SELECT categorie, COUNT(numCl) AS nb FROM Client WHERE categorie IS NOT NULL GROUP BY categorie"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "HAVING categorie IS NOT NULL",
+   "sql": "SELECT categorie, COUNT(*) FROM Client GROUP BY categorie HAVING categorie IS NOT NULL"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "sous-requête",
+   "sql": "SELECT categorie, COUNT(*) nbClients FROM (SELECT * FROM Client WHERE categorie IS NOT NULL) GROUP BY categorie"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "NOT categorie IS NULL, alias C",
+   "sql": "SELECT C.categorie, COUNT(*) FROM Client C WHERE NOT C.categorie IS NULL GROUP BY C.categorie ORDER BY 2 DESC"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "colonnes inversées",
+   "sql": "select count(*) nb, categorie from client where categorie is not null group by categorie"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "sans filtre NULL : 3 lignes dont NULL",
+   "sql": "SELECT categorie, COUNT(*) FROM Client GROUP BY categorie"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "COUNT(categorie) sans GROUP BY",
+   "sql": "SELECT categorie, COUNT(categorie) FROM Client"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "categorie <> NULL",
+   "sql": "SELECT categorie, COUNT(*) FROM Client WHERE categorie <> NULL GROUP BY categorie"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "!= '' (chaîne vide = NULL en Oracle)",
+   "sql": "SELECT categorie, COUNT(*) FROM Client WHERE categorie != '' GROUP BY categorie"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "COUNT(DISTINCT categorie) : un seul nombre",
+   "sql": "SELECT COUNT(DISTINCT categorie) FROM Client"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "accent/orthographe : catégorie",
+   "sql": "SELECT catégorie, COUNT(*) FROM Client WHERE catégorie IS NOT NULL GROUP BY catégorie"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "COUNT(*) et SUM(nbPers)",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) AS nbRes, SUM(R.nbPers) AS totalPers FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "NVL dans SUM",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(R.numCl), SUM(NVL(R.nbPers, 0)) FROM Voyage V INNER JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "USING",
+   "sql": "SELECT idV, villeArr, COUNT(*), SUM(nbPers) FROM Voyage INNER JOIN Reservation USING (idV) GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "sous-requête agrégée sur Reservation",
+   "sql": "SELECT V.idV, V.villeArr, T.nb, T.tot FROM Voyage V INNER JOIN (SELECT idV, COUNT(*) nb, SUM(nbPers) tot FROM Reservation GROUP BY idV) T ON V.idV = T.idV"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "jointure dans WHERE",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(R.dateRes), SUM(R.nbPers) FROM Voyage V, Reservation R WHERE V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "LEFT JOIN + HAVING COUNT(R.numCl) > 0",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(R.numCl) AS nbRes, SUM(R.nbPers) AS tot FROM Voyage V LEFT JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr HAVING COUNT(R.numCl) > 0"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "LEFT JOIN sans HAVING : inclut voyages non réservés",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(R.numCl), SUM(R.nbPers) FROM Voyage V LEFT OUTER JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "idV ambigu",
+   "sql": "SELECT idV, villeArr, COUNT(*), SUM(nbPers) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY idV, villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "GROUP BY incomplet",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*), SUM(nbPers) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "COUNT(DISTINCT idV) : toujours 1",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(DISTINCT R.idV), SUM(nbPers) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "COUNT(nbPers) au lieu de COUNT(*) : ignore NULL",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(R.nbPers), SUM(R.nbPers) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "IFNULL (MySQL)",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*), SUM(IFNULL(nbPers, 0)) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "SUM(nbPers) dans le WHERE",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*), SUM(nbPers) FROM Voyage V JOIN Reservation R ON V.idV = R.idV WHERE SUM(nbPers) > 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "AVG(prix) ignore NULL, HAVING",
+   "sql": "SELECT idV, AVG(prix) FROM Carac GROUP BY idV HAVING AVG(prix) IS NOT NULL"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "WHERE prix IS NOT NULL, alias",
+   "sql": "SELECT idV, AVG(prix) AS prixMoyen FROM Carac WHERE prix IS NOT NULL GROUP BY idV ORDER BY idV"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "ROUND",
+   "sql": "SELECT idV, ROUND(AVG(prix), 2) AS moyenne FROM Carac WHERE prix IS NOT NULL GROUP BY idV"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "SUM/COUNT",
+   "sql": "SELECT idV, SUM(prix) / COUNT(prix) FROM Carac GROUP BY idV HAVING COUNT(prix) > 0"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "sous-requête",
+   "sql": "SELECT idV, moy FROM (SELECT idV, AVG(prix) moy FROM Carac GROUP BY idV) WHERE moy IS NOT NULL"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "alias de table",
+   "sql": "SELECT C.idV, AVG(C.prix) FROM Carac C WHERE C.prix IS NOT NULL GROUP BY C.idV"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "AVG(NVL(prix,0)) : compte les NULL comme 0",
+   "sql": "SELECT idV, AVG(NVL(prix, 0)) FROM Carac GROUP BY idV"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "sans filtre : voyages à prix tous NULL avec NULL",
+   "sql": "SELECT idV, AVG(prix) FROM Carac GROUP BY idV"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "AVG(COALESCE(prix,0))",
+   "sql": "SELECT idV, AVG(COALESCE(prix, 0)) AS prixMoyen FROM Carac GROUP BY idV"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "GROUP BY manquant",
+   "sql": "SELECT idV, AVG(prix) FROM Carac WHERE prix IS NOT NULL"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "alias dans HAVING",
+   "sql": "SELECT idV, AVG(prix) AS m FROM Carac GROUP BY idV HAVING m IS NOT NULL"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "AVERAGE inexistant",
+   "sql": "SELECT idV, AVERAGE(prix) FROM Carac GROUP BY idV"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "jointure inutile avec Voyage et idV ambigu",
+   "sql": "SELECT idV, AVG(prix) FROM Voyage V JOIN Carac C ON V.idV = C.idV GROUP BY idV"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "deux sous-requêtes agrégées jointes",
+   "sql": "SELECT V.idV, V.villeArr, G.nb nbGratuites, P.nb nbPayantes FROM Voyage V JOIN (SELECT idV, COUNT(*) nb FROM Carac WHERE prix IS NULL OR prix = 0 GROUP BY idV) G ON V.idV = G.idV JOIN (SELECT idV, COUNT(*) nb FROM Carac WHERE prix > 0 GROUP BY idV) P ON V.idV = P.idV"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "SUM CASE + HAVING",
+   "sql": "SELECT V.idV, V.villeArr, SUM(CASE WHEN C.prix IS NULL OR C.prix = 0 THEN 1 ELSE 0 END) AS nbGratuites, SUM(CASE WHEN C.prix > 0 THEN 1 ELSE 0 END) AS nbPayantes FROM Voyage V JOIN Carac C ON V.idV = C.idV GROUP BY V.idV, V.villeArr HAVING SUM(CASE WHEN C.prix IS NULL OR C.prix = 0 THEN 1 ELSE 0 END) > 0 AND SUM(CASE WHEN C.prix > 0 THEN 1 ELSE 0 END) > 0"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "COUNT(CASE) + HAVING",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(CASE WHEN NVL(C.prix,0) = 0 THEN 1 END) AS nbGratuites, COUNT(CASE WHEN C.prix <> 0 THEN 1 END) AS nbPayantes FROM Voyage V INNER JOIN Carac C ON V.idV = C.idV GROUP BY V.idV, V.villeArr HAVING COUNT(CASE WHEN NVL(C.prix,0) = 0 THEN 1 END) > 0 AND COUNT(CASE WHEN C.prix <> 0 THEN 1 END) > 0"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "auto-jointure avec NVL",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(DISTINCT G.code) nbGratuites, COUNT(DISTINCT P.code) nbPayantes FROM Voyage V, Carac G, Carac P WHERE V.idV = G.idV AND V.idV = P.idV AND NVL(G.prix, 0) = 0 AND NVL(P.prix, 0) > 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "CTE gratuites/payantes",
+   "sql": "WITH gr AS (SELECT idV, COUNT(*) nb FROM Carac WHERE COALESCE(prix, 0) = 0 GROUP BY idV), pa AS (SELECT idV, COUNT(*) nb FROM Carac WHERE prix <> 0 GROUP BY idV) SELECT V.idV, V.villeArr, gr.nb, pa.nb FROM Voyage V, gr, pa WHERE V.idV = gr.idV AND V.idV = pa.idV"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "CTE avec USING",
+   "sql": "WITH g AS (SELECT idV, COUNT(*) AS nbGratuites FROM Carac WHERE prix IS NULL OR prix = 0 GROUP BY idV), p AS (SELECT idV, COUNT(*) AS nbPayantes FROM Carac WHERE prix > 0 GROUP BY idV) SELECT idV, villeArr, nbGratuites, nbPayantes FROM Voyage JOIN g USING (idV) JOIN p USING (idV)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "COUNT(*) sur auto-jointure : produit des deux comptages",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*), COUNT(*) FROM Voyage V JOIN Carac G ON V.idV = G.idV JOIN Carac P ON V.idV = P.idV WHERE (G.prix IS NULL OR G.prix = 0) AND P.prix <> 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "oublie NULL des gratuites",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(DISTINCT G.code), COUNT(DISTINCT P.code) FROM Voyage V JOIN Carac G ON V.idV = G.idV JOIN Carac P ON V.idV = P.idV WHERE G.prix = 0 AND P.prix <> 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "COUNT(prix) : ignore les NULL gratuits",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(CASE WHEN C.prix = 0 THEN 1 END), COUNT(CASE WHEN C.prix > 0 THEN 1 END) FROM Voyage V JOIN Carac C ON V.idV = C.idV GROUP BY V.idV, V.villeArr HAVING COUNT(CASE WHEN C.prix = 0 THEN 1 END) > 0"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "aucune clause HAVING : voyages sans l'un des deux types",
+   "sql": "SELECT V.idV, V.villeArr, SUM(CASE WHEN C.prix IS NULL OR C.prix = 0 THEN 1 ELSE 0 END), SUM(CASE WHEN C.prix > 0 THEN 1 ELSE 0 END) FROM Voyage V JOIN Carac C ON V.idV = C.idV GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "alias de colonne dans HAVING",
+   "sql": "SELECT V.idV, V.villeArr, SUM(CASE WHEN C.prix > 0 THEN 1 ELSE 0 END) nbP FROM Voyage V JOIN Carac C ON V.idV = C.idV GROUP BY V.idV, V.villeArr HAVING nbP > 0"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT V.idV, V.villeArr, COUNT(*) FROM Voyage V JOIN Carac C ON V.idV = C.idV WHERE COUNT(C.prix) > 0 GROUP BY V.idV, V.villeArr"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "HAVING COUNT(*) > 5",
+   "sql": "SELECT ville, COUNT(*) FROM Client GROUP BY ville HAVING COUNT(*) > 5"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "alias, COUNT(numCl)",
+   "sql": "SELECT ville, COUNT(numCl) AS nbClients FROM Client GROUP BY ville HAVING COUNT(numCl) > 5"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "COUNT(*) >= 6",
+   "sql": "SELECT ville, COUNT(*) nb FROM Client GROUP BY ville HAVING COUNT(*) >= 6"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "sous-requête + WHERE",
+   "sql": "SELECT ville, nb FROM (SELECT ville, COUNT(*) nb FROM Client GROUP BY ville) WHERE nb > 5"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "ORDER BY",
+   "sql": "select ville, count(*) from client group by ville having count(*) > 5 order by count(*) desc"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "NOT <= 5",
+   "sql": "SELECT C.ville, COUNT(*) FROM Client C GROUP BY C.ville HAVING NOT COUNT(*) <= 5"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "agrégat dans WHERE (ORA-00934)",
+   "sql": "SELECT ville, COUNT(*) FROM Client WHERE COUNT(*) > 5 GROUP BY ville"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "HAVING sans GROUP BY",
+   "sql": "SELECT ville, COUNT(*) FROM Client HAVING COUNT(*) > 5"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "alias dans HAVING",
+   "sql": "SELECT ville, COUNT(*) AS nb FROM Client GROUP BY ville HAVING nb > 5"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "HAVING avant GROUP BY",
+   "sql": "SELECT ville, COUNT(*) FROM Client HAVING COUNT(*) > 5 GROUP BY ville"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "> 5 au lieu de > 5 : >= 5",
+   "sql": "SELECT ville, COUNT(*) FROM Client GROUP BY ville HAVING COUNT(*) >= 5"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "GROUP BY manquant sur ville",
+   "sql": "SELECT ville, COUNT(*) FROM Client GROUP BY categorie HAVING COUNT(*) > 5"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "LIMIT (MySQL)",
+   "sql": "SELECT ville, COUNT(*) FROM Client GROUP BY ville HAVING COUNT(*) > 5 LIMIT 5"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "jointure sur clé composite, alias",
+   "sql": "SELECT V.idV, V.paysArr, SUM(P.tarif * R.nbPers) AS montant FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "jointure dans WHERE",
+   "sql": "SELECT V.idV, V.paysArr, SUM(tarif * nbPers) FROM Voyage V, Planning P, Reservation R WHERE V.idV = P.idV AND P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "USING pour Planning, Reservation",
+   "sql": "SELECT idV, paysArr, SUM(tarif * nbPers) AS total FROM Voyage INNER JOIN Planning USING (idV) INNER JOIN Reservation USING (idV, dateDep) GROUP BY idV, paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "sous-requête Planning/Reservation puis jointure",
+   "sql": "SELECT V.idV, V.paysArr, T.total FROM Voyage V JOIN (SELECT R.idV, SUM(P.tarif * R.nbPers) total FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY R.idV) T ON V.idV = T.idV"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NVL sur nbPers",
+   "sql": "SELECT V.idV, V.paysArr, SUM(NVL(R.nbPers, 0) * P.tarif) FROM Voyage V INNER JOIN Reservation R ON V.idV = R.idV INNER JOIN Planning P ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "colonnes inversées",
+   "sql": "SELECT paysArr, V.idV, SUM(P.tarif * R.nbPers) FROM Planning P INNER JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep INNER JOIN Voyage V ON V.idV = P.idV GROUP BY paysArr, V.idV"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "jointure Planning sur idV seul : produit cartésien partiel",
+   "sql": "SELECT V.idV, V.paysArr, SUM(P.tarif * R.nbPers) FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON V.idV = R.idV GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "sans tenir compte du nombre de personnes",
+   "sql": "SELECT V.idV, V.paysArr, SUM(P.tarif) FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "idV ambigu",
+   "sql": "SELECT idV, paysArr, SUM(tarif * nbPers) FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY idV, paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "GROUP BY incomplet",
+   "sql": "SELECT V.idV, V.paysArr, SUM(tarif * nbPers) FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY V.idV"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "dateDep ambigu dans ON",
+   "sql": "SELECT V.idV, V.paysArr, SUM(tarif * nbPers) FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND dateDep = dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "LEFT JOIN : voyages non réservés avec NULL",
+   "sql": "SELECT V.idV, V.paysArr, SUM(tarif * nbPers) FROM Voyage V LEFT JOIN Planning P ON V.idV = P.idV LEFT JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "colonne mal orthographiée tarrif",
+   "sql": "SELECT V.idV, V.paysArr, SUM(tarrif * nbPers) FROM Voyage V JOIN Planning P ON V.idV = P.idV JOIN Reservation R ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY V.idV, V.paysArr"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "jointure Planning/Reservation, alias",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif * R.nbPers) FROM Planning P JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, P.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "depuis Reservation",
+   "sql": "SELECT R.idV, R.dateDep, SUM(R.nbPers * P.tarif) AS montant FROM Reservation R INNER JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep GROUP BY R.idV, R.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "USING (idV, dateDep)",
+   "sql": "SELECT idV, dateDep, SUM(tarif * nbPers) FROM Planning INNER JOIN Reservation USING (idV, dateDep) GROUP BY idV, dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "NATURAL JOIN",
+   "sql": "SELECT idV, dateDep, SUM(tarif * nbPers) AS total FROM Planning NATURAL JOIN Reservation GROUP BY idV, dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "jointure dans WHERE",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif * R.nbPers) FROM Planning P, Reservation R WHERE P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, P.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "LEFT JOIN + HAVING non nul",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif * R.nbPers) FROM Planning P LEFT JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, P.dateDep HAVING COUNT(R.numCl) > 0"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "jointure sur idV seulement : mélange les dates",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif * R.nbPers) FROM Planning P JOIN Reservation R ON P.idV = R.idV GROUP BY P.idV, P.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "LEFT JOIN sans HAVING : départs non réservés",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif * R.nbPers) FROM Planning P LEFT JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, P.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "GROUP BY idV seul",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif * R.nbPers) FROM Planning P JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "idV ambigu",
+   "sql": "SELECT idV, P.dateDep, SUM(tarif * nbPers) FROM Planning P JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY idV, P.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "dateDep ambigu",
+   "sql": "SELECT P.idV, dateDep, SUM(tarif * nbPers) FROM Planning P JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "SUM(tarif) * nbPers",
+   "sql": "SELECT P.idV, P.dateDep, SUM(P.tarif) * R.nbPers FROM Planning P JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, P.dateDep"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "alias dans GROUP BY",
+   "sql": "SELECT P.idV, P.dateDep AS d, SUM(tarif * nbPers) FROM Planning P JOIN Reservation R ON P.idV = R.idV AND P.dateDep = R.dateDep GROUP BY P.idV, d"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "sous-requête dans HAVING, jointure directe",
+   "sql": "SELECT V.paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.paysArr HAVING COUNT(*) > (SELECT COUNT(*) FROM Voyage V2 JOIN Reservation R2 ON V2.idV = R2.idV WHERE V2.paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CTE du corrigé en minuscules",
+   "sql": "with rp as (select paysArr from Voyage v inner join Reservation r on v.idV = r.idV) select paysArr from rp group by paysArr having count(*) > (select count(*) from rp where paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CTE avec nombre par pays et comparaison",
+   "sql": "WITH nb AS (SELECT paysArr, COUNT(*) n FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr) SELECT paysArr FROM nb WHERE n > (SELECT n FROM nb WHERE paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT paysArr FROM (SELECT V.paysArr, COUNT(*) n FROM Voyage V, Reservation R WHERE V.idV = R.idV GROUP BY V.paysArr) T WHERE T.n > (SELECT COUNT(*) FROM Voyage V, Reservation R WHERE V.idV = R.idV AND V.paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "COUNT(R.idV), USING",
+   "sql": "SELECT paysArr FROM Voyage INNER JOIN Reservation USING (idV) GROUP BY paysArr HAVING COUNT(idV) > (SELECT COUNT(idV) FROM Voyage INNER JOIN Reservation USING (idV) WHERE paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "> ALL non, ici > avec NVL",
+   "sql": "WITH nb AS (SELECT paysArr, COUNT(*) n FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr) SELECT paysArr FROM nb WHERE n > NVL((SELECT n FROM nb WHERE paysArr = 'ESPAGNE'), 0)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "= devant sous-requête sur ensemble multi-lignes (sans GROUP) ORA-01427",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr HAVING COUNT(*) > (SELECT COUNT(*) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "sous-requête multi-lignes avec WHERE sans agrégat",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr HAVING COUNT(*) > (SELECT COUNT(*) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr HAVING paysArr = 'ESPAGNE' OR 1 = 1)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV WHERE COUNT(*) > 5 GROUP BY paysArr"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": ">= au lieu de > : inclut peut-être l'Espagne",
+   "sql": "SELECT V.paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.paysArr HAVING COUNT(*) >= (SELECT COUNT(*) FROM Voyage V2 JOIN Reservation R2 ON V2.idV = R2.idV WHERE V2.paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "LEFT JOIN : compte les voyages sans réservation",
+   "sql": "SELECT V.paysArr FROM Voyage V LEFT JOIN Reservation R ON V.idV = R.idV GROUP BY V.paysArr HAVING COUNT(*) > (SELECT COUNT(*) FROM Voyage V2 JOIN Reservation R2 ON V2.idV = R2.idV WHERE V2.paysArr = 'ESPAGNE')"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "pays en minuscules 'Espagne' : sous-requête vide",
+   "sql": "SELECT V.paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY V.paysArr HAVING COUNT(*) > (SELECT COUNT(*) FROM Voyage V2 JOIN Reservation R2 ON V2.idV = R2.idV WHERE V2.paysArr = 'Espagne')"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "parenthèse manquante",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr HAVING COUNT(*) > (SELECT COUNT(*) FROM Voyage V JOIN Reservation R ON V.idV = R.idV WHERE paysArr = 'ESPAGNE'"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "CTE + MAX",
+   "sql": "WITH nb AS (SELECT categorie, COUNT(*) n FROM Client WHERE categorie IS NOT NULL GROUP BY categorie) SELECT categorie FROM nb WHERE n = (SELECT MAX(n) FROM nb)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "HAVING = (SELECT MAX(COUNT(*)) ...) imbriqué non; HAVING avec sous-requête",
+   "sql": "SELECT categorie FROM Client WHERE categorie IS NOT NULL GROUP BY categorie HAVING COUNT(*) >= ALL (SELECT COUNT(*) FROM Client WHERE categorie IS NOT NULL GROUP BY categorie)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "HAVING = MAX(COUNT(*)) Oracle",
+   "sql": "SELECT categorie FROM Client GROUP BY categorie HAVING COUNT(*) = (SELECT MAX(COUNT(*)) FROM Client WHERE categorie IS NOT NULL GROUP BY categorie) AND categorie IS NOT NULL"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT categorie FROM (SELECT categorie, COUNT(*) n FROM Client WHERE categorie IS NOT NULL GROUP BY categorie) T WHERE T.n = (SELECT MAX(n) FROM (SELECT COUNT(*) n FROM Client WHERE categorie IS NOT NULL GROUP BY categorie))"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "FETCH FIRST WITH TIES",
+   "sql": "SELECT categorie FROM Client WHERE categorie IS NOT NULL GROUP BY categorie ORDER BY COUNT(*) DESC FETCH FIRST 1 ROWS WITH TIES"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "NOT EXISTS plus grand",
+   "sql": "WITH nb AS (SELECT categorie, COUNT(*) n FROM Client WHERE categorie IS NOT NULL GROUP BY categorie) SELECT categorie FROM nb A WHERE NOT EXISTS (SELECT * FROM nb B WHERE B.n > A.n)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "oublie le filtre NULL : peut renvoyer NULL",
+   "sql": "SELECT categorie FROM Client GROUP BY categorie HAVING COUNT(*) >= ALL (SELECT COUNT(*) FROM Client GROUP BY categorie)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "ROWNUM / LIMIT 1",
+   "sql": "SELECT categorie FROM Client WHERE categorie IS NOT NULL GROUP BY categorie ORDER BY COUNT(*) DESC LIMIT 1"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "TOP 1 (SQL Server)",
+   "sql": "SELECT TOP 1 categorie FROM Client WHERE categorie IS NOT NULL GROUP BY categorie ORDER BY COUNT(*) DESC"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "FETCH FIRST 1 ROWS ONLY : ignore ex aequo",
+   "sql": "SELECT categorie FROM Client WHERE categorie IS NOT NULL GROUP BY categorie ORDER BY COUNT(*) DESC FETCH FIRST 1 ROWS ONLY"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT categorie FROM Client WHERE categorie IS NOT NULL GROUP BY categorie HAVING COUNT(*) = (SELECT COUNT(*) FROM Client WHERE categorie IS NOT NULL GROUP BY categorie)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "MAX(COUNT(*)) dans SELECT sans GROUP BY (ORA-00937)",
+   "sql": "SELECT categorie, MAX(COUNT(*)) FROM Client GROUP BY categorie"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT categorie FROM Client WHERE COUNT(*) = MAX(COUNT(*)) GROUP BY categorie"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "CTE + MAX",
+   "sql": "WITH nb AS (SELECT paysArr, COUNT(*) n FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr) SELECT paysArr FROM nb WHERE n = (SELECT MAX(n) FROM nb)"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "HAVING >= ALL",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr HAVING COUNT(*) >= ALL (SELECT COUNT(*) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr)"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "HAVING = MAX(COUNT(*)) imbriqué",
+   "sql": "SELECT V.paysArr FROM Voyage V, Reservation R WHERE V.idV = R.idV GROUP BY V.paysArr HAVING COUNT(*) = (SELECT MAX(COUNT(*)) FROM Voyage V2, Reservation R2 WHERE V2.idV = R2.idV GROUP BY V2.paysArr)"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "FETCH FIRST WITH TIES",
+   "sql": "SELECT paysArr FROM Voyage JOIN Reservation USING (idV) GROUP BY paysArr ORDER BY COUNT(*) DESC FETCH FIRST 1 ROW WITH TIES"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "WITH nb AS (SELECT paysArr, COUNT(*) n FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr) SELECT paysArr FROM nb A WHERE NOT EXISTS (SELECT 1 FROM nb B WHERE B.n > A.n)"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT paysArr FROM (SELECT paysArr, COUNT(*) n FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr) WHERE n >= ALL (SELECT COUNT(*) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "FETCH FIRST 1 ROWS ONLY : ne rend qu'un pays",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr ORDER BY COUNT(*) DESC FETCH FIRST 1 ROWS ONLY"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "LIMIT 1",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr ORDER BY COUNT(*) DESC LIMIT 1"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "ROWNUM = 1 avant tri",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV WHERE ROWNUM = 1 GROUP BY paysArr"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes (ORA-01427)",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr HAVING COUNT(*) = (SELECT COUNT(*) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "MAX(COUNT(*)) dans le SELECT avec paysArr (ORA-00937)",
+   "sql": "SELECT paysArr, MAX(COUNT(*)) FROM Voyage V JOIN Reservation R ON V.idV = R.idV GROUP BY paysArr"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "GROUP BY manquant : agrégat seul avec colonne",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV HAVING COUNT(*) >= ALL (SELECT COUNT(*) FROM Reservation)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "WHERE avec agrégat",
+   "sql": "SELECT paysArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV WHERE COUNT(*) = MAX(COUNT(*)) GROUP BY paysArr"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "IN et COUNT(*) global",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.numCl IN (SELECT R2.numCl FROM Reservation R2 JOIN Voyage V ON R2.idV = V.idV WHERE V.paysArr = 'KENYA') GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) AS nbRes FROM Client C INNER JOIN Reservation R ON C.numCl = R.numCl WHERE EXISTS (SELECT * FROM Reservation R2 INNER JOIN Voyage V ON V.idV = R2.idV WHERE R2.numCl = C.numCl AND V.paysArr = 'KENYA') GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "CTE des clients du Kenya",
+   "sql": "WITH kc AS (SELECT DISTINCT R.numCl FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE V.paysArr = 'KENYA') SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN kc ON kc.numCl = C.numCl GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "jointure sur sous-requête DISTINCT",
+   "sql": "SELECT C.numCl, C.nom, COUNT(R.idV) FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN (SELECT DISTINCT numCl FROM Reservation JOIN Voyage USING (idV) WHERE paysArr = 'KENYA') K ON K.numCl = C.numCl GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "= ANY",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C, Reservation R WHERE C.numCl = R.numCl AND C.numCl = ANY (SELECT numCl FROM Reservation, Voyage WHERE Reservation.idV = Voyage.idV AND paysArr = 'KENYA') GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "sous-requête corrélée scalaire",
+   "sql": "SELECT C.numCl, C.nom, (SELECT COUNT(*) FROM Reservation R WHERE R.numCl = C.numCl) AS nb FROM Client C WHERE C.numCl IN (SELECT R.numCl FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE V.paysArr = 'KENYA')"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "compte seulement les réservations du Kenya",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV WHERE V.paysArr = 'KENYA' GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes (ORA-01427)",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.numCl = (SELECT R2.numCl FROM Reservation R2 JOIN Voyage V ON R2.idV = V.idV WHERE V.paysArr = 'KENYA') GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "numCl ambigu",
+   "sql": "SELECT numCl, nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.numCl IN (SELECT numCl FROM Reservation JOIN Voyage USING (idV) WHERE paysArr = 'KENYA') GROUP BY numCl, nom"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "GROUP BY incomplet (nom manquant)",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.numCl IN (SELECT R2.numCl FROM Reservation R2 JOIN Voyage V ON R2.idV = V.idV WHERE V.paysArr = 'KENYA') GROUP BY C.numCl"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "sous-requête retourne deux colonnes (ORA-00913)",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.numCl IN (SELECT R2.numCl, V.idV FROM Reservation R2 JOIN Voyage V ON R2.idV = V.idV WHERE V.paysArr = 'KENYA') GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "AS devant alias de table",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client AS C JOIN Reservation AS R ON C.numCl = R.numCl WHERE C.numCl IN (SELECT numCl FROM Reservation WHERE idV IN (SELECT idV FROM Voyage WHERE paysArr = 'KENYA')) GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "KENYA en guillemets doubles",
+   "sql": "SELECT C.numCl, C.nom, COUNT(*) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.numCl IN (SELECT R2.numCl FROM Reservation R2 JOIN Voyage V ON R2.idV = V.idV WHERE V.paysArr = \"KENYA\") GROUP BY C.numCl, C.nom"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "IN + COUNT DISTINCT hotel",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage WHERE paysArr IN (SELECT paysArr FROM Voyage WHERE nbEtoiles = 5) GROUP BY paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "HAVING MAX(nbEtoiles) = 5",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) AS nbHotels FROM Voyage GROUP BY paysArr HAVING MAX(nbEtoiles) = 5"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "HAVING SUM CASE",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage GROUP BY paysArr HAVING SUM(CASE WHEN nbEtoiles = 5 THEN 1 ELSE 0 END) > 0"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT V.paysArr, COUNT(DISTINCT V.hotel) FROM Voyage V WHERE EXISTS (SELECT * FROM Voyage V5 WHERE V5.paysArr = V.paysArr AND V5.nbEtoiles = 5) GROUP BY V.paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "jointure avec sous-requête DISTINCT",
+   "sql": "SELECT V.paysArr, COUNT(DISTINCT V.hotel) FROM Voyage V JOIN (SELECT DISTINCT paysArr FROM Voyage WHERE nbEtoiles = 5) P ON V.paysArr = P.paysArr GROUP BY V.paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "COUNT(DISTINCT hotel) et MAX >= 5",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage GROUP BY paysArr HAVING MAX(nbEtoiles) >= 5"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "nbEtoiles = 5 dans WHERE : compte seulement les 5 étoiles",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage WHERE nbEtoiles = 5 GROUP BY paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "COUNT(hotel) sans DISTINCT",
+   "sql": "SELECT paysArr, COUNT(hotel) FROM Voyage WHERE paysArr IN (SELECT paysArr FROM Voyage WHERE nbEtoiles = 5) GROUP BY paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "COUNT(*) au lieu des hôtels distincts",
+   "sql": "SELECT paysArr, COUNT(*) FROM Voyage WHERE paysArr IN (SELECT paysArr FROM Voyage WHERE nbEtoiles = 5) GROUP BY paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage WHERE paysArr = (SELECT paysArr FROM Voyage WHERE nbEtoiles = 5) GROUP BY paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "HAVING nbEtoiles = 5 non agrégé (ORA-00979)",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage GROUP BY paysArr HAVING nbEtoiles = 5"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage WHERE MAX(nbEtoiles) = 5 GROUP BY paysArr"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "HAVING sans GROUP BY",
+   "sql": "SELECT paysArr, COUNT(DISTINCT hotel) FROM Voyage HAVING MAX(nbEtoiles) = 5"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "jointures avec WHERE, DISTINCT",
+   "sql": "SELECT DISTINCT O.libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON V.idV = R.idV JOIN Carac Ca ON Ca.idV = V.idV JOIN OptionV O ON O.code = Ca.code WHERE C.nom = 'MARIN' AND C.prenom = 'HUBERT' AND V.villeArr = 'ISTANBUL' AND R.dateDep = DATE '2004-05-04' AND (Ca.prix = 0 OR Ca.prix IS NULL)"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "NVL",
+   "sql": "SELECT DISTINCT libelle FROM Client C, Reservation R, Voyage V, Carac Ca, OptionV O WHERE C.numCl = R.numCl AND R.idV = V.idV AND V.idV = Ca.idV AND Ca.code = O.code AND nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND R.dateDep = TO_DATE('04/05/2004','DD/MM/YYYY') AND NVL(Ca.prix, 0) = 0"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "IN imbriqués",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE (prix IS NULL OR prix = 0) AND idV IN (SELECT R.idV FROM Reservation R JOIN Client C ON C.numCl = R.numCl JOIN Voyage V ON V.idV = R.idV WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND dateDep = TO_DATE('2004-05-04','YYYY-MM-DD')))"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "COALESCE, GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT O.libelle FROM Client C INNER JOIN Reservation R ON R.numCl = C.numCl INNER JOIN Voyage V ON V.idV = R.idV INNER JOIN Carac Ca ON Ca.idV = V.idV INNER JOIN OptionV O ON O.code = Ca.code WHERE C.nom = 'MARIN' AND C.prenom = 'HUBERT' AND V.villeArr = 'ISTANBUL' AND R.dateDep = TO_DATE('2004-05-04', 'YYYY-MM-DD') AND COALESCE(Ca.prix, 0) = 0 GROUP BY O.libelle"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "USING partiel",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage USING (idV) JOIN Carac USING (idV) JOIN OptionV USING (code) WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND R.dateDep = DATE '2004-05-04' AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "EXISTS pour la réservation",
+   "sql": "SELECT DISTINCT O.libelle FROM OptionV O JOIN Carac Ca ON O.code = Ca.code JOIN Voyage V ON V.idV = Ca.idV WHERE (Ca.prix = 0 OR Ca.prix IS NULL) AND V.villeArr = 'ISTANBUL' AND EXISTS (SELECT 1 FROM Reservation R JOIN Client C ON C.numCl = R.numCl WHERE R.idV = V.idV AND R.dateDep = TO_DATE('2004-05-04','YYYY-MM-DD') AND C.nom = 'MARIN' AND C.prenom = 'HUBERT')"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "prix = 0 seul : oublie NULL",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV JOIN Carac Ca ON V.idV = Ca.idV JOIN OptionV O ON Ca.code = O.code WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND dateDep = TO_DATE('2004-05-04','YYYY-MM-DD') AND prix = 0"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "nom en casse mixte 'Marin' : aucune ligne",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV JOIN Carac Ca ON V.idV = Ca.idV JOIN OptionV O ON Ca.code = O.code WHERE nom = 'Marin' AND prenom = 'Hubert' AND villeArr = 'Istanbul' AND dateDep = TO_DATE('2004-05-04','YYYY-MM-DD') AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "code ambigu",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV JOIN Carac Ca ON V.idV = Ca.idV JOIN OptionV O ON code = code WHERE nom = 'MARIN' AND prenom = 'HUBERT'"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "date en chaîne format français",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV JOIN Carac Ca ON V.idV = Ca.idV JOIN OptionV O ON Ca.code = O.code WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND dateDep = '04/05/2004' AND (prix = 0 OR prix IS NULL)"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "OR sans parenthèses : condition prix non liée",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV JOIN Carac Ca ON V.idV = Ca.idV JOIN OptionV O ON Ca.code = O.code WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND dateDep = TO_DATE('2004-05-04','YYYY-MM-DD') AND prix = 0 OR prix IS NULL"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "dateDep ambigu (Reservation, Planning absent) mais Voyage.nom inexistant : villeArrive",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV JOIN Carac Ca ON V.idV = Ca.idV JOIN OptionV O ON Ca.code = O.code WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArrive = 'ISTANBUL'"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "INNER JOIN sans la table Carac : mauvais résultat",
+   "sql": "SELECT DISTINCT libelle FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON R.idV = V.idV, OptionV O WHERE nom = 'MARIN' AND prenom = 'HUBERT' AND villeArr = 'ISTANBUL' AND dateDep = TO_DATE('2004-05-04','YYYY-MM-DD')"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "auto-jointure Carac sans NULL oubli",
+   "sql": "SELECT DISTINCT O.libelle FROM OptionV O JOIN Carac C1 ON O.code = C1.code JOIN Carac C2 ON O.code = C2.code WHERE (C1.prix IS NULL OR C1.prix = 0) AND C2.prix > 0"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "INTERSECT",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.prix IS NULL OR C.prix = 0 INTERSECT SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.prix <> 0"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "IN et IN",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE prix IS NULL OR prix = 0) AND code IN (SELECT code FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "EXISTS / EXISTS",
+   "sql": "SELECT libelle FROM OptionV O WHERE EXISTS (SELECT * FROM Carac C WHERE C.code = O.code AND NVL(C.prix, 0) = 0) AND EXISTS (SELECT * FROM Carac C WHERE C.code = O.code AND C.prix <> 0)"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "GROUP BY et HAVING MIN/MAX",
+   "sql": "SELECT O.libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY O.code, O.libelle HAVING MIN(NVL(C.prix, 0)) = 0 AND MAX(NVL(C.prix, 0)) > 0"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "HAVING SUM CASE",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON C.code = O.code GROUP BY O.libelle HAVING SUM(CASE WHEN C.prix IS NULL OR C.prix = 0 THEN 1 ELSE 0 END) > 0 AND SUM(CASE WHEN C.prix > 0 THEN 1 ELSE 0 END) > 0"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "auto-jointure sans condition sur prix NULL",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O JOIN Carac C1 ON O.code = C1.code JOIN Carac C2 ON O.code = C2.code WHERE C1.prix = 0 AND C2.prix <> 0"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "même ligne : prix = 0 et prix <> 0 (vide)",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE (C.prix IS NULL OR C.prix = 0) AND C.prix <> 0"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "code ambigu",
+   "sql": "SELECT DISTINCT libelle FROM OptionV JOIN Carac C1 ON code = C1.code JOIN Carac C2 ON C1.code = C2.code WHERE (C1.prix IS NULL OR C1.prix = 0) AND C2.prix <> 0"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "IN avec sous-requête à 2 colonnes (ORA-00913)",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code, prix FROM Carac WHERE prix > 0) AND code IN (SELECT code FROM Carac WHERE prix IS NULL)"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "NOT IN sur colonne nullable",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac WHERE prix > 0) AND code NOT IN (SELECT code FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "AND prix > 0 AND prix = 0 sur même ligne via HAVING sur prix non agrégé (ORA-00979)",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY libelle HAVING prix = 0 AND prix > 0"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "sans DISTINCT, doublons",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C1 ON O.code = C1.code JOIN Carac C2 ON O.code = C2.code WHERE (C1.prix IS NULL OR C1.prix = 0) AND C2.prix <> 0"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "NOT IN + IN, filtre prix <> 0",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac) AND code NOT IN (SELECT code FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "GROUP BY HAVING MAX",
+   "sql": "SELECT O.libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY O.code, O.libelle HAVING MAX(NVL(C.prix, 0)) = 0"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "HAVING COUNT(CASE)",
+   "sql": "SELECT libelle FROM OptionV O INNER JOIN Carac C ON C.code = O.code GROUP BY libelle HAVING COUNT(CASE WHEN C.prix <> 0 THEN 1 END) = 0"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac MINUS SELECT code FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "LEFT JOIN anti-jointure DISTINCT",
+   "sql": "SELECT DISTINCT O.libelle FROM OptionV O JOIN Carac C ON O.code = C.code LEFT OUTER JOIN Carac P ON P.code = O.code AND P.prix <> 0 WHERE P.code IS NULL"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "NOT EXISTS + EXISTS",
+   "sql": "SELECT libelle FROM OptionV O WHERE EXISTS (SELECT * FROM Carac C WHERE C.code = O.code) AND NOT EXISTS (SELECT * FROM Carac P WHERE P.code = O.code AND P.prix <> 0)"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "SUM de prix NULL-safe",
+   "sql": "SELECT O.libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY O.code, O.libelle HAVING SUM(NVL(C.prix, 0)) = 0"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "<> ALL",
+   "sql": "SELECT libelle FROM OptionV O WHERE O.code IN (SELECT code FROM Carac) AND O.code <> ALL (SELECT code FROM Carac WHERE prix <> 0)"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "WHERE prix = 0 OR NULL : option gratuite pour un voyage au moins",
+   "sql": "SELECT DISTINCT libelle FROM OptionV O JOIN Carac C ON O.code = C.code WHERE C.prix IS NULL OR C.prix = 0"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "NOT IN sans filtre : options jamais utilisées incluses ou erreurs ; ici NOT IN avec NULL (prix nullable)",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac) AND code NOT IN (SELECT prix FROM Carac)"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "sans IN Carac : inclut options non proposées",
+   "sql": "SELECT libelle FROM OptionV WHERE code NOT IN (SELECT code FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "MIN(prix) = 0 : au moins un voyage gratuit",
+   "sql": "SELECT O.libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY O.libelle HAVING MIN(C.prix) = 0"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "HAVING prix non agrégé",
+   "sql": "SELECT libelle FROM OptionV O JOIN Carac C ON O.code = C.code GROUP BY libelle HAVING prix = 0"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "EXCEPT (non Oracle avant 21c)",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac EXCEPT SELECT code FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "NOT IN avec sous-requête qui renvoie NULL",
+   "sql": "SELECT libelle FROM OptionV WHERE code IN (SELECT code FROM Carac) AND code NOT IN (SELECT NULL FROM Carac WHERE prix > 0)"
+  },
+  {
+   "q": "q27",
+   "label": "juste",
+   "why": "auto-jointure Reservation",
+   "sql": "SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Reservation RP ON RP.idV = R.idV JOIN Client P ON P.numCl = RP.numCl WHERE P.nom = 'PEYROCHE' AND P.prenom = 'ARNAUD' AND C.numCl <> P.numCl"
+  },
+  {
+   "q": "q27",
+   "label": "juste",
+   "why": "IN sous-requête",
+   "sql": "SELECT numCl, nom, prenom FROM Client WHERE numCl IN (SELECT numCl FROM Reservation WHERE idV IN (SELECT idV FROM Reservation R JOIN Client C ON R.numCl = C.numCl WHERE nom = 'PEYROCHE' AND prenom = 'ARNAUD')) AND NOT (nom = 'PEYROCHE' AND prenom = 'ARNAUD')"
+  },
+  {
+   "q": "q27",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C WHERE (C.nom, C.prenom) <> (SELECT nom, prenom FROM Client WHERE nom = 'PEYROCHE' AND prenom = 'ARNAUD') AND EXISTS (SELECT * FROM Reservation R WHERE R.numCl = C.numCl AND R.idV IN (SELECT R2.idV FROM Reservation R2 JOIN Client C2 ON C2.numCl = R2.numCl WHERE C2.nom = 'PEYROCHE' AND C2.prenom = 'ARNAUD'))"
+  },
+  {
+   "q": "q27",
+   "label": "juste",
+   "why": "EXISTS sans ligne-valeur, numCl <> numéro",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C WHERE EXISTS (SELECT * FROM Reservation R1, Reservation R2, Client A WHERE R1.numCl = C.numCl AND R2.idV = R1.idV AND R2.numCl = A.numCl AND A.nom = 'PEYROCHE' AND A.prenom = 'ARNAUD' AND A.numCl <> C.numCl)"
+  },
+  {
+   "q": "q27",
+   "label": "juste",
+   "why": "CTE du numéro d'Arnaud",
+   "sql": "WITH ap AS (SELECT numCl FROM Client WHERE nom = 'PEYROCHE' AND prenom = 'ARNAUD') SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON R.numCl = C.numCl WHERE R.idV IN (SELECT idV FROM Reservation WHERE numCl IN (SELECT numCl FROM ap)) AND C.numCl NOT IN (SELECT numCl FROM ap)"
+  },
+  {
+   "q": "q27",
+   "label": "juste",
+   "why": "USING",
+   "sql": "SELECT DISTINCT c.numCl, c.nom, c.prenom FROM Client c INNER JOIN Reservation r1 ON c.numCl = r1.numCl INNER JOIN Reservation r2 USING (idV) INNER JOIN Client a ON a.numCl = r2.numCl WHERE a.nom = 'PEYROCHE' AND a.prenom = 'ARNAUD' AND r1.numCl <> r2.numCl"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "sans exclure Arnaud",
+   "sql": "SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.idV IN (SELECT idV FROM Reservation R2 JOIN Client C2 ON R2.numCl = C2.numCl WHERE C2.nom = 'PEYROCHE' AND C2.prenom = 'ARNAUD')"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes (ORA-01427)",
+   "sql": "SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.idV = (SELECT idV FROM Reservation R2 JOIN Client C2 ON R2.numCl = C2.numCl WHERE C2.nom = 'PEYROCHE' AND C2.prenom = 'ARNAUD')"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "nom <> ET prenom <> : exclut d'autres clients",
+   "sql": "SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE nom <> 'PEYROCHE' AND prenom <> 'ARNAUD' AND R.idV IN (SELECT idV FROM Reservation R2 JOIN Client C2 ON R2.numCl = C2.numCl WHERE C2.nom = 'PEYROCHE' AND C2.prenom = 'ARNAUD')"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "numCl ambigu",
+   "sql": "SELECT DISTINCT numCl, nom, prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.idV IN (SELECT idV FROM Reservation R2 JOIN Client C2 ON R2.numCl = C2.numCl WHERE C2.nom = 'PEYROCHE' AND C2.prenom = 'ARNAUD') AND nom <> 'PEYROCHE'"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "nom en casse mixte",
+   "sql": "SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.idV IN (SELECT idV FROM Reservation R2 JOIN Client C2 ON R2.numCl = C2.numCl WHERE C2.nom = 'Peyroche' AND C2.prenom = 'Arnaud') AND C.nom <> 'Peyroche'"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "sans DISTINCT : doublons",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.idV IN (SELECT idV FROM Reservation R2 JOIN Client C2 ON R2.numCl = C2.numCl WHERE C2.nom = 'PEYROCHE') AND C.nom <> 'PEYROCHE'"
+  },
+  {
+   "q": "q27",
+   "label": "faux",
+   "why": "IN avec deux colonnes (ORA-00913)",
+   "sql": "SELECT DISTINCT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.idV IN (SELECT idV, numCl FROM Reservation WHERE numCl = 1) AND C.nom <> 'PEYROCHE'"
+  },
+  {
+   "q": "q28",
+   "label": "juste",
+   "why": "COUNT(*) et SUM",
+   "sql": "SELECT COUNT(*), SUM(R.nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "juste",
+   "why": "NVL",
+   "sql": "SELECT COUNT(R.idV) AS nb, SUM(NVL(R.nbPers, 0)) AS tot FROM Client C INNER JOIN Reservation R ON R.numCl = C.numCl WHERE categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "juste",
+   "why": "sous-requête IN sur numCl",
+   "sql": "SELECT COUNT(*), SUM(nbPers) FROM Reservation WHERE numCl IN (SELECT numCl FROM Client WHERE categorie = 'PRIVILEGIE')"
+  },
+  {
+   "q": "q28",
+   "label": "juste",
+   "why": "jointure WHERE",
+   "sql": "SELECT COUNT(*), SUM(nbPers) FROM Client C, Reservation R WHERE C.numCl = R.numCl AND C.categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT COUNT(*) AS nbReservations, SUM(nbPers) AS totalPers FROM Reservation R WHERE EXISTS (SELECT 1 FROM Client C WHERE C.numCl = R.numCl AND C.categorie = 'PRIVILEGIE')"
+  },
+  {
+   "q": "q28",
+   "label": "juste",
+   "why": "USING et UPPER",
+   "sql": "SELECT COUNT(*), SUM(nbPers) FROM Client JOIN Reservation USING (numCl) WHERE UPPER(categorie) = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "LEFT JOIN : clients privilégiés sans réservation comptés",
+   "sql": "SELECT COUNT(*), SUM(R.nbPers) FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl WHERE C.categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "catégorie avec accent 'PRIVILÉGIÉ'",
+   "sql": "SELECT COUNT(*), SUM(R.nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.categorie = 'PRIVILÉGIÉ'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "minuscules 'privilegie'",
+   "sql": "SELECT COUNT(*), SUM(R.nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.categorie = 'privilegie'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "numCl ambigu",
+   "sql": "SELECT COUNT(numCl), SUM(nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "GROUP BY categorie : même 1 ligne mais colonne supplémentaire",
+   "sql": "SELECT categorie, COUNT(*), SUM(nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE categorie = 'PRIVILEGIE' GROUP BY categorie"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "COUNT(DISTINCT numCl) : compte les clients",
+   "sql": "SELECT COUNT(DISTINCT C.numCl), SUM(R.nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE C.categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "IFNULL (MySQL)",
+   "sql": "SELECT COUNT(*), SUM(IFNULL(nbPers, 0)) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q28",
+   "label": "faux",
+   "why": "colonne en trop sans GROUP BY (ORA-00937)",
+   "sql": "SELECT C.nom, COUNT(*), SUM(nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE categorie = 'PRIVILEGIE'"
+  },
+  {
+   "q": "q29",
+   "label": "juste",
+   "why": "= MAX(nbPers) sous-requête",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.nbPers = (SELECT MAX(nbPers) FROM Reservation)"
+  },
+  {
+   "q": "q29",
+   "label": "juste",
+   "why": ">= ALL avec NULL filtrés",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.nbPers >= ALL (SELECT nbPers FROM Reservation WHERE nbPers IS NOT NULL)"
+  },
+  {
+   "q": "q29",
+   "label": "juste",
+   "why": "IN sur numCl",
+   "sql": "SELECT numCl, nom, prenom FROM Client WHERE numCl IN (SELECT numCl FROM Reservation WHERE nbPers = (SELECT MAX(nbPers) FROM Reservation))"
+  },
+  {
+   "q": "q29",
+   "label": "juste",
+   "why": "NOT EXISTS plus grand",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE NOT EXISTS (SELECT * FROM Reservation R2 WHERE R2.nbPers > R.nbPers)"
+  },
+  {
+   "q": "q29",
+   "label": "juste",
+   "why": "FETCH FIRST WITH TIES",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl ORDER BY R.nbPers DESC NULLS LAST FETCH FIRST 1 ROW WITH TIES"
+  },
+  {
+   "q": "q29",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH m AS (SELECT MAX(nbPers) mx FROM Reservation) SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN m ON R.nbPers = m.mx"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": "= (SELECT nbPers ...) multi-lignes (ORA-01427)",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.nbPers = (SELECT nbPers FROM Reservation)"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.nbPers = MAX(R.nbPers)"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": ">= ALL avec NULL dans la sous-requête : vide",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE R.nbPers >= ALL (SELECT nbPers FROM Reservation)"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": "LIMIT 1",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl ORDER BY R.nbPers DESC LIMIT 1"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": "ORDER BY DESC sans NULLS LAST : FETCH FIRST ONLY",
+   "sql": "SELECT C.numCl, C.nom, C.prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl ORDER BY R.nbPers DESC FETCH FIRST 1 ROWS ONLY"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": "numCl ambigu",
+   "sql": "SELECT numCl, nom, prenom FROM Client C JOIN Reservation R ON C.numCl = R.numCl WHERE nbPers = (SELECT MAX(nbPers) FROM Reservation)"
+  },
+  {
+   "q": "q29",
+   "label": "faux",
+   "why": "GROUP BY et MAX non imbriqué (ORA-00937)",
+   "sql": "SELECT C.numCl, C.nom, C.prenom, MAX(R.nbPers) FROM Client C JOIN Reservation R ON C.numCl = R.numCl"
+  },
+  {
+   "q": "q30",
+   "label": "juste",
+   "why": "SUM(tarif*nbPers) simple",
+   "sql": "SELECT SUM(P.tarif * R.nbPers) FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep WHERE R.numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "juste",
+   "why": "NVL",
+   "sql": "SELECT SUM(NVL(R.nbPers, 0) * P.tarif) AS total FROM Reservation R INNER JOIN Planning P ON P.idV = R.idV AND P.dateDep = R.dateDep WHERE R.numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "juste",
+   "why": "jointure WHERE",
+   "sql": "SELECT SUM(tarif * nbPers) FROM Reservation R, Planning P WHERE R.idV = P.idV AND R.dateDep = P.dateDep AND numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "juste",
+   "why": "USING",
+   "sql": "SELECT SUM(tarif * nbPers) AS montantTotal FROM Reservation INNER JOIN Planning USING (idV, dateDep) WHERE numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "juste",
+   "why": "sous-requête corrélée",
+   "sql": "SELECT SUM(R.nbPers * (SELECT P.tarif FROM Planning P WHERE P.idV = R.idV AND P.dateDep = R.dateDep)) FROM Reservation R WHERE R.numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH lignes AS (SELECT nbPers * tarif AS m FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep WHERE numCl = 2101) SELECT SUM(m) FROM lignes"
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "jointure seulement sur idV",
+   "sql": "SELECT SUM(P.tarif * R.nbPers) FROM Reservation R JOIN Planning P ON R.idV = P.idV WHERE R.numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "sans nbPers",
+   "sql": "SELECT SUM(P.tarif) FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep WHERE R.numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "numCl ambigu si Client joint (ORA-00918)",
+   "sql": "SELECT SUM(tarif * nbPers) FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep JOIN Client C ON C.numCl = R.numCl WHERE numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "idV ambigu dans la jointure",
+   "sql": "SELECT SUM(tarif * nbPers) FROM Reservation R JOIN Planning P ON idV = idV AND R.dateDep = P.dateDep WHERE numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "numCl entre guillemets doubles",
+   "sql": "SELECT SUM(tarif * nbPers) FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep WHERE numCl = \"2101\""
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "SUM(tarif) * SUM(nbPers)",
+   "sql": "SELECT SUM(tarif) * SUM(nbPers) FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep WHERE numCl = 2101"
+  },
+  {
+   "q": "q30",
+   "label": "faux",
+   "why": "GROUP BY inutile avec colonne en plus",
+   "sql": "SELECT numCl, SUM(tarif * nbPers) FROM Reservation R JOIN Planning P ON R.idV = P.idV AND R.dateDep = P.dateDep WHERE numCl = 2101"
+  },
+  {
+   "q": "q31",
+   "label": "juste",
+   "why": "= MAX",
+   "sql": "SELECT DISTINCT hotel FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q31",
+   "label": "juste",
+   "why": ">= ALL",
+   "sql": "SELECT DISTINCT hotel FROM Voyage WHERE nbEtoiles >= ALL (SELECT nbEtoiles FROM Voyage WHERE nbEtoiles IS NOT NULL)"
+  },
+  {
+   "q": "q31",
+   "label": "juste",
+   "why": "NOT EXISTS plus d'étoiles",
+   "sql": "SELECT DISTINCT V.hotel FROM Voyage V WHERE NOT EXISTS (SELECT * FROM Voyage V2 WHERE V2.nbEtoiles > V.nbEtoiles)"
+  },
+  {
+   "q": "q31",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT hotel FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage) GROUP BY hotel"
+  },
+  {
+   "q": "q31",
+   "label": "juste",
+   "why": "FETCH FIRST WITH TIES + DISTINCT",
+   "sql": "SELECT hotel FROM (SELECT DISTINCT hotel, nbEtoiles FROM Voyage) ORDER BY nbEtoiles DESC FETCH FIRST 1 ROWS WITH TIES"
+  },
+  {
+   "q": "q31",
+   "label": "juste",
+   "why": "jointure avec MAX en FROM",
+   "sql": "SELECT DISTINCT V.hotel FROM Voyage V, (SELECT MAX(nbEtoiles) mx FROM Voyage) M WHERE V.nbEtoiles = M.mx"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "sans DISTINCT : doublons",
+   "sql": "SELECT hotel FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "MAX dans WHERE (ORA-00934)",
+   "sql": "SELECT DISTINCT hotel FROM Voyage WHERE nbEtoiles = MAX(nbEtoiles)"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "hotel, MAX sans GROUP BY (ORA-00937)",
+   "sql": "SELECT hotel, MAX(nbEtoiles) FROM Voyage"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "ORDER BY DESC LIMIT 1",
+   "sql": "SELECT hotel FROM Voyage ORDER BY nbEtoiles DESC LIMIT 1"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "TOP 1",
+   "sql": "SELECT TOP 1 hotel FROM Voyage ORDER BY nbEtoiles DESC"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "= sous-requête sans agrégat (ORA-01427)",
+   "sql": "SELECT DISTINCT hotel FROM Voyage WHERE nbEtoiles = (SELECT nbEtoiles FROM Voyage)"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "5 en dur : correct sur ces données mais pas général ; > 4 (non demandé)",
+   "sql": "SELECT DISTINCT hotel FROM Voyage WHERE nbEtoiles > 4"
+  },
+  {
+   "q": "q31",
+   "label": "faux",
+   "why": "MAX(nbEtoiles) = hotel colonne mal nommée",
+   "sql": "SELECT DISTINCT hotels FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q32",
+   "label": "juste",
+   "why": "NOT IN du corrigé, reformulé",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE paysArr NOT IN (SELECT paysArr FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage))"
+  },
+  {
+   "q": "q32",
+   "label": "juste",
+   "why": "GROUP BY HAVING MAX",
+   "sql": "SELECT paysArr FROM Voyage GROUP BY paysArr HAVING MAX(nbEtoiles) < (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q32",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT DISTINCT V.paysArr FROM Voyage V WHERE NOT EXISTS (SELECT * FROM Voyage V2 WHERE V2.paysArr = V.paysArr AND V2.nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage))"
+  },
+  {
+   "q": "q32",
+   "label": "juste",
+   "why": "anti-jointure externe",
+   "sql": "SELECT DISTINCT V.paysArr FROM Voyage V LEFT OUTER JOIN (SELECT DISTINCT paysArr FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage)) M ON V.paysArr = M.paysArr WHERE M.paysArr IS NULL"
+  },
+  {
+   "q": "q32",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT paysArr FROM Voyage MINUS SELECT paysArr FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q32",
+   "label": "juste",
+   "why": "<> ALL",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE paysArr <> ALL (SELECT paysArr FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage))"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "nbEtoiles <> MAX : pays ayant au moins un hôtel moins bon",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE nbEtoiles <> (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "nbEtoiles < MAX",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE nbEtoiles < (SELECT MAX(nbEtoiles) FROM Voyage)"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "NOT IN avec sous-requête NULL",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE paysArr NOT IN (SELECT NULL FROM Voyage)"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "MAX dans WHERE",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE nbEtoiles < MAX(nbEtoiles)"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "HAVING sans GROUP BY",
+   "sql": "SELECT paysArr FROM Voyage HAVING MAX(nbEtoiles) < 5"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "sans DISTINCT : doublons",
+   "sql": "SELECT paysArr FROM Voyage WHERE paysArr NOT IN (SELECT paysArr FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage))"
+  },
+  {
+   "q": "q32",
+   "label": "faux",
+   "why": "= sous-requête multi-lignes (ORA-01427)",
+   "sql": "SELECT DISTINCT paysArr FROM Voyage WHERE paysArr <> (SELECT paysArr FROM Voyage WHERE nbEtoiles = (SELECT MAX(nbEtoiles) FROM Voyage))"
+  },
+  {
+   "q": "q33",
+   "label": "juste",
+   "why": "FULL JOIN sous-requête Kenya, alias",
+   "sql": "SELECT C.numCl, C.ville, K.idV, K.villeDep, K.paysArr FROM Client C FULL JOIN (SELECT idV, villeDep, paysArr FROM Voyage WHERE paysArr = 'KENYA') K ON C.ville = K.villeDep"
+  },
+  {
+   "q": "q33",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH vk AS (SELECT * FROM Voyage WHERE paysArr = 'KENYA') SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL OUTER JOIN vk ON ville = villeDep"
+  },
+  {
+   "q": "q33",
+   "label": "juste",
+   "why": "ordre inversé des tables",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM (SELECT * FROM Voyage WHERE paysArr = 'KENYA') VK FULL OUTER JOIN Client ON villeDep = ville"
+  },
+  {
+   "q": "q33",
+   "label": "juste",
+   "why": "UNION de LEFT et RIGHT",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN (SELECT idV, villeDep, paysArr FROM Voyage WHERE paysArr = 'KENYA') V ON ville = villeDep UNION SELECT numCl, ville, idV, villeDep, paysArr FROM Client RIGHT OUTER JOIN (SELECT idV, villeDep, paysArr FROM Voyage WHERE paysArr = 'KENYA') V ON ville = villeDep"
+  },
+  {
+   "q": "q33",
+   "label": "juste",
+   "why": "UNION de LEFT et anti-jointure",
+   "sql": "SELECT C.numCl, C.ville, V.idV, V.villeDep, V.paysArr FROM Client C LEFT JOIN (SELECT * FROM Voyage WHERE paysArr = 'KENYA') V ON C.ville = V.villeDep UNION ALL SELECT NULL, NULL, V.idV, V.villeDep, V.paysArr FROM Voyage V WHERE V.paysArr = 'KENYA' AND NOT EXISTS (SELECT 1 FROM Client C WHERE C.ville = V.villeDep)"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "FULL JOIN avec Kenya dans ON : 66 lignes",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL OUTER JOIN Voyage ON ville = villeDep AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "FULL JOIN puis WHERE Kenya : perd les clients sans voyage",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL OUTER JOIN Voyage ON ville = villeDep WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "LEFT JOIN seulement : manque les voyages sans client",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client LEFT OUTER JOIN Voyage ON ville = villeDep AND paysArr = 'KENYA'"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "FULL JOIN sans filtre Kenya",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL OUTER JOIN Voyage ON ville = villeDep"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "WHERE Kenya OR NULL",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL OUTER JOIN Voyage ON ville = villeDep WHERE paysArr = 'KENYA' OR paysArr IS NULL"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "FULL JOIN + (+) (ORA-01468)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client C, Voyage V WHERE C.ville(+) = V.villeDep(+) AND V.paysArr = 'KENYA'"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "FULL JOIN sans OUTER ni JOIN (FULL seul)",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL Voyage ON ville = villeDep"
+  },
+  {
+   "q": "q33",
+   "label": "faux",
+   "why": "colonne ambiguë idV non, mais ville : alias absent sur sous-requête",
+   "sql": "SELECT numCl, ville, idV, villeDep, paysArr FROM Client FULL OUTER JOIN (SELECT idV, villeDep, paysArr FROM Voyage WHERE paysArr = 'KENYA') ON ville = VK.villeDep"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "LEFT JOIN sur sous-requête, IS NULL",
+   "sql": "SELECT C.numCl, C.nom FROM Client C LEFT OUTER JOIN (SELECT R.numCl FROM Reservation R JOIN Voyage V ON V.idV = R.idV WHERE V.paysArr = 'MAROC') M ON C.numCl = M.numCl WHERE M.numCl IS NULL"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT numCl, nom FROM Client C WHERE NOT EXISTS (SELECT 1 FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE R.numCl = C.numCl AND V.paysArr = 'MAROC')"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "NOT IN sur numCl (non nul)",
+   "sql": "SELECT numCl, nom FROM Client WHERE numCl NOT IN (SELECT R.numCl FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE V.paysArr = 'MAROC')"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT numCl, nom FROM Client MINUS SELECT C.numCl, C.nom FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON V.idV = R.idV WHERE V.paysArr = 'MAROC'"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "deux LEFT JOIN enchaînés, Maroc dans ON",
+   "sql": "SELECT C.numCl, C.nom FROM Client C LEFT OUTER JOIN Reservation R ON R.numCl = C.numCl LEFT OUTER JOIN Voyage V ON V.idV = R.idV AND V.paysArr = 'MAROC' GROUP BY C.numCl, C.nom HAVING COUNT(V.idV) = 0"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "CTE + NOT EXISTS",
+   "sql": "WITH rm AS (SELECT R.numCl FROM Reservation R INNER JOIN Voyage V ON R.idV = V.idV WHERE paysArr = 'MAROC') SELECT C.numCl, C.nom FROM Client C WHERE NOT EXISTS (SELECT * FROM rm WHERE rm.numCl = C.numCl)"
+  },
+  {
+   "q": "q34",
+   "label": "juste",
+   "why": "<> ALL",
+   "sql": "SELECT numCl, nom FROM Client WHERE numCl <> ALL (SELECT numCl FROM Reservation WHERE idV IN (SELECT idV FROM Voyage WHERE paysArr = 'MAROC'))"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "INNER JOIN avec <> : clients ayant réservé un autre pays",
+   "sql": "SELECT DISTINCT C.numCl, C.nom FROM Client C JOIN Reservation R ON C.numCl = R.numCl JOIN Voyage V ON V.idV = R.idV WHERE V.paysArr <> 'MAROC'"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "LEFT JOIN avec WHERE paysArr <> 'MAROC' : perd les clients sans réservation",
+   "sql": "SELECT C.numCl, C.nom FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl LEFT OUTER JOIN Voyage V ON R.idV = V.idV WHERE V.paysArr <> 'MAROC'"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "LEFT JOIN + IS NULL sur Voyage mais Maroc dans WHERE : vide",
+   "sql": "SELECT C.numCl, C.nom FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl LEFT OUTER JOIN Voyage V ON R.idV = V.idV WHERE V.paysArr = 'MAROC' AND V.idV IS NULL"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "jointure externe à plat : clients sans réservation seulement",
+   "sql": "SELECT C.numCl, C.nom FROM Client C LEFT OUTER JOIN Reservation R ON C.numCl = R.numCl WHERE R.numCl IS NULL"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "NOT IN avec sous-requête contenant NULL",
+   "sql": "SELECT numCl, nom FROM Client WHERE numCl NOT IN (SELECT CASE WHEN V.paysArr = 'MAROC' THEN R.numCl END FROM Reservation R JOIN Voyage V ON V.idV = R.idV)"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "SELECT * dans sous-requête de FROM : numCl ambigu (ORA-00918 sur T.numCl dupliqué)",
+   "sql": "SELECT C.numCl, nom FROM Client C LEFT OUTER JOIN (SELECT * FROM Voyage V JOIN Reservation R ON V.idV = R.idV WHERE paysArr = 'MAROC') T ON C.numCl = T.numCl WHERE T.idV IS NULL"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT numCl, nom FROM Client C WHERE numCl = (SELECT numCl FROM Reservation R JOIN Voyage V ON R.idV = V.idV WHERE paysArr <> 'MAROC')"
+  },
+  {
+   "q": "q34",
+   "label": "faux",
+   "why": "AS devant alias de table",
+   "sql": "SELECT C.numCl, nom FROM Client AS C WHERE NOT EXISTS (SELECT 1 FROM Reservation AS R JOIN Voyage AS V ON R.idV = V.idV WHERE R.numCl = C.numCl AND V.paysArr = 'MAROC')"
+  }
+ ]
+}

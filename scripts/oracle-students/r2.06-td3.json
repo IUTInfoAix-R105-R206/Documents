@@ -1,0 +1,2081 @@
+{
+ "td": "r2.06/td3",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "jointure USING",
+   "sql": "SELECT code, moyTest FROM Note JOIN Etudiant USING (numEt) WHERE nomEt = 'ROCCHI' AND prenomEt = 'STEPHANE' ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT code, moyTest FROM Note N WHERE EXISTS (SELECT 1 FROM Etudiant E WHERE E.numEt = N.numEt AND E.nomEt = 'ROCCHI' AND E.prenomEt = 'STEPHANE') ORDER BY moyTest DESC, code ASC"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "liste FROM, ORDER BY par positions, minuscules",
+   "sql": "select n.code, n.moyTest from etudiant e, note n where e.numEt = n.numEt and e.nomEt = 'ROCCHI' and e.prenomEt = 'STEPHANE' order by 2 desc, 1"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "UPPER sur noms saisis en casse mixte",
+   "sql": "SELECT code, moyTest FROM Etudiant Et INNER JOIN Note N ON Et.numEt = N.numEt WHERE UPPER(nomEt) = UPPER('Rocchi') AND UPPER(prenomEt) = UPPER('Stéphane') ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "NATURAL JOIN (seule colonne commune numEt)",
+   "sql": "SELECT code, moyTest FROM Etudiant NATURAL JOIN Note WHERE nomEt = 'ROCCHI' AND prenomEt = 'STEPHANE' ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "sous-requête scalaire avec = (couple nom/prénom unique)",
+   "sql": "SELECT code, moyTest FROM Note WHERE numEt = (SELECT numEt FROM Etudiant WHERE nomEt = 'ROCCHI' AND prenomEt = 'STEPHANE') ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "colonne numEt ambiguë",
+   "sql": "SELECT code, moyTest FROM Etudiant, Note WHERE numEt = numEt AND nomEt = 'ROCCHI' ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "guillemets doubles autour des chaînes",
+   "sql": "SELECT code, moyTest FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE nomEt = \"ROCCHI\" AND prenomEt = \"STEPHANE\" ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "oubli de la condition de jointure (produit cartésien)",
+   "sql": "SELECT code, moyTest FROM Etudiant Et, Note N WHERE nomEt = 'ROCCHI' AND prenomEt = 'STEPHANE' ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "casse des valeurs : Rocchi/Stéphane ne correspond pas aux données",
+   "sql": "SELECT code, moyTest FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE nomEt = 'Rocchi' AND prenomEt = 'Stéphane' ORDER BY moyTest DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "ORDER BY placé avant WHERE",
+   "sql": "SELECT code, moyTest FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt ORDER BY moyTest DESC, code WHERE nomEt = 'ROCCHI'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "nom de colonne mal orthographié",
+   "sql": "SELECT code, moyTests FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE nomEt = 'ROCCHI' AND prenomEt = 'STEPHANE' ORDER BY moyTests DESC, code"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "ordre de tri : un seul DESC appliqué aux deux clés mal exprimé (code DESC en plus)",
+   "sql": "SELECT code, moyTest FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE nomEt = 'ROCCHI' AND prenomEt = 'STEPHANE' ORDER BY moyTest DESC, code DESC"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "IN imbriqués sans DISTINCT",
+   "sql": "SELECT code, libelle FROM Module WHERE code IN (SELECT code FROM Enseigne WHERE numProf IN (SELECT numProf FROM Professeur WHERE nomProf = 'BOITARD' AND prenomProf = 'DIDIER'))"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "EXISTS corrélé",
+   "sql": "SELECT M.code, M.libelle FROM Module M WHERE EXISTS (SELECT * FROM Enseigne E, Professeur P WHERE E.code = M.code AND E.numProf = P.numProf AND P.nomProf = 'BOITARD' AND P.prenomProf = 'DIDIER')"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "liste FROM + DISTINCT, minuscules",
+   "sql": "select distinct m.code, m.libelle from module m, enseigne e, professeur p where m.code = e.code and e.numProf = p.numProf and p.nomProf = 'BOITARD' and p.prenomProf = 'DIDIER'"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT M.code, libelle FROM Module M INNER JOIN Enseigne E ON M.code = E.code INNER JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = 'BOITARD' AND prenomProf = 'DIDIER' GROUP BY M.code, libelle"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "jointure et IN mélangés",
+   "sql": "SELECT DISTINCT code, libelle FROM Module WHERE code IN (SELECT E.code FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf WHERE P.nomProf = 'BOITARD' AND P.prenomProf = 'DIDIER')"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH prof AS (SELECT numProf FROM Professeur WHERE nomProf = 'BOITARD' AND prenomProf = 'DIDIER') SELECT DISTINCT M.code, M.libelle FROM Module M JOIN Enseigne E ON E.code = M.code JOIN prof ON prof.numProf = E.numProf"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "oubli de DISTINCT : doublons",
+   "sql": "SELECT M.code, libelle FROM Module M JOIN Enseigne E ON M.code = E.code JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = 'BOITARD' AND prenomProf = 'DIDIER'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "code ambigu",
+   "sql": "SELECT DISTINCT code, libelle FROM Module M, Enseigne E, Professeur P WHERE M.code = E.code AND E.numProf = P.numProf AND nomProf = 'BOITARD' AND prenomProf = 'DIDIER'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "= devant sous-requête à plusieurs lignes",
+   "sql": "SELECT code, libelle FROM Module WHERE code = (SELECT code FROM Enseigne WHERE numProf = (SELECT numProf FROM Professeur WHERE nomProf = 'BOITARD' AND prenomProf = 'DIDIER'))"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "oubli de jointure Enseigne-Professeur",
+   "sql": "SELECT DISTINCT M.code, libelle FROM Module M, Enseigne E, Professeur P WHERE M.code = E.code AND nomProf = 'BOITARD' AND prenomProf = 'DIDIER'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "USING avec colonne qualifiée",
+   "sql": "SELECT DISTINCT M.code, libelle FROM Module M JOIN Enseigne E USING (code) JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = 'BOITARD' AND prenomProf = 'DIDIER'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "guillemets doubles",
+   "sql": "SELECT DISTINCT M.code, libelle FROM Module M JOIN Enseigne E ON M.code = E.code JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = \"BOITARD\""
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "IN imbriqués",
+   "sql": "SELECT DISTINCT groupeEt FROM Etudiant WHERE anneeEt = 2 AND numEt IN (SELECT numEt FROM Enseigne WHERE numProf IN (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'))"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT DISTINCT groupeEt FROM Etudiant Et WHERE anneeEt = 2 AND EXISTS (SELECT * FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf WHERE E.numEt = Et.numEt AND nomProf = 'LAPORTE' AND prenomProf = 'MARC')"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT, comparaison avec '2' (conversion implicite)",
+   "sql": "SELECT groupeEt FROM Etudiant Et, Enseigne E, Professeur P WHERE Et.numEt = E.numEt AND E.numProf = P.numProf AND anneeEt = '2' AND nomProf = 'LAPORTE' AND prenomProf = 'MARC' GROUP BY groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "DISTINCT(...) avec parenthèses et USING",
+   "sql": "SELECT DISTINCT(groupeEt) FROM Etudiant JOIN Enseigne USING (numEt) JOIN Professeur USING (numProf) WHERE anneeEt = 2 AND nomProf = 'LAPORTE' AND prenomProf = 'MARC'"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "ORDER BY ajouté",
+   "sql": "SELECT DISTINCT Et.groupeEt FROM Etudiant Et INNER JOIN Enseigne E ON Et.numEt = E.numEt INNER JOIN Professeur P ON P.numProf = E.numProf WHERE Et.anneeEt = 2 AND P.nomProf = 'LAPORTE' AND P.prenomProf = 'MARC' ORDER BY Et.groupeEt"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "oubli de DISTINCT",
+   "sql": "SELECT groupeEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Professeur P ON E.numProf = P.numProf WHERE anneeEt = 2 AND nomProf = 'LAPORTE' AND prenomProf = 'MARC'"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "oubli de la condition anneeEt",
+   "sql": "SELECT DISTINCT groupeEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "type incompatible : année en texte",
+   "sql": "SELECT DISTINCT groupeEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Professeur P ON E.numProf = P.numProf WHERE anneeEt = 'SECONDE' AND nomProf = 'LAPORTE'"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "colonne numEt ambiguë",
+   "sql": "SELECT DISTINCT groupeEt FROM Etudiant, Enseigne, Professeur WHERE numEt = numEt AND Enseigne.numProf = Professeur.numProf AND anneeEt = 2 AND nomProf = 'LAPORTE'"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "colonne en trop dans le SELECT",
+   "sql": "SELECT DISTINCT groupeEt, nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Professeur P ON E.numProf = P.numProf WHERE anneeEt = 2 AND nomProf = 'LAPORTE' AND prenomProf = 'MARC'"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "= sur sous-requête multi-lignes",
+   "sql": "SELECT DISTINCT groupeEt FROM Etudiant WHERE anneeEt = 2 AND numEt = (SELECT numEt FROM Enseigne WHERE numProf = (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'))"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "EXISTS avec IN sur resp",
+   "sql": "SELECT numEt, nomEt FROM Etudiant Et WHERE EXISTS (SELECT 1 FROM Enseigne E WHERE E.numEt = Et.numEt AND E.numProf IN (SELECT resp FROM Module)) ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "jointure avec Professeur et IN",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt FROM Etudiant Et, Enseigne E, Professeur P WHERE Et.numEt = E.numEt AND E.numProf = P.numProf AND P.numProf IN (SELECT resp FROM Module) ORDER BY Et.nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "jointure ANSI sur resp",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON M.resp = E.numProf ORDER BY Et.nomEt ASC"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE E.numProf IN (SELECT resp FROM Module WHERE resp IS NOT NULL) GROUP BY Et.numEt, nomEt ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "IN imbriqué, ORDER BY par position",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Enseigne WHERE numProf IN (SELECT resp FROM Module)) ORDER BY 2"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "EXISTS double",
+   "sql": "SELECT numEt, nomEt FROM Etudiant Et WHERE EXISTS (SELECT * FROM Enseigne E WHERE E.numEt = Et.numEt AND EXISTS (SELECT * FROM Module M WHERE M.resp = E.numProf)) ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "oubli de DISTINCT",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.numProf = M.resp ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "ORDER BY dans la sous-requête",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Enseigne WHERE numProf IN (SELECT resp FROM Module ORDER BY resp)) ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Enseigne WHERE numProf = (SELECT resp FROM Module)) ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT DISTINCT numEt, nomEt FROM Etudiant Et, Enseigne E, Module M WHERE Et.numEt = E.numEt AND E.numProf = M.resp ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "oubli de la condition numProf = resp",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et, Enseigne E, Module M WHERE Et.numEt = E.numEt ORDER BY nomEt"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "ORDER BY sur colonne mal nommée",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.numProf = M.resp ORDER BY nom"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "DISTINCT sur le nom seul : une colonne",
+   "sql": "SELECT DISTINCT nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.numProf = M.resp ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "EXISTS sur code et resp",
+   "sql": "SELECT numEt, nomEt FROM Etudiant Et WHERE EXISTS (SELECT * FROM Enseigne E, Module M WHERE E.numEt = Et.numEt AND E.code = M.code AND E.numProf = M.resp) ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "IN avec couple",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Enseigne WHERE (numProf, code) IN (SELECT resp, code FROM Module)) ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "jointure ANSI, conditions dans WHERE",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.code = M.code WHERE E.numProf = M.resp ORDER BY Et.nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "GROUP BY",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et, Enseigne E, Module M WHERE Et.numEt = E.numEt AND E.code = M.code AND M.resp = E.numProf GROUP BY Et.numEt, nomEt ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "EXISTS corrélé simple sur Enseigne+Module",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt FROM Etudiant Et WHERE Et.numEt IN (SELECT E.numEt FROM Enseigne E WHERE EXISTS (SELECT 1 FROM Module M WHERE M.code = E.code AND M.resp = E.numProf)) ORDER BY 2"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH ens AS (SELECT E.numEt FROM Enseigne E JOIN Module M ON M.code = E.code AND M.resp = E.numProf) SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM ens) ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "oubli de la condition E.code = M.code (prof responsable d'un autre module)",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Module M ON E.numProf = M.resp ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "OR au lieu de AND",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et, Enseigne E, Module M WHERE Et.numEt = E.numEt AND (E.code = M.code OR E.numProf = M.resp) ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "IN avec sous-requête à deux colonnes sur une seule",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Enseigne WHERE numProf IN (SELECT resp, code FROM Module)) ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT DISTINCT numEt, nomEt FROM Etudiant Et, Enseigne E, Module M WHERE Et.numEt = E.numEt AND E.code = M.code AND E.numProf = M.resp ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "oubli de DISTINCT",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et, Enseigne E, Module M WHERE Et.numEt = E.numEt AND E.code = M.code AND E.numProf = M.resp ORDER BY nomEt"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "point-virgule et ORDER BY : ORDER BY dans parenthèse de sous-requête",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Enseigne E WHERE EXISTS (SELECT 1 FROM Module M WHERE M.code = E.code AND M.resp = E.numProf ORDER BY M.code))"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "COUNT(*)",
+   "sql": "SELECT COUNT(*) FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "COUNT(numProf) avec alias",
+   "sql": "SELECT COUNT(numProf) AS nbProfesseurs FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "COUNT(1) minuscules",
+   "sql": "select count(1) from professeur"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "COUNT(DISTINCT cle)",
+   "sql": "SELECT COUNT(DISTINCT numProf) FROM Professeur P"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "sous-requête dans FROM",
+   "sql": "SELECT COUNT(*) AS nb FROM (SELECT numProf FROM Professeur)"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "SUM de 1",
+   "sql": "SELECT SUM(1) FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "nom de table mal orthographié",
+   "sql": "SELECT COUNT(*) FROM Professeurs"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "COUNT sur colonne nullable : sous-compte",
+   "sql": "SELECT COUNT(villeProf) FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "colonne non agrégée sans GROUP BY",
+   "sql": "SELECT nomProf, COUNT(*) FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "COUNT DISTINCT sans parenthèses",
+   "sql": "SELECT COUNT DISTINCT numProf FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "SUM(*)",
+   "sql": "SELECT SUM(*) FROM Professeur"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "GROUP BY inutile : une ligne par ville",
+   "sql": "SELECT COUNT(*) FROM Professeur GROUP BY villeProf"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "fonction inexistante",
+   "sql": "SELECT NB(*) FROM Professeur"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "AVG simple",
+   "sql": "SELECT AVG(moyCC) FROM Note WHERE code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "SUM/COUNT",
+   "sql": "SELECT SUM(moyCC) / COUNT(moyCC) FROM Note WHERE code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "alias de colonne et de table",
+   "sql": "SELECT AVG(N.moyCC) AS moyenneCC FROM Note N WHERE N.code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "par jointure avec Module sur libellé",
+   "sql": "SELECT AVG(moyCC) FROM Note N, Module M WHERE N.code = M.code AND M.libelle = 'PROLOG'"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "sous-requête IN",
+   "sql": "SELECT AVG(moyCC) FROM Note WHERE code IN (SELECT code FROM Module WHERE code = 'PRL')"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "ROUND (valeur arrondie : à comparer)",
+   "sql": "SELECT ROUND(AVG(moyCC), 2) FROM Note WHERE code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "guillemets doubles",
+   "sql": "SELECT AVG(moyCC) FROM Note WHERE code = \"PRL\""
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT moyCC FROM Note WHERE AVG(moyCC) > 0 AND code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "colonne non agrégée sans GROUP BY",
+   "sql": "SELECT code, AVG(moyCC) FROM Note WHERE code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "AVG à deux arguments",
+   "sql": "SELECT AVG(moyCC, moyTest) FROM Note WHERE code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "fonction inexistante MOYENNE",
+   "sql": "SELECT MOYENNE(moyCC) FROM Note WHERE code = 'PRL'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "casse de la valeur : prl en minuscules, résultat NULL",
+   "sql": "SELECT AVG(moyCC) FROM Note WHERE code = 'prl'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "FROM oublié",
+   "sql": "SELECT AVG(moyCC) WHERE code = 'PRL'"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "jointure + COUNT DISTINCT, liste FROM",
+   "sql": "SELECT COUNT(DISTINCT E.numProf) FROM Enseigne E, Etudiant Et WHERE E.numEt = Et.numEt AND Et.nomEt = 'LYON' AND Et.prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "sous-requête scalaire sur l'étudiant",
+   "sql": "SELECT COUNT(DISTINCT numProf) FROM Enseigne WHERE numEt = (SELECT numEt FROM Etudiant WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE')"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "IN",
+   "sql": "SELECT COUNT(DISTINCT numProf) AS nb FROM Enseigne WHERE numEt IN (SELECT numEt FROM Etudiant WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE')"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "COUNT(*) sur DISTINCT en vue en ligne",
+   "sql": "SELECT COUNT(*) FROM (SELECT DISTINCT numProf FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE')"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "EXISTS depuis Professeur",
+   "sql": "SELECT COUNT(*) FROM Professeur P WHERE EXISTS (SELECT 1 FROM Enseigne E JOIN Etudiant Et ON Et.numEt = E.numEt WHERE E.numProf = P.numProf AND Et.nomEt = 'LYON' AND Et.prenomEt = 'PHILIPPE')"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "jointure vers Professeur",
+   "sql": "SELECT COUNT(DISTINCT P.numProf) FROM Professeur P JOIN Enseigne E ON P.numProf = E.numProf JOIN Etudiant Et ON E.numEt = Et.numEt WHERE Et.nomEt = 'LYON' AND Et.prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "oubli de DISTINCT : compte les enseignements",
+   "sql": "SELECT COUNT(numProf) FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "COUNT(DISTINCT a, b)",
+   "sql": "SELECT COUNT(DISTINCT numProf, E.numEt) FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "colonne non agrégée sans GROUP BY",
+   "sql": "SELECT COUNT(DISTINCT numProf), nomEt FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "GROUP BY numProf : plusieurs lignes",
+   "sql": "SELECT COUNT(numProf) FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE' GROUP BY numProf"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "oubli de la jointure : produit cartésien",
+   "sql": "SELECT COUNT(DISTINCT numProf) FROM Enseigne E, Etudiant Et WHERE nomEt = 'LYON' AND prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "OR au lieu de AND",
+   "sql": "SELECT COUNT(DISTINCT numProf) FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE nomEt = 'LYON' OR prenomEt = 'PHILIPPE'"
+  },
+  {
+   "q": "q8",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT COUNT(DISTINCT numProf) FROM Enseigne E JOIN Etudiant Et ON E.numEt = Et.numEt WHERE numEt = 2201"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "NVL + jointure liste FROM, /100",
+   "sql": "SELECT AVG((NVL(moyCC, 0) * coefCC + NVL(moyTest, 0) * coefTest) / 100) FROM Note N, Module M WHERE N.code = M.code AND libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "sans NVL (équivalent sur ces données)",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / (coefCC + coefTest)) AS moyenne FROM Note N JOIN Module M ON N.code = M.code WHERE M.libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "SUM / COUNT",
+   "sql": "SELECT SUM(NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / (100 * COUNT(*)) FROM Note N INNER JOIN Module M ON M.code = N.code WHERE M.libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "sous-requête sur le code",
+   "sql": "SELECT AVG((NVL(moyCC, 0) * coefCC + NVL(moyTest, 0) * coefTest) / (coefCC + coefTest)) FROM Note N INNER JOIN Module M ON N.code = M.code WHERE M.code IN (SELECT code FROM Module WHERE libelle = 'PROLOG')"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "USING avec ROUND (valeur arrondie à comparer)",
+   "sql": "SELECT ROUND(AVG((NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / (coefCC + coefTest)), 2) FROM Note JOIN Module USING (code) WHERE libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH p AS (SELECT code, coefCC, coefTest FROM Module WHERE libelle = 'PROLOG') SELECT AVG((NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / (coefCC + coefTest)) FROM Note N JOIN p ON p.code = N.code"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "parenthèses oubliées : priorité de /",
+   "sql": "SELECT AVG(NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest / 100) FROM Note N JOIN Module M ON N.code = M.code WHERE libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "AVG imbriqués sans GROUP BY",
+   "sql": "SELECT AVG(AVG(moyCC) * coefCC + AVG(moyTest) * coefTest) FROM Note N JOIN Module M ON N.code = M.code WHERE libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "code ambigu",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) FROM Note, Module WHERE Note.code = Module.code AND code = 'PRL'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "casse du libellé : 'Prolog', résultat NULL",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) FROM Note N JOIN Module M ON N.code = M.code WHERE libelle = 'Prolog'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "alias réutilisé dans WHERE",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) AS moyenne FROM Note N JOIN Module M ON N.code = M.code WHERE moyenne > 0 AND libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "oubli de la jointure",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) FROM Note, Module WHERE libelle = 'PROLOG'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "somme au lieu de moyenne",
+   "sql": "SELECT SUM((NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / 100) FROM Note N JOIN Module M ON N.code = M.code WHERE libelle = 'PROLOG'"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "MIN",
+   "sql": "SELECT MIN(coefTest) FROM Module"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "MIN avec alias",
+   "sql": "SELECT MIN(M.coefTest) AS coefMin FROM Module M"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "MIN avec filtre IS NOT NULL",
+   "sql": "SELECT MIN(coefTest) FROM Module WHERE coefTest IS NOT NULL"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "tri puis FETCH FIRST",
+   "sql": "SELECT coefTest FROM Module WHERE coefTest IS NOT NULL ORDER BY coefTest FETCH FIRST 1 ROW ONLY"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "<= ALL avec DISTINCT",
+   "sql": "SELECT DISTINCT coefTest FROM Module WHERE coefTest <= ALL (SELECT coefTest FROM Module WHERE coefTest IS NOT NULL)"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "NOT EXISTS plus petit, avec filtre null",
+   "sql": "SELECT DISTINCT coefTest FROM Module M WHERE coefTest IS NOT NULL AND NOT EXISTS (SELECT * FROM Module M2 WHERE M2.coefTest < M.coefTest)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "MAX au lieu de MIN",
+   "sql": "SELECT MAX(coefTest) FROM Module"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "LIMIT d'un autre SGBD",
+   "sql": "SELECT coefTest FROM Module ORDER BY coefTest LIMIT 1"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "TOP d'un autre SGBD",
+   "sql": "SELECT TOP 1 coefTest FROM Module ORDER BY coefTest"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT coefTest FROM Module WHERE coefTest = MIN(coefTest)"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "colonne non agrégée avec MIN",
+   "sql": "SELECT coefTest, MIN(coefTest) FROM Module"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "ROWNUM avant ORDER BY : mauvaise ligne",
+   "sql": "SELECT coefTest FROM Module WHERE ROWNUM = 1 ORDER BY coefTest"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "nom de table inexistant",
+   "sql": "SELECT MIN(coefTest) FROM Modules"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "MIN sans parenthèses",
+   "sql": "SELECT MIN coefTest FROM Module"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "= (SELECT MIN)",
+   "sql": "SELECT libelle FROM Module WHERE coefTest = (SELECT MIN(coefTest) FROM Module)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "<= ALL avec filtre null",
+   "sql": "SELECT libelle FROM Module WHERE coefTest <= ALL (SELECT coefTest FROM Module WHERE coefTest IS NOT NULL)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "IN (SELECT MIN)",
+   "sql": "SELECT DISTINCT libelle FROM Module WHERE coefTest IN (SELECT MIN(coefTest) FROM Module)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "CTE avec jointure",
+   "sql": "WITH mini AS (SELECT MIN(coefTest) AS m FROM Module) SELECT libelle FROM Module, mini WHERE coefTest = mini.m"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "HAVING avec GROUP BY",
+   "sql": "SELECT libelle FROM Module GROUP BY libelle, coefTest HAVING coefTest = (SELECT MIN(coefTest) FROM Module)"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "FETCH FIRST WITH TIES",
+   "sql": "SELECT libelle FROM Module WHERE coefTest IS NOT NULL ORDER BY coefTest FETCH FIRST 1 ROWS WITH TIES"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "NOT EXISTS avec filtre null",
+   "sql": "SELECT libelle FROM Module M WHERE coefTest IS NOT NULL AND NOT EXISTS (SELECT * FROM Module M2 WHERE M2.coefTest < M.coefTest)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "<= ALL sans filtre IS NOT NULL : résultat vide",
+   "sql": "SELECT libelle FROM Module WHERE coefTest <= ALL (SELECT coefTest FROM Module)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "NOT EXISTS sans filtre null : ajoute les modules à coefTest NULL",
+   "sql": "SELECT libelle FROM Module M WHERE NOT EXISTS (SELECT * FROM Module M2 WHERE M2.coefTest < M.coefTest)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "<= ANY : presque tous les modules",
+   "sql": "SELECT libelle FROM Module WHERE coefTest <= ANY (SELECT coefTest FROM Module)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT libelle FROM Module WHERE coefTest = MIN(coefTest)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT libelle FROM Module WHERE coefTest = (SELECT coefTest FROM Module ORDER BY coefTest)"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "colonne non agrégée sans GROUP BY",
+   "sql": "SELECT libelle, MIN(coefTest) FROM Module"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "ORDER BY dans sous-requête IN",
+   "sql": "SELECT libelle FROM Module WHERE coefTest IN (SELECT MIN(coefTest) FROM Module ORDER BY 1) ORDER BY libelle"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "liste FROM, NVL, /100",
+   "sql": "SELECT AVG((NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / 100) FROM Etudiant Et, Note N, Module M WHERE Et.numEt = N.numEt AND N.code = M.code AND nomEt = 'LEVY' AND prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "COALESCE, JOIN ANSI",
+   "sql": "SELECT AVG((COALESCE(moyCC,0) * coefCC + COALESCE(moyTest,0) * coefTest) / (coefCC + coefTest)) AS moyenne FROM Note N JOIN Module M ON N.code = M.code JOIN Etudiant Et ON Et.numEt = N.numEt WHERE Et.nomEt = 'LEVY' AND Et.prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "sous-requête sur l'étudiant",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / (coefCC + coefTest)) FROM Note N JOIN Module M ON N.code = M.code WHERE N.numEt = (SELECT numEt FROM Etudiant WHERE nomEt = 'LEVY' AND prenomEt = 'SANDRINE')"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "SUM/COUNT",
+   "sql": "SELECT SUM((NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / 100) / COUNT(*) FROM Note N, Module M WHERE N.code = M.code AND N.numEt IN (SELECT numEt FROM Etudiant WHERE nomEt = 'LEVY' AND prenomEt = 'SANDRINE')"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "ROUND (arrondi à comparer)",
+   "sql": "SELECT ROUND(AVG((NVL(moyCC,0)*coefCC + NVL(moyTest,0)*coefTest)/(coefCC+coefTest)), 2) FROM Etudiant JOIN Note USING (numEt) JOIN Module USING (code) WHERE nomEt = 'LEVY' AND prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "AVG imbriqués sans GROUP BY",
+   "sql": "SELECT AVG(AVG(moyCC) + AVG(moyTest)) FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE nomEt = 'LEVY'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "moyenne des deux moyennes sans coefficients",
+   "sql": "SELECT (AVG(moyCC) + AVG(moyTest)) / 2 FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE nomEt = 'LEVY' AND prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "oubli de jointure entre Etudiant et Note",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) FROM Etudiant Et, Note N, Module M WHERE N.code = M.code AND nomEt = 'LEVY' AND prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) FROM Etudiant, Note, Module WHERE numEt = numEt AND Note.code = Module.code AND nomEt = 'LEVY'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "casse : Levy / Sandrine, résultat NULL",
+   "sql": "SELECT AVG((moyCC * coefCC + moyTest * coefTest) / 100) FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt JOIN Module M ON M.code = N.code WHERE nomEt = 'Levy' AND prenomEt = 'Sandrine'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "priorité des opérateurs",
+   "sql": "SELECT AVG(moyCC * coefCC + moyTest * coefTest / 100) FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt JOIN Module M ON M.code = N.code WHERE nomEt = 'LEVY' AND prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "SUM au lieu de AVG",
+   "sql": "SELECT SUM((NVL(moyCC,0) * coefCC + NVL(moyTest,0) * coefTest) / 100) FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt JOIN Module M ON M.code = N.code WHERE nomEt = 'LEVY' AND prenomEt = 'SANDRINE'"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "= (SELECT MAX)",
+   "sql": "SELECT DISTINCT code FROM Note WHERE moyTest = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": ">= ALL avec filtre null",
+   "sql": "SELECT DISTINCT code FROM Note WHERE moyTest >= ALL (SELECT moyTest FROM Note WHERE moyTest IS NOT NULL)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "HAVING MAX",
+   "sql": "SELECT code FROM Note GROUP BY code HAVING MAX(moyTest) = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "IN (SELECT MAX)",
+   "sql": "SELECT DISTINCT N.code FROM Note N WHERE N.moyTest IN (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH m AS (SELECT MAX(moyTest) AS mx FROM Note) SELECT DISTINCT code FROM Note, m WHERE moyTest = m.mx"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "NOT EXISTS avec filtre null",
+   "sql": "SELECT DISTINCT code FROM Note N WHERE moyTest IS NOT NULL AND NOT EXISTS (SELECT * FROM Note N2 WHERE N2.moyTest > N.moyTest)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT DISTINCT code FROM Note WHERE moyTest = MAX(moyTest)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "colonne non agrégée sans GROUP BY",
+   "sql": "SELECT code, MAX(moyTest) FROM Note"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "ORDER BY DESC FETCH 1 : NULL en tête sous Oracle, et un seul module",
+   "sql": "SELECT code FROM Note ORDER BY moyTest DESC FETCH FIRST 1 ROW ONLY"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": ">= ALL sans filtre : résultat vide",
+   "sql": "SELECT DISTINCT code FROM Note WHERE moyTest >= ALL (SELECT moyTest FROM Note)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "NOT EXISTS sans filtre null : ajoute les notes NULL",
+   "sql": "SELECT DISTINCT code FROM Note N WHERE NOT EXISTS (SELECT * FROM Note N2 WHERE N2.moyTest > N.moyTest)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "oubli de DISTINCT : doublons éventuels",
+   "sql": "SELECT code FROM Note WHERE moyTest = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT DISTINCT code FROM Note WHERE moyTest = (SELECT moyTest FROM Note WHERE numEt > 2200)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "HAVING sans GROUP BY",
+   "sql": "SELECT code FROM Note HAVING moyTest = MAX(moyTest)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "IN imbriqués",
+   "sql": "SELECT numEt, nomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Note WHERE moyTest = (SELECT MAX(moyTest) FROM Note))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT numEt, nomEt FROM Etudiant Et WHERE EXISTS (SELECT * FROM Note N WHERE N.numEt = Et.numEt AND N.moyTest = (SELECT MAX(moyTest) FROM Note))"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "liste FROM + DISTINCT",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et, Note N WHERE Et.numEt = N.numEt AND moyTest = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "GROUP BY + HAVING",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt GROUP BY Et.numEt, nomEt HAVING MAX(moyTest) = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": ">= ALL avec filtre null",
+   "sql": "SELECT DISTINCT Et.numEt, Et.nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE N.moyTest >= ALL (SELECT moyTest FROM Note WHERE moyTest IS NOT NULL)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "CTE",
+   "sql": "WITH best AS (SELECT MAX(moyTest) AS mx FROM Note) SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt JOIN best ON N.moyTest = best.mx"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT DISTINCT numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE moyTest = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE moyTest = MAX(moyTest)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": ">= ALL sans filtre : résultat vide",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE moyTest >= ALL (SELECT moyTest FROM Note)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "GROUP BY incomplet",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt GROUP BY Et.numEt HAVING MAX(moyTest) = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "ORDER BY DESC FETCH 1 : NULL en tête, un seul étudiant",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt ORDER BY moyTest DESC FETCH FIRST 1 ROW ONLY"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "HAVING sur colonne non groupée",
+   "sql": "SELECT Et.numEt, nomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt GROUP BY Et.numEt, nomEt HAVING moyTest = (SELECT MAX(moyTest) FROM Note)"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "UNION avec IS NOT NULL",
+   "sql": "SELECT villeEt FROM Etudiant WHERE villeEt IS NOT NULL UNION SELECT villeProf FROM Professeur WHERE villeProf IS NOT NULL"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "UNION + ORDER BY 1",
+   "sql": "SELECT villeEt FROM Etudiant WHERE villeEt IS NOT NULL UNION SELECT villeProf FROM Professeur WHERE villeProf IS NOT NULL ORDER BY 1"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "UNION ALL dans une vue puis DISTINCT",
+   "sql": "SELECT DISTINCT ville FROM (SELECT villeEt AS ville FROM Etudiant UNION ALL SELECT villeProf FROM Professeur) WHERE ville IS NOT NULL"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "DISTINCT dans chaque branche, minuscules",
+   "sql": "select distinct villeEt from Etudiant where villeEt is not null union select distinct villeProf from Professeur where villeProf is not null"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "UNION puis filtre dans vue",
+   "sql": "SELECT ville FROM (SELECT villeEt AS ville FROM Etudiant UNION SELECT villeProf FROM Professeur) WHERE ville IS NOT NULL"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "WITH et UNION",
+   "sql": "WITH v AS (SELECT villeEt AS ville FROM Etudiant UNION SELECT villeProf FROM Professeur) SELECT ville FROM v WHERE ville IS NOT NULL"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "UNION sans filtre : une ligne NULL en plus",
+   "sql": "SELECT villeEt FROM Etudiant UNION SELECT villeProf FROM Professeur"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "UNION ALL : doublons",
+   "sql": "SELECT villeEt FROM Etudiant WHERE villeEt IS NOT NULL UNION ALL SELECT villeProf FROM Professeur WHERE villeProf IS NOT NULL"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "nombre de colonnes différent",
+   "sql": "SELECT villeEt, cpEt FROM Etudiant WHERE villeEt IS NOT NULL UNION SELECT villeProf FROM Professeur WHERE villeProf IS NOT NULL"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "produit cartésien au lieu de UNION",
+   "sql": "SELECT villeEt, villeProf FROM Etudiant, Professeur"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "ORDER BY sur un nom de colonne de la 2e branche",
+   "sql": "SELECT villeEt FROM Etudiant WHERE villeEt IS NOT NULL UNION SELECT villeProf FROM Professeur WHERE villeProf IS NOT NULL ORDER BY villeProf"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "ORDER BY dans la première branche",
+   "sql": "SELECT villeEt FROM Etudiant ORDER BY villeEt UNION SELECT villeProf FROM Professeur"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "UNION de tables",
+   "sql": "SELECT * FROM Etudiant UNION SELECT * FROM Professeur"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "MINUS au lieu de UNION",
+   "sql": "SELECT villeEt FROM Etudiant WHERE villeEt IS NOT NULL MINUS SELECT villeProf FROM Professeur WHERE villeProf IS NOT NULL"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "INTERSECT, ordre des tables inversé",
+   "sql": "SELECT resp, code FROM Module INTERSECT SELECT numProf, code FROM Enseigne"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "INTERSECT noms inversés (colonnes dans l'ordre resp, code)",
+   "sql": "SELECT numProf, code FROM Enseigne INTERSECT SELECT resp, code FROM Module"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "jointure + DISTINCT",
+   "sql": "SELECT DISTINCT M.resp, M.code FROM Module M, Enseigne E WHERE M.code = E.code AND M.resp = E.numProf"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "IN avec couple",
+   "sql": "SELECT resp, code FROM Module WHERE (resp, code) IN (SELECT numProf, code FROM Enseigne)"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT M.resp, M.code FROM Module M WHERE EXISTS (SELECT 1 FROM Enseigne E WHERE E.code = M.code AND E.numProf = M.resp)"
+  },
+  {
+   "q": "q16",
+   "label": "juste",
+   "why": "INTERSECT avec ORDER BY",
+   "sql": "SELECT resp, code FROM Module INTERSECT SELECT numProf, code FROM Enseigne ORDER BY 1, 2"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "colonnes dans un ordre différent : types incompatibles",
+   "sql": "SELECT code, resp FROM Module INTERSECT SELECT numProf, code FROM Enseigne"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "nombre de colonnes différent",
+   "sql": "SELECT resp, code FROM Module INTERSECT SELECT numProf FROM Enseigne"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "INTERSECT sur SELECT *",
+   "sql": "SELECT * FROM Module INTERSECT SELECT * FROM Enseigne"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "mot-clé inexistant INTERSECTION",
+   "sql": "SELECT resp, code FROM Module INTERSECTION SELECT numProf, code FROM Enseigne"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "jointure sans la condition sur code",
+   "sql": "SELECT DISTINCT resp, M.code FROM Module M JOIN Enseigne E ON M.resp = E.numProf"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "jointure sans la condition sur resp",
+   "sql": "SELECT DISTINCT resp, M.code FROM Module M JOIN Enseigne E ON M.code = E.code"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "code ambigu",
+   "sql": "SELECT DISTINCT resp, code FROM Module M JOIN Enseigne E ON M.code = E.code AND resp = numProf"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "IN séparés : perd le couple",
+   "sql": "SELECT resp, code FROM Module WHERE resp IN (SELECT numProf FROM Enseigne) AND code IN (SELECT code FROM Enseigne)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "MINUS Oracle",
+   "sql": "SELECT libelle FROM Module WHERE code IN (SELECT code FROM Module MINUS SELECT specProf FROM Professeur)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NOT IN avec filtre null",
+   "sql": "SELECT libelle FROM Module WHERE code NOT IN (SELECT specProf FROM Professeur WHERE specProf IS NOT NULL)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT libelle FROM Module M WHERE NOT EXISTS (SELECT * FROM Professeur P WHERE P.specProf = M.code)"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "jointure externe + IS NULL",
+   "sql": "SELECT libelle FROM Module M LEFT OUTER JOIN Professeur P ON M.code = P.specProf WHERE P.numProf IS NULL"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "MINUS sur codes puis jointure",
+   "sql": "SELECT libelle FROM Module M JOIN (SELECT code FROM Module MINUS SELECT specProf FROM Professeur) X ON M.code = X.code"
+  },
+  {
+   "q": "q17",
+   "label": "juste",
+   "why": "NVL dans NOT IN",
+   "sql": "SELECT DISTINCT libelle FROM Module WHERE code NOT IN (SELECT NVL(specProf, 'AUCUN') FROM Professeur)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "NOT IN sans filtre null : résultat vide",
+   "sql": "SELECT DISTINCT libelle FROM Module WHERE code NOT IN (SELECT specProf FROM Professeur)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "EXCEPT d'un autre SGBD",
+   "sql": "SELECT libelle FROM Module WHERE code IN (SELECT code FROM Module EXCEPT SELECT specProf FROM Professeur)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "MINUS sur libelle et specProf : mauvaises valeurs",
+   "sql": "SELECT libelle FROM Module MINUS SELECT specProf FROM Professeur"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "<> en jointure : presque tous les modules",
+   "sql": "SELECT DISTINCT libelle FROM Module M, Professeur P WHERE M.code <> P.specProf"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT libelle FROM Module WHERE code <> (SELECT specProf FROM Professeur)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé : vide",
+   "sql": "SELECT libelle FROM Module WHERE NOT EXISTS (SELECT * FROM Professeur WHERE specProf IS NOT NULL)"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "jointure externe avec IS NOT NULL",
+   "sql": "SELECT libelle FROM Module M LEFT OUTER JOIN Professeur P ON M.code = P.specProf WHERE P.numProf IS NOT NULL"
+  },
+  {
+   "q": "q17",
+   "label": "faux",
+   "why": "jointure externe notation (+) non enseignée",
+   "sql": "SELECT libelle FROM Module M, Professeur P WHERE M.code = P.specProf(+) AND P.numProf IS NULL"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "jointure sur les deux conditions + DISTINCT",
+   "sql": "SELECT DISTINCT M.resp, M.code FROM Module M INNER JOIN Enseigne E ON M.code = E.code AND M.resp = E.numProf"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "liste FROM + DISTINCT",
+   "sql": "SELECT DISTINCT resp, M.code FROM Module M, Enseigne E WHERE M.code = E.code AND M.resp = E.numProf"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "IN avec couple",
+   "sql": "SELECT resp, code FROM Module WHERE (resp, code) IN (SELECT numProf, code FROM Enseigne)"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "EXISTS",
+   "sql": "SELECT resp, code FROM Module M WHERE EXISTS (SELECT * FROM Enseigne E WHERE E.code = M.code AND E.numProf = M.resp)"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "IN corrélé sur code",
+   "sql": "SELECT resp, code FROM Module M WHERE resp IN (SELECT numProf FROM Enseigne E WHERE E.code = M.code)"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT M.resp, M.code FROM Module M JOIN Enseigne E ON E.code = M.code WHERE E.numProf = M.resp GROUP BY M.resp, M.code"
+  },
+  {
+   "q": "q18",
+   "label": "juste",
+   "why": "JOIN USING partiel",
+   "sql": "SELECT DISTINCT resp, code FROM Module JOIN Enseigne USING (code) WHERE resp = numProf"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "oubli de DISTINCT : doublons",
+   "sql": "SELECT resp, M.code FROM Module M JOIN Enseigne E ON M.code = E.code AND M.resp = E.numProf"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "code ambigu",
+   "sql": "SELECT DISTINCT resp, code FROM Module M JOIN Enseigne E ON M.code = E.code AND M.resp = E.numProf"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "deux IN indépendants : perd le couple",
+   "sql": "SELECT resp, code FROM Module WHERE resp IN (SELECT numProf FROM Enseigne) AND code IN (SELECT code FROM Enseigne)"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "jointure sans condition sur resp",
+   "sql": "SELECT DISTINCT resp, M.code FROM Module M JOIN Enseigne E ON M.code = E.code"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "EXISTS non corrélé",
+   "sql": "SELECT resp, code FROM Module WHERE EXISTS (SELECT * FROM Enseigne)"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "couple avec = sur sous-requête multi-lignes",
+   "sql": "SELECT resp, code FROM Module WHERE (resp, code) = (SELECT numProf, code FROM Enseigne)"
+  },
+  {
+   "q": "q18",
+   "label": "faux",
+   "why": "INTERSECT (opérateur interdit pour la question mais valide)",
+   "sql": "SELECT resp, code FROM Module INTERSECT SELECT numProf, code FROM Enseigne"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "NOT IN avec filtre null",
+   "sql": "SELECT DISTINCT libelle FROM Module WHERE code NOT IN (SELECT specProf FROM Professeur WHERE specProf IS NOT NULL)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT libelle FROM Module M WHERE NOT EXISTS (SELECT 1 FROM Professeur P WHERE P.specProf = M.code)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "LEFT OUTER JOIN IS NULL",
+   "sql": "SELECT DISTINCT libelle FROM Module M LEFT OUTER JOIN Professeur P ON P.specProf = M.code WHERE P.numProf IS NULL"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "<> ALL avec filtre null",
+   "sql": "SELECT libelle FROM Module WHERE code <> ALL (SELECT specProf FROM Professeur WHERE specProf IS NOT NULL)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "NOT IN + NVL",
+   "sql": "SELECT libelle FROM Module WHERE code NOT IN (SELECT NVL(specProf, ' ') FROM Professeur)"
+  },
+  {
+   "q": "q19",
+   "label": "juste",
+   "why": "CTE + LEFT JOIN",
+   "sql": "WITH specs AS (SELECT DISTINCT specProf FROM Professeur WHERE specProf IS NOT NULL) SELECT libelle FROM Module M LEFT JOIN specs S ON M.code = S.specProf WHERE S.specProf IS NULL"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "NOT IN sans filtre null : résultat vide",
+   "sql": "SELECT libelle FROM Module WHERE code NOT IN (SELECT specProf FROM Professeur)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "<> ALL sans filtre null",
+   "sql": "SELECT libelle FROM Module WHERE code <> ALL (SELECT specProf FROM Professeur)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé",
+   "sql": "SELECT libelle FROM Module WHERE NOT EXISTS (SELECT * FROM Professeur WHERE specProf = code)"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "LEFT JOIN avec IS NOT NULL : modules déjà spécialité",
+   "sql": "SELECT libelle FROM Module LEFT OUTER JOIN Professeur ON code = specProf WHERE specProf IS NOT NULL"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "jointure <> : presque tous",
+   "sql": "SELECT DISTINCT libelle FROM Module, Professeur WHERE code != specProf"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "MINUS sur libellé",
+   "sql": "SELECT libelle FROM Module MINUS SELECT specProf FROM Professeur"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "= NULL au lieu de IS NULL",
+   "sql": "SELECT libelle FROM Module LEFT JOIN Professeur ON code = specProf WHERE specProf = NULL"
+  },
+  {
+   "q": "q19",
+   "label": "faux",
+   "why": "NOT IN avec libellé comparé aux codes",
+   "sql": "SELECT libelle FROM Module WHERE libelle NOT IN (SELECT specProf FROM Professeur WHERE specProf IS NOT NULL)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "NOT IN",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant WHERE numEt NOT IN (SELECT numEt FROM Note)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Note N WHERE N.numEt = Et.numEt)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "LEFT JOIN + IS NULL",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt FROM Etudiant Et LEFT OUTER JOIN Note N ON Et.numEt = N.numEt WHERE N.code IS NULL"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "GROUP BY HAVING COUNT = 0",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt FROM Etudiant Et LEFT JOIN Note N ON N.numEt = Et.numEt GROUP BY Et.numEt, nomEt, prenomEt HAVING COUNT(N.code) = 0"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "sous-requête scalaire COUNT",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et WHERE (SELECT COUNT(*) FROM Note N WHERE N.numEt = Et.numEt) = 0"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "MINUS puis jointure",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant WHERE numEt IN (SELECT numEt FROM Etudiant MINUS SELECT numEt FROM Note)"
+  },
+  {
+   "q": "q20",
+   "label": "juste",
+   "why": "NOT IN avec DISTINCT, minuscules",
+   "sql": "select numEt, nomEt, prenomEt from etudiant where numEt not in (select distinct numEt from note)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "IS NULL sur une colonne qui peut être NULL dans Note",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt FROM Etudiant Et LEFT JOIN Note N ON Et.numEt = N.numEt WHERE N.moyTest IS NULL"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "INNER JOIN + IS NULL : vide",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt FROM Etudiant Et JOIN Note N ON Et.numEt = N.numEt WHERE N.numEt IS NULL"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant WHERE numEt <> (SELECT numEt FROM Note)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant WHERE NOT EXISTS (SELECT * FROM Note)"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "numEt ambigu dans le SELECT",
+   "sql": "SELECT numEt, nomEt, prenomEt FROM Etudiant Et LEFT JOIN Note N ON Et.numEt = N.numEt WHERE N.code IS NULL"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT Et.numEt, nomEt, prenomEt FROM Etudiant Et LEFT JOIN Note N ON Et.numEt = N.numEt WHERE N.numEt = NULL"
+  },
+  {
+   "q": "q20",
+   "label": "faux",
+   "why": "jointure <> : presque tous",
+   "sql": "SELECT DISTINCT Et.numEt, nomEt, prenomEt FROM Etudiant Et, Note N WHERE Et.numEt <> N.numEt"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "NOT IN avec jointure ANSI",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant WHERE numEt NOT IN (SELECT E.numEt FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf WHERE P.nomProf = 'LAPORTE' AND P.prenomProf = 'MARC')"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "NOT EXISTS avec liste FROM",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et WHERE NOT EXISTS (SELECT * FROM Enseigne E, Professeur P WHERE E.numProf = P.numProf AND E.numEt = Et.numEt AND nomProf = 'LAPORTE' AND prenomProf = 'MARC')"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "NOT IN imbriqués",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant WHERE numEt NOT IN (SELECT numEt FROM Enseigne WHERE numProf IN (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'))"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant MINUS SELECT nomEt, prenomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "LEFT JOIN avec condition dans ON",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et LEFT JOIN Enseigne E ON Et.numEt = E.numEt AND E.numProf IN (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC') WHERE E.numEt IS NULL"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "<> ALL avec sous-requête scalaire du prof",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant WHERE numEt <> ALL (SELECT numEt FROM Enseigne WHERE numProf = (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'))"
+  },
+  {
+   "q": "q21",
+   "label": "juste",
+   "why": "NOT EXISTS avec IN",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et WHERE NOT EXISTS (SELECT 1 FROM Enseigne E WHERE E.numEt = Et.numEt AND E.numProf IN (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC'))"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "<> au lieu d'une anti-jointure : étudiants ayant un autre prof",
+   "sql": "SELECT DISTINCT nomEt, prenomEt FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf <> 'LAPORTE' AND prenomProf <> 'MARC'"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "NOT dans le WHERE de la jointure",
+   "sql": "SELECT DISTINCT nomEt, prenomEt FROM Etudiant Et, Enseigne E, Professeur P WHERE Et.numEt = E.numEt AND E.numProf = P.numProf AND NOT (nomProf = 'LAPORTE' AND prenomProf = 'MARC')"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant WHERE NOT EXISTS (SELECT * FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC')"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "LEFT JOIN avec filtre sur le professeur dans ON puis IS NULL sur P : inclut ceux ayant eu Laporte",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et LEFT JOIN Enseigne E ON Et.numEt = E.numEt LEFT JOIN Professeur P ON E.numProf = P.numProf AND nomProf = 'LAPORTE' AND prenomProf = 'MARC' WHERE P.numProf IS NULL"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "NOT IN avec mauvaise colonne (numProf)",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant WHERE numEt NOT IN (SELECT numProf FROM Professeur WHERE nomProf = 'LAPORTE' AND prenomProf = 'MARC')"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant Et, Enseigne E WHERE numEt NOT IN (SELECT numEt FROM Enseigne)"
+  },
+  {
+   "q": "q21",
+   "label": "faux",
+   "why": "guillemets doubles",
+   "sql": "SELECT nomEt, prenomEt FROM Etudiant WHERE numEt NOT IN (SELECT numEt FROM Enseigne E JOIN Professeur P ON E.numProf = P.numProf WHERE nomProf = \"LAPORTE\")"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "NOT IN avec filtre null",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE numProf NOT IN (SELECT resp FROM Module WHERE resp IS NOT NULL)"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "NOT EXISTS",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P WHERE NOT EXISTS (SELECT * FROM Module M WHERE M.resp = P.numProf)"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "LEFT JOIN IS NULL",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P LEFT OUTER JOIN Module M ON P.numProf = M.resp WHERE M.code IS NULL"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "NVL dans NOT IN",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE numProf NOT IN (SELECT NVL(resp, 0) FROM Module)"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur MINUS SELECT nomProf, prenomProf FROM Professeur P JOIN Module M ON P.numProf = M.resp"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "GROUP BY HAVING COUNT",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P LEFT JOIN Module M ON M.resp = P.numProf GROUP BY P.numProf, nomProf, prenomProf HAVING COUNT(M.code) = 0"
+  },
+  {
+   "q": "q22",
+   "label": "juste",
+   "why": "<> ALL avec filtre null",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE numProf <> ALL (SELECT resp FROM Module WHERE resp IS NOT NULL)"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "NOT IN sans filtre null : vide",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE numProf NOT IN (SELECT resp FROM Module)"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "<> ALL sans filtre null : vide",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE numProf <> ALL (SELECT resp FROM Module)"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "jointure <> : presque tous",
+   "sql": "SELECT DISTINCT nomProf, prenomProf FROM Professeur P, Module M WHERE P.numProf <> M.resp"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur P LEFT JOIN Module M ON P.numProf = M.resp WHERE resp = NULL"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "LEFT JOIN avec IS NOT NULL : les responsables",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur LEFT JOIN Module ON numProf = resp WHERE resp IS NOT NULL"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "NOT EXISTS non corrélé",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE NOT EXISTS (SELECT * FROM Module WHERE resp IS NOT NULL)"
+  },
+  {
+   "q": "q22",
+   "label": "faux",
+   "why": "= devant sous-requête multi-lignes",
+   "sql": "SELECT nomProf, prenomProf FROM Professeur WHERE numProf <> (SELECT resp FROM Module)"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "GROUP BY + ORDER BY",
+   "sql": "SELECT groupeEt, COUNT(*) AS nbEtudiants FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt ORDER BY groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "COUNT(numEt)",
+   "sql": "SELECT groupeEt, COUNT(numEt) FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "HAVING sur la colonne groupée anneeEt",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant GROUP BY anneeEt, groupeEt HAVING anneeEt = 2"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "vue en ligne",
+   "sql": "SELECT groupeEt, COUNT(*) AS nb FROM (SELECT * FROM Etudiant WHERE anneeEt = 2) GROUP BY groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "alias de table, BETWEEN, minuscules",
+   "sql": "select e.groupeEt, count(*) from etudiant e where e.anneeEt between 2 and 2 group by e.groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "juste",
+   "why": "ORDER BY sur l'alias de l'agrégat",
+   "sql": "SELECT groupeEt, COUNT(*) AS nb FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt ORDER BY nb DESC, groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "GROUP BY oublié",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant WHERE anneeEt = 2"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "WHERE après GROUP BY",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant GROUP BY groupeEt WHERE anneeEt = 2"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "oubli du filtre année : plus de lignes",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant GROUP BY groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "HAVING sur une colonne non groupée",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant GROUP BY groupeEt HAVING anneeEt = 2"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "alias de l'agrégat dans GROUP BY",
+   "sql": "SELECT groupeEt, COUNT(*) AS nbEtudiants FROM Etudiant WHERE anneeEt = 2 GROUP BY groupeEt, nbEtudiants"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant WHERE anneeEt = 2 AND COUNT(*) > 0 GROUP BY groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "guillemets doubles autour de l'année",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant WHERE anneeEt = \"2\" GROUP BY groupeEt"
+  },
+  {
+   "q": "q23",
+   "label": "faux",
+   "why": "GROUP BY sur la mauvaise colonne",
+   "sql": "SELECT groupeEt, COUNT(*) FROM Etudiant WHERE anneeEt = 2 GROUP BY anneeEt"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "GROUP BY simple",
+   "sql": "SELECT numEt, MAX(moyTest) FROM Note GROUP BY numEt"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "alias et ORDER BY",
+   "sql": "SELECT numEt, MAX(moyTest) AS meilleureNote FROM Note GROUP BY numEt ORDER BY numEt"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "alias de table qualifié",
+   "sql": "SELECT N.numEt, MAX(N.moyTest) FROM Note N GROUP BY N.numEt"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "sous-requête corrélée",
+   "sql": "SELECT DISTINCT N.numEt, (SELECT MAX(moyTest) FROM Note N2 WHERE N2.numEt = N.numEt) AS meilleure FROM Note N"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "vue en ligne",
+   "sql": "SELECT numEt, meilleure FROM (SELECT numEt, MAX(moyTest) AS meilleure FROM Note GROUP BY numEt)"
+  },
+  {
+   "q": "q24",
+   "label": "juste",
+   "why": "MAX(NVL) (valeur 0 au lieu de NULL pour notes absentes : à comparer)",
+   "sql": "SELECT numEt, MAX(NVL(moyTest, 0)) FROM Note GROUP BY numEt"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "GROUP BY oublié",
+   "sql": "SELECT numEt, MAX(moyTest) FROM Note"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "GROUP BY sur la mauvaise colonne",
+   "sql": "SELECT numEt, MAX(moyTest) FROM Note GROUP BY code"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "GROUP BY numEt, code : une ligne par note",
+   "sql": "SELECT numEt, MAX(moyTest) FROM Note GROUP BY numEt, code"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "GROUP BY moyTest",
+   "sql": "SELECT numEt, MAX(moyTest) FROM Note GROUP BY moyTest"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "agrégats imbriqués sans GROUP BY",
+   "sql": "SELECT numEt, MAX(MAX(moyTest)) FROM Note GROUP BY numEt"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT numEt FROM Note WHERE moyTest = MAX(moyTest) GROUP BY numEt"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "GROUP BY positionnel non supporté par Oracle",
+   "sql": "SELECT numEt, MAX(moyTest) FROM Note GROUP BY 1"
+  },
+  {
+   "q": "q24",
+   "label": "faux",
+   "why": "nom de colonne mal orthographié",
+   "sql": "SELECT numEt, MAX(moyTes) FROM Note GROUP BY numEt"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "liste FROM, COUNT(*)",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(*) FROM Etudiant Et, Enseigne E WHERE Et.numEt = E.numEt AND anneeEt = 2 GROUP BY Et.numEt, nomEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "COUNT DISTINCT numProf",
+   "sql": "SELECT Et.numEt, Et.nomEt, E.code, COUNT(DISTINCT E.numProf) AS nbProf FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE Et.anneeEt = 2 GROUP BY Et.numEt, Et.nomEt, E.code"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "NATURAL JOIN",
+   "sql": "SELECT numEt, nomEt, code, COUNT(numProf) FROM Etudiant NATURAL JOIN Enseigne WHERE anneeEt = 2 GROUP BY numEt, nomEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "JOIN USING + ORDER BY",
+   "sql": "SELECT numEt, nomEt, code, COUNT(numProf) AS nbProfs FROM Etudiant JOIN Enseigne USING (numEt) WHERE anneeEt = 2 GROUP BY numEt, nomEt, code ORDER BY numEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "HAVING sur colonne groupée au lieu de WHERE",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et INNER JOIN Enseigne E ON Et.numEt = E.numEt GROUP BY Et.numEt, nomEt, anneeEt, code HAVING anneeEt = 2"
+  },
+  {
+   "q": "q25",
+   "label": "juste",
+   "why": "vue en ligne",
+   "sql": "SELECT numEt, nomEt, code, COUNT(numProf) AS nb FROM (SELECT Et.numEt, Et.nomEt, E.code, E.numProf FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE Et.anneeEt = 2) GROUP BY numEt, nomEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "nomEt absent du GROUP BY",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE anneeEt = 2 GROUP BY Et.numEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "code absent du GROUP BY",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE anneeEt = 2 GROUP BY Et.numEt, nomEt"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "numEt ambigu",
+   "sql": "SELECT numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE anneeEt = 2 GROUP BY numEt, nomEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "HAVING sur colonne non groupée",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt GROUP BY Et.numEt, nomEt, code HAVING anneeEt = 2"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "oubli de la condition de jointure",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et, Enseigne E WHERE anneeEt = 2 GROUP BY Et.numEt, nomEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "GROUP BY sans numEt : homonymes fusionnés, numEt non groupé",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE anneeEt = 2 GROUP BY nomEt, code"
+  },
+  {
+   "q": "q25",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT Et.numEt, nomEt, code, COUNT(numProf) FROM Etudiant Et JOIN Enseigne E ON Et.numEt = E.numEt WHERE anneeEt = 2 AND COUNT(numProf) >= 1 GROUP BY Et.numEt, nomEt, code"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "HAVING COUNT(*) > 5",
+   "sql": "SELECT villeProf, COUNT(*) AS nbProfs FROM Professeur GROUP BY villeProf HAVING COUNT(*) > 5"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": ">= 6",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur GROUP BY villeProf HAVING COUNT(*) >= 6"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "COUNT(numProf), ORDER BY",
+   "sql": "SELECT villeProf, COUNT(numProf) AS nb FROM Professeur GROUP BY villeProf HAVING COUNT(numProf) > 5 ORDER BY nb DESC"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "vue en ligne et WHERE sur l'alias",
+   "sql": "SELECT villeProf, nb FROM (SELECT villeProf, COUNT(*) AS nb FROM Professeur GROUP BY villeProf) WHERE nb > 5"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "filtre IS NOT NULL en plus",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur WHERE villeProf IS NOT NULL GROUP BY villeProf HAVING COUNT(*) > 5"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "HAVING placé avant GROUP BY (toléré par Oracle)",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur HAVING COUNT(*) > 5 GROUP BY villeProf"
+  },
+  {
+   "q": "q26",
+   "label": "juste",
+   "why": "5 < COUNT(*) et minuscules",
+   "sql": "select villeprof, count(*) from professeur group by villeprof having 5 < count(*)"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur WHERE COUNT(*) > 5 GROUP BY villeProf"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "alias réutilisé dans HAVING",
+   "sql": "SELECT villeProf, COUNT(*) AS nbProfs FROM Professeur GROUP BY villeProf HAVING nbProfs > 5"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "GROUP BY oublié",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur HAVING COUNT(*) > 5"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": ">= 5 au lieu de > 5 : villes à exactement cinq professeurs en trop",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur GROUP BY villeProf HAVING COUNT(*) >= 5"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "HAVING sur colonne non agrégée mal placé : WHERE après GROUP BY",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur GROUP BY villeProf WHERE COUNT(*) > 5"
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "nombre entre guillemets doubles",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur GROUP BY villeProf HAVING COUNT(*) > \"5\""
+  },
+  {
+   "q": "q26",
+   "label": "faux",
+   "why": "LIMIT d'un autre SGBD",
+   "sql": "SELECT villeProf, COUNT(*) FROM Professeur GROUP BY villeProf ORDER BY COUNT(*) DESC LIMIT 1"
+  }
+ ]
+}
