@@ -98,6 +98,10 @@ jobs:
         if: matrix.td == 'r206-td2'
         run: node scripts/test-editor.mjs
 
+      - name: Émission du site et contrôle anti-fuite
+        if: matrix.td == 'r206-td2'
+        run: python3 scripts/test-webtd-site.py
+
       - name: Syntaxe et coloration de l'algèbre
         if: matrix.td == 'r206-td2'
         run: node scripts/test-algebra.mjs
