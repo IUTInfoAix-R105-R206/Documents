@@ -43,6 +43,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -99,6 +100,43 @@ RE_MIDNIGHT = re.compile(r"^(\d{4}-\d{2}-\d{2}) 00:00:00$")
 def oracle_sql(sql):
     """Prépare une variante pour sqlplus : sans point-virgule final, sinon telle quelle."""
     return sql.strip().rstrip(";").strip()
+
+
+def js_reserved_words():
+    """RESERVED du catalogue et, comme témoins, les autres mots-clés de la page."""
+    js = PROJECT_DIR / "templates" / "web-td" / "js"
+    code = (f"const f = await import({json.dumps((js / 'oracle-functions.js').as_uri())});"
+            f"const c = await import({json.dumps((js / 'oracle-compat.js').as_uri())});"
+            "const r = [...f.RESERVED].sort();"
+            "const o = [...new Set([...c.KEYWORDS, 'FIRST', 'KEY', 'NEXT'])]"
+            ".filter((w) => !f.RESERVED.has(w)).sort();"
+            "console.log(JSON.stringify([r, o]));")
+    try:
+        proc = subprocess.run(["node", "--input-type=module", "-e", code],
+                              capture_output=True, text=True)
+    except FileNotFoundError:
+        sys.exit("Erreur : node est requis pour lire la liste des mots réservés (oracle-functions.js).")
+    if proc.returncode != 0:
+        sys.exit(f"Erreur : lecture des mots réservés par node impossible :\n{proc.stderr.strip()}")
+    return json.loads(proc.stdout)
+
+
+def oracle_alias_verdicts(engine, words):
+    """{mot: 'ok' ou 'ORA-xxxxx'} pour SELECT 1 AS mot FROM DUAL, analysé par DBMS_SQL."""
+    plsql = ["SET SERVEROUTPUT ON SIZE UNLIMITED FEEDBACK OFF PAGESIZE 0 LINESIZE 200",
+             "DECLARE",
+             "  PROCEDURE p(w VARCHAR2) IS c INTEGER := DBMS_SQL.OPEN_CURSOR; BEGIN",
+             "    BEGIN DBMS_SQL.PARSE(c, 'SELECT 1 AS ' || w || ' FROM DUAL', DBMS_SQL.NATIVE);",
+             "      DBMS_OUTPUT.PUT_LINE('@@' || w || ' ok');",
+             "    EXCEPTION WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE('@@' || w || ' ' || SUBSTR(SQLERRM, 1, 9));",
+             "    END; DBMS_SQL.CLOSE_CURSOR(c);",
+             "  END;",
+             "BEGIN"]
+    plsql += [f"  p('{w}');" for w in words if re.fullmatch(r"[A-Z][A-Z0-9_$#]*", w)]
+    plsql += ["END;", "/", "EXIT", ""]
+    cmd = ["env", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8"] + engine._sqlplus()
+    proc = engine._run(cmd, input="\n".join(plsql))
+    return dict(re.findall(r"^@@(\S+) (\S+)$", proc.stdout, re.MULTILINE))
 
 
 def run_oracle_batch(engine, queries, nls=None):
@@ -427,6 +465,24 @@ def main():
                     warnings.append(f"sonde {probe['id']} - {detail}")
                 elif args.verbose:
                     print(f"  {GREEN}✓{NC} {probe['id']} - {detail}")
+
+    # Mots réservés : la liste du catalogue (oracle-functions.js, RESERVED) doit être celle
+    # d'Oracle. Chaque mot de la liste est refusé comme alias (SELECT 1 AS mot FROM DUAL) ;
+    # chaque autre mot-clé de la page (KEYWORDS, plus FIRST, KEY, NEXT) y est admis.
+    if args.td in ("", "probes"):
+        reserved, others = js_reserved_words()
+        print(f"\n=== mots réservés : {len(reserved)} réservés, {len(others)} témoins ===\n")
+        verdicts = oracle_alias_verdicts(engine, reserved + others)
+        for w in reserved:
+            if verdicts.get(w) == "ok":
+                errors.append(f"mot réservé {w} : admis comme alias par Oracle, à retirer de RESERVED")
+        for w in others:
+            if verdicts.get(w, "ok") != "ok":
+                errors.append(f"mot {w} : refusé comme alias par Oracle ({verdicts[w]}), "
+                              "absent de RESERVED")
+        missing = [w for w in reserved + others if w not in verdicts]
+        if missing:
+            errors.append(f"mots réservés : verdict Oracle illisible pour {', '.join(missing[:5])}")
 
     for key in sorted(set(known) - known_seen):
         if not args.td or args.td in key:

@@ -6,7 +6,7 @@
 import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FUNCTIONS, AGGREGATES as CATALOG_AGGREGATES } from "../templates/web-td/js/oracle-functions.js";
+import { RESERVED, FUNCTIONS, AGGREGATES as CATALOG_AGGREGATES } from "../templates/web-td/js/oracle-functions.js";
 import { checkOracle, AGGREGATES } from "../templates/web-td/js/oracle-compat.js";
 import { Session } from "../templates/web-td/js/oracle-session.js";
 import { suggest } from "../templates/web-td/js/autocomplete.js";
@@ -134,6 +134,21 @@ for (const sql of ["SELECT TRIM(LEADING (SELECT b FROM U) FROM a) FROM T",
   "CREATE TABLE IF NOT EXISTS trim (a INTEGER, b INTEGER)"]) {
   check(`pas un appel : ${sql}`, !/ORA-009(04|09|38|39)/.test(String(checkOracle(sql))));
 }
+// Mots réservés d'Oracle 23ai : V$RESERVED_WORDS, réservés ou semi-réservés (109 mots).
+check("RESERVED : 109 mots", RESERVED.size === 109, String(RESERVED.size));
+check("RESERVED : ROWS, COMMENT, SESSION, SYSDATE", ["ROWS", "COMMENT", "SESSION", "SYSDATE"].every((w) => RESERVED.has(w)));
+check("RESERVED : ni FIRST, ni KEY, ni NEXT", !["FIRST", "KEY", "NEXT"].some((w) => RESERVED.has(w)));
+for (const [script, code] of [
+  ["CREATE TABLE Z (comment NUMBER);", "ORA-03050"],
+  ["CREATE TABLE session (a NUMBER);", "ORA-00903"],
+  ["CREATE TABLE Z (rows NUMBER);", "ORA-03050"],
+  ["CREATE TABLE Z (first NUMBER, key NUMBER, next NUMBER);", null],
+]) {
+  const got = new Session(SQL).run(script).find((r) => r.error);
+  check(`LDD : ${script}`, code ? String(got?.error).startsWith(code) : !got, got?.error);
+}
+check("message : alias réservé expliqué",
+  String(checkOracle("SELECT a AS rows FROM T")).includes('"ROWS"'));
 check("faute de frappe : suggestion", String(checkOracle("SELECT NVLL(a, 0) FROM T")).includes("vouliez-vous dire NVL"));
 check("COUNT(DISTINCT a, b) expliqué", String(checkOracle("SELECT COUNT(DISTINCT a, b) FROM T")).includes("COUNT(DISTINCT …) ne prend qu'une colonne"));
 

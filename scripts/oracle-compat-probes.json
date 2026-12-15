@@ -479,6 +479,31 @@
       "sql": "SELECT nomPil FROM Pilote WHERE salaire > ANY (SELECT salaire next FROM Pilote)"
     },
     {
+      "id": "alias-reserved-rows",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote WHERE salaire >= ALL (SELECT salaire AS rows FROM Pilote)"
+    },
+    {
+      "id": "alias-reserved-without-as",
+      "db": "airbase",
+      "sql": "SELECT nomPil, salaire comment FROM Pilote"
+    },
+    {
+      "id": "table-alias-reserved",
+      "db": "airbase",
+      "sql": "SELECT nomPil FROM Pilote session"
+    },
+    {
+      "id": "cte-name-reserved",
+      "db": "airbase",
+      "sql": "WITH rows AS (SELECT nomPil FROM Pilote) SELECT nomPil FROM rows"
+    },
+    {
+      "id": "alias-reserved-quoted",
+      "db": "airbase",
+      "sql": "SELECT salaire AS \"ROWS\" FROM Pilote WHERE salaire > 20000"
+    },
+    {
       "id": "rownum",
       "db": "voyages",
       "sql": "SELECT COUNT(*) FROM Planning WHERE ROWNUM <= 3"

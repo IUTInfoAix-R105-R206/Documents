@@ -62,7 +62,10 @@ exemple avec sa valeur sous Oracle, et si la page la simule. Elle est lue par le
 stricts, la traduction, les messages d'erreur, l'autocomplétion et la coloration. Une
 fonction absente (`IFNULL`, `GROUP_CONCAT`…) est refusée comme Oracle (ORA-00904, avec
 l'équivalent Oracle). Une fonction Oracle non simulée (`LISTAGG`, `STDDEV`…) est refusée
-avec un message qui le dit. Tests : `scripts/test-oracle-functions.mjs`.
+avec un message qui le dit. Le même module tient les **mots réservés** d'Oracle 23ai
+(`RESERVED`, 109 mots de `V$RESERVED_WORDS`, réservés ou semi-réservés) : refusés comme nom de
+table ou de colonne (session), comme alias ou nom de CTE (contrôles stricts) ; la liste est
+vérifiée mot par mot sous Oracle par `verify-oracle-parity`. Tests : `scripts/test-oracle-functions.mjs`.
 _À éviter_ : « catalogue » seul, qui désigne le **Catalogue des TD**.
 
 ## Publication
