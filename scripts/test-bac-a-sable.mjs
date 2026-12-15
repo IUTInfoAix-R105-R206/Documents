@@ -185,6 +185,15 @@ check("guillemets : alias d'une vue non retenu", /ORA-00904: "t".*entre guilleme
 ws.run('DROP VIEW Va;');
 ws.run('DROP TABLE "Tq";');
 check("guillemets : vue invalide, ORA-04063", /ORA-04063: view "VQ"/.test(ws.run('SELECT * FROM "Vq";').pop().error ?? ""), true);
+// Un nom supprimé (DROP TABLE, DROP VIEW, ALTER TABLE … DROP COLUMN) n'est plus connu.
+check("guillemets : table supprimée, ORA-00942 sur son nom exact",
+  ws.run('SELECT 1 FROM "Tq";').pop().error ?? "", 'ORA-00942: table or view "Tq" does not exist - entre guillemets doubles, ' +
+  "un nom respecte la casse ; les chaînes s'écrivent entre apostrophes ('…')");
+ws.run('DROP VIEW "Vq";\nCREATE TABLE "Tr" ("Garde" NUMBER, "Part" NUMBER);\nALTER TABLE "Tr" DROP COLUMN "Part";');
+check("guillemets : colonne supprimée, plus connue",
+  /^ORA-00904: "Part": invalid identifier - entre guillemets/.test(ws.run('SELECT "Part" FROM dual;').pop().error ?? ""), true);
+check("guillemets : vue supprimée, plus connue", /^ORA-00942: table or view "Vq"/.test(ws.run('SELECT 1 FROM "Vq";').pop().error ?? ""), true);
+check("guillemets : colonne gardée", ws.run('SELECT "Garde" FROM "Tr";').pop().error ?? null, null);
 ws.reset();
 
 // ── Exécution à part : une requête qui ne rend pas la main est interrompue ──
