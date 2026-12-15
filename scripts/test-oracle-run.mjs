@@ -9,6 +9,7 @@
 //      Les en-têtes de la page et de la session sont comparés entre eux ;
 //   2. ordre des étapes de runOracle : contrôle strict avant toute réécriture de l'appelant,
 //      traduction rendue, explication de l'appelant, interruption jamais expliquée ;
+//      message de SQLite rendu sans le nom interne de l'enveloppe des sous-requêtes scalaires ;
 //   3. LMD de la session : transaction ouverte seulement après les contrôles stricts.
 //
 //   node scripts/test-oracle-run.mjs
@@ -134,6 +135,29 @@ function fresh() {
   // Cellules transformées (heures seules de la page).
   const mapped = runOracle(db, "SELECT a FROM T WHERE a = 1", { map: (v) => v * 10 });
   check(JSON.stringify(mapped.rows) === "[[10]]", `map : ${JSON.stringify(mapped.rows)}`);
+  db.close();
+}
+
+// Enveloppe ORA-01427 (CTE [ora-01427 #N] de translateOracle) : l'explication (explainError ou
+// celle de l'appelant) reçoit le message de SQLite pour la requête écrite, jamais le nom interne.
+{
+  const db = fresh();
+  const INTERNAL = /ora-01427_* #\d|\[ora-01427\]/i;
+  const star = runOracle(db, "SELECT a, (SELECT * FROM T) FROM T", { explain: (m) => m });
+  check(star.error === "sub-select returns 2 columns - expected 1", `sous-requête de 2 colonnes, message transmis : ${star.error}`);
+  const explained = runOracle(db, "SELECT a, (SELECT * FROM T) FROM T").error;
+  check(/^ORA-00913: .*renvoie 2 colonnes/.test(explained), `sous-requête de 2 colonnes, expliquée : ${explained}`);
+  // Message de SQLite inattendu qui nommerait l'enveloppe : le nom n'atteint pas l'étudiant.
+  const failing = Object.create(db);
+  failing.iterateStatements = () => { throw new Error('too many references to "ora-01427 #1": max 65535'); };
+  for (const explain of [(m) => m, null]) {
+    const r = runOracle(failing, "SELECT a FROM T WHERE a = (SELECT a FROM T)", { explain });
+    check(r.error && !INTERNAL.test(r.error), `message inattendu (${explain ? "appelant" : "explainError"}) : ${r.error}`);
+  }
+  // CTE de l'étudiant au nom de l'enveloppe : l'enveloppe en prend un autre, son nom reste cité.
+  const own = runOracle(db, 'WITH "ora-01427 #1" AS (SELECT a FROM T) SELECT a FROM T WHERE a = (SELECT x FROM "ora-01427 #1")',
+    { explain: (m) => m });
+  check(own.error === "no such column: x", `CTE de l'étudiant : ${own.error}`);
   db.close();
 }
 
