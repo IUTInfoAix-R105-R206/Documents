@@ -1,6 +1,29 @@
 {
  "_comment": "Scénarios joués sous Oracle et par la session simulée, comparés après chaque instruction par scripts/verify-oracle-session.py. Le comportement attendu est celui d'Oracle : rien n'est recopié ici.",
  "scenarios": [
+ {
+  "name": "sous-requêtes scalaires",
+  "script": [
+   "CREATE TABLE T (a NUMBER, b VARCHAR2(5));",
+   "INSERT INTO T VALUES (1, '1');",
+   "INSERT INTO T VALUES (2, '2');",
+   "CREATE TABLE U (a NUMBER, b VARCHAR2(5));",
+   "INSERT INTO U VALUES (3, 'X');",
+   "SELECT a FROM T WHERE b = (SELECT a FROM T WHERE a = 2);",
+   "SELECT a FROM T WHERE b = (SELECT a FROM T);",
+   "UPDATE T SET (a, b) = (SELECT a, b FROM U WHERE a = 3) WHERE a = 1;",
+   "UPDATE T SET a = (SELECT a FROM T);",
+   "UPDATE T SET b = (SELECT b FROM U) WHERE a = 2;",
+   "WITH \"_ORA_S1\" AS (SELECT a FROM T WHERE a = 2) SELECT (SELECT a FROM \"_ORA_S1\") FROM dual;",
+    "SELECT a FROM T WHERE ABS(a) = (SELECT a FROM T);",
+    "SELECT a FROM T WHERE (a) = (SELECT a FROM T);",
+    "SELECT 1 FROM dual WHERE (SELECT T.a FROM T, U WHERE T.a = 2) = (SELECT a FROM T);",
+    "SELECT 1 FROM dual WHERE (SELECT a FROM T) = (SELECT T.a FROM T, U WHERE T.a = 2);",
+    "SELECT 1 FROM dual WHERE (SELECT a FROM T ORDER BY b, a FETCH FIRST ROW ONLY) = (SELECT a FROM T);",
+    "WITH \"ORA-01427 #1\" AS (SELECT a FROM T WHERE a = 2) SELECT (SELECT a FROM \"ORA-01427 #1\") n FROM dual;",
+   "SELECT * FROM T"
+  ]
+ },
   {
    "name": "types et valeurs",
    "script": [

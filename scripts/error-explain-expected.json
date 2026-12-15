@@ -67,6 +67,14 @@
   "sql": "SELECT MAX(COUNT(*)) FROM Vol GROUP BY numPil",
   "error": "Agrégats imbriqués (MAX(COUNT(*))) : Oracle les accepte avec GROUP BY, mais la version web ne les simule pas. Passez par une sous-requête dans le FROM : SELECT MAX(nb) FROM (SELECT COUNT(*) AS nb FROM … GROUP BY …) T."
  },
+ "SQL - sous-requête à plusieurs lignes (=)": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol)",
+  "error": "ORA-01427: single-row subquery returns more than one row - la sous-requête doit renvoyer au plus une ligne ici (comparaison par =, <, >…, ou valeur d'une colonne) : pour comparer à plusieurs valeurs, utilisez IN (ou = ANY, > ALL…) ; sinon, restreignez-la (condition plus précise, agrégat)"
+ },
+ "SQL - sous-requête à plusieurs lignes (SELECT)": {
+  "sql": "SELECT nomPil, (SELECT villeDep FROM Vol) FROM Pilote",
+  "error": "ORA-01427: single-row subquery returns more than one row - la sous-requête doit renvoyer au plus une ligne ici (comparaison par =, <, >…, ou valeur d'une colonne) : pour comparer à plusieurs valeurs, utilisez IN (ou = ANY, > ALL…) ; sinon, restreignez-la (condition plus précise, agrégat)"
+ },
  "SQL - sous-requête à 2 colonnes (IN)": {
   "sql": "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil, numAv FROM Vol)",
   "error": "ORA-00913: too many values - la sous-requête renvoie 2 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
@@ -278,6 +286,10 @@
  "Session - SELECT nom FROM Client WHERE ROWNUM <= 1": {
   "sql": "SELECT nom FROM Client WHERE ROWNUM <= 1",
   "error": "ROWNUM n'est pas simulé : utilisez FETCH FIRST n ROWS ONLY (après ORDER BY)."
+ },
+ "Session - UPDATE Client SET age = (SELECT 20 FROM DUAL UNION SELECT 30 FROM DUAL)": {
+  "sql": "UPDATE Client SET age = (SELECT 20 FROM DUAL UNION SELECT 30 FROM DUAL)",
+  "error": "ORA-01427: single-row subquery returns more than one row - la sous-requête doit renvoyer au plus une ligne ici (comparaison par =, <, >…, ou valeur d'une colonne) : pour comparer à plusieurs valeurs, utilisez IN (ou = ANY, > ALL…) ; sinon, restreignez-la (condition plus précise, agrégat)"
  },
  "Session - INSERT INTO Clients VALUES (11, 'A', 20, 'H')": {
   "sql": "INSERT INTO Clients VALUES (11, 'A', 20, 'H')",

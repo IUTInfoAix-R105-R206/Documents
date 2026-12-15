@@ -54,6 +54,8 @@ const QUERIES = [
   ["agrégat dans WHERE", "SELECT nomPil FROM Pilote WHERE salaire = MAX(salaire)"],
   ["agrégats imbriqués sans GROUP BY", "SELECT MAX(COUNT(*)) FROM Vol"],
   ["agrégats imbriqués avec GROUP BY (non simulé)", "SELECT MAX(COUNT(*)) FROM Vol GROUP BY numPil"],
+  ["sous-requête à plusieurs lignes (=)", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol)"],
+  ["sous-requête à plusieurs lignes (SELECT)", "SELECT nomPil, (SELECT villeDep FROM Vol) FROM Pilote"],
   ["sous-requête à 2 colonnes (IN)", "SELECT nomPil FROM Pilote WHERE numPil IN (SELECT numPil, numAv FROM Vol)"],
   ["sous-requête à 2 colonnes (=)", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil, numAv FROM Vol)"],
   ["UNION de largeurs différentes", "SELECT numPil FROM Pilote UNION SELECT numPil, numAv FROM Vol"],
@@ -118,6 +120,7 @@ SELECT nomm FROM Client;
 SELECT nom FROM Client WHERE age = MAX(age);
 SELECT nom, FROM Client;
 SELECT nom FROM Client WHERE ROWNUM <= 1;
+UPDATE Client SET age = (SELECT 20 FROM DUAL UNION SELECT 30 FROM DUAL);
 INSERT INTO Clients VALUES (11, 'A', 20, 'H');
 CREATE VIEW V AS SELECT zz FROM Client;`;
 

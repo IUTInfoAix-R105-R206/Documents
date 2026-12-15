@@ -78,6 +78,13 @@ const FIXTURES = [
   "SELECT a, b FROM t ORDER BY a, b DESC, c ASC, d NULLS FIRST, e DESC NULLS LAST",
   "SELECT a FROM t ORDER BY a OFFSET 2 ROWS FETCH NEXT 3 ROWS ONLY",
   "SELECT a FROM t ORDER BY a DESC FETCH FIRST 5 ROWS ONLY",
+  // Sous-requêtes scalaires (ORA-01427) : enveloppées, sauf une ligne par construction
+  "SELECT a FROM t WHERE a = (SELECT b FROM u) AND (SELECT c FROM v WHERE v.k = t.k) > 2",
+  "SELECT a, (SELECT b FROM u WHERE u.k = t.k), NVL((SELECT c FROM v), 0) FROM t",
+  "SELECT a FROM t WHERE a = (SELECT MAX(b) FROM u) AND a > (SELECT AVG(b) FROM u GROUP BY c)",
+  "SELECT a FROM t WHERE a = (SELECT b FROM u UNION SELECT c FROM v) OR a IN (SELECT b FROM u)",
+  "UPDATE t SET a = (SELECT b FROM u WHERE u.k = t.k) WHERE a > ANY (SELECT b FROM u)",
+  "SELECT * FROM (SELECT a FROM t) x WHERE EXISTS (SELECT 1 FROM u) AND a = (SELECT CASE WHEN COUNT(*) = 0 THEN 1 END FROM u)",
   "SELECT a FROM t FETCH FIRST ROW ONLY",
   "SELECT a FROM t OFFSET 10 ROWS",
   "SELECT a FROM t ORDER BY a LIMIT 3 OFFSET 2",
@@ -99,6 +106,11 @@ const FIXTURES = [
   "ORDER BY",
   "",
   "   ",
+  "UPDATE t SET (a, b) = (SELECT a, b FROM u WHERE u.k = t.k)",
+  "SELECT ALL (SELECT b FROM u), CASE (SELECT b FROM u) WHEN 1 THEN 2 END FROM t ORDER BY (SELECT b FROM u)",
+  "SELECT a FROM t WHERE a = (/* commentaire */ SELECT b FROM u) AND (SELECT (WITH w AS (SELECT b FROM u) SELECT MAX(b) FROM w) FROM v) IS NULL",
+  "SELECT a FROM t WHERE ABS(a) = (SELECT b FROM u) AND (a) = (SELECT b FROM u) AND (a, b) = (SELECT a, b FROM u) AND (SELECT a, b FROM u) = (a, b)",
+  'WITH "ORA-01427 #1" AS (SELECT a FROM t) SELECT (SELECT a FROM "ORA-01427 #1") FROM dual',
 ];
 
 // Contrôles stricts : [requête, refus attendu ("ORA-xxxxx") ou null pour une requête valide].
