@@ -1000,8 +1000,7 @@ export class Session {
 
   // Colonnes sans type d'une liste de CREATE TABLE ou d'ALTER TABLE … ADD, lue de gauche à
   // droite comme Oracle : une erreur de syntaxe d'une colonne précédente (nom, ORA-00906…)
-  // passe avant ORA-02263, qui passe avant un type inconnu (ORA-00902) ; ces erreurs restent à
-  // element. Une colonne qu'Oracle admet sans type, en lui donnant celui de la colonne
+  // passe avant ORA-02263, qui passe avant un type inconnu (ORA-00902, laissé à element). Une colonne qu'Oracle admet sans type, en lui donnant celui de la colonne
   // référencée (clé étrangère) ou de son expression (virtuelle), est refusée explicitement.
   typedColumns(parts) {
     const kinds = parts.length ? parts[0].columnKinds(parts.map((q) => [q.k, q.end])) : [];
@@ -1014,7 +1013,9 @@ export class Session {
         probe.name();
         if (kinds[i] === "typed") parseType(probe);
       } catch (e) {
-        if (!(e instanceof SessionError) || !e.message.startsWith("ORA-00902")) break;
+        // Erreur de syntaxe : la première qu'Oracle signale (une colonne « inherited » qui
+        // précède est valide sous Oracle) ; un type inconnu (ORA-00902) passe après ORA-02263.
+        if (!(e instanceof SessionError) || !e.message.startsWith("ORA-00902")) throw e;
       }
       if (kinds[i] === "untyped") fail(UNTYPED_COLUMN);
       if (kinds[i] === "inherited") inherited = true;

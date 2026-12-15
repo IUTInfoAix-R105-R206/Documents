@@ -1253,17 +1253,18 @@ class Checker extends Rewriter {
         }
       }
       if (!items) continue;
-      items = items.filter(([x, y]) => x < y);
-      const at = this.columnKinds(items).indexOf("untyped");
-      // Nom réservé (CREATE TABLE t (SELECT)) : Oracle refuse d'abord le nom (ORA-03050).
-      if (at >= 0 && this.t[items[at][0]][0] === "id" && RESERVED.has(this.t[items[at][0]][1].toUpperCase())) {
-        continue;
-      }
-      if (at >= 0) {
-        const name = this.t[items[at][0]][1];
-        return `${UNTYPED_COLUMN} - la colonne ${name} n'a pas de type : précisez-le ` +
-          `(${name} NUMBER, ${name} VARCHAR2(30), ${name} DATE…)`;
-      }
+      // Comme Oracle, de gauche à droite : un élément vide ou un VARCHAR2 sans taille (erreurs
+      // de syntaxe, ORA-00906…) avant la colonne sans type passent devant ORA-02263, de même
+      // un nom réservé (CREATE TABLE t (SELECT) : ORA-03050) ; ces erreurs restent aux autres.
+      const kinds = this.columnKinds(items);
+      const at = kinds.findIndex((kind, i) => kind === "empty" || kind === "untyped" ||
+        (kind === "typed" && this.isWord(items[i][0] + 1, "VARCHAR2", "VARCHAR", "NVARCHAR2") &&
+          !this.isOp(items[i][0] + 2, "(")));
+      if (at < 0 || kinds[at] !== "untyped") continue;
+      const name = this.t[items[at][0]][1];
+      if (this.t[items[at][0]][0] === "id" && RESERVED.has(name.toUpperCase())) continue;
+      return `${UNTYPED_COLUMN} - la colonne ${name} n'a pas de type : précisez-le ` +
+        `(${name} NUMBER, ${name} VARCHAR2(30), ${name} DATE…)`;
     }
     return null;
   }
