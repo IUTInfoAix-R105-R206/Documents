@@ -215,6 +215,54 @@
   "sql": "SELECT nomPil FROM Pilote P, Vol V WHERE P.numPil = V.numPil(+)",
   "error": "La jointure externe (+) n'est pas simulée : utilisez LEFT JOIN … ON …."
  },
+ "SQL - sous-requête scalaire : colonne inconnue": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPilx FROM Vol)",
+  "error": "ORA-00904: \"NUMPILX\": invalid identifier - aucune table du FROM n'a de colonne numPilx : vouliez-vous dire numPil (Pilote) ?"
+ },
+ "SQL - sous-requête scalaire : colonne qualifiée inconnue": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT V.numPilx FROM Vol V)",
+  "error": "ORA-00904: \"V\".\"NUMPILX\": invalid identifier - la table Vol n'a pas de colonne numPilx : vouliez-vous dire V.numPil ?"
+ },
+ "SQL - sous-requête scalaire : colonne ambiguë": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numAv FROM Vol, Avion)",
+  "error": "ORA-00918: NUMAV: column ambiguously specified - appears in VOL and AVION - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."
+ },
+ "SQL - sous-requête scalaire : table absente": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vols)",
+  "error": "ORA-00942: table or view \"VOLS\" does not exist - vouliez-vous dire Vol ?"
+ },
+ "SQL - sous-requête scalaire : alias masquant la table": {
+  "sql": "SELECT nomPil FROM Pilote P WHERE salaire = (SELECT Vol.numPil FROM Vol V)",
+  "error": "ORA-00904: \"VOL\".\"NUMPIL\": invalid identifier - la table Vol a reçu l'alias V dans le FROM : son nom n'est plus utilisable, écrivez V.numPil."
+ },
+ "SQL - sous-requête scalaire : arité": {
+  "sql": "SELECT nomPil, (SELECT SUBSTR(nomAv) FROM Avion) FROM Pilote",
+  "error": "ORA-00938: not enough arguments for function - SUBSTR s'écrit SUBSTR(texte, début [, longueur]) ; ici 1 argument."
+ },
+ "SQL - sous-requête scalaire : agrégat dans WHERE": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol WHERE numVol = MAX(numVol))",
+  "error": "ORA-00934: group function is not allowed here - WHERE teste les lignes une à une, avant tout calcul d'agrégat : MAX(…) n'y a pas de sens. Comparez à une sous-requête (… = (SELECT MAX(…) FROM …)) ou, pour une condition sur des groupes, utilisez HAVING après GROUP BY."
+ },
+ "SQL - sous-requête scalaire : * dans le SELECT": {
+  "sql": "SELECT nomPil, (SELECT * FROM Avion) FROM Pilote",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 4 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "SQL - sous-requête scalaire : t.* dans le SELECT": {
+  "sql": "SELECT nomPil, (SELECT A.* FROM Avion A) x FROM Pilote",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 4 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "SQL - sous-requête scalaire : syntaxe": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FORM Vol)",
+  "error": "ORA-00923: FROM keyword not found where expected - FORM n'est pas un mot-clé : vouliez-vous dire FROM ?"
+ },
+ "SQL - sous-requête scalaire : imbriquée": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol WHERE villeDep = (SELECT localisationx FROM Avion))",
+  "error": "ORA-00904: \"LOCALISATIONX\": invalid identifier - aucune table du FROM n'a de colonne localisationx : vouliez-vous dire localisation (Avion) ?"
+ },
+ "SQL - sous-requête scalaire : * comparée par =": {
+  "sql": "SELECT nomPil FROM Pilote WHERE numPil = (SELECT * FROM Vol)",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 5 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
  "Session - INSERT INTO Client VALUES (1, 'MARTIN', 40, 'B')": {
   "sql": "INSERT INTO Client VALUES (1, 'MARTIN', 40, 'B')",
   "error": "ORA-00001: unique constraint (SYS_C008001) violated - une ligne de CLIENT a déjà cette valeur de (IDC) : une contrainte de clé primaire n'admet pas de doublon."
@@ -294,6 +342,26 @@
  "Session - INSERT INTO Clients VALUES (11, 'A', 20, 'H')": {
   "sql": "INSERT INTO Clients VALUES (11, 'A', 20, 'H')",
   "error": "ORA-00942: table or view \"CLIENTS\" does not exist - vouliez-vous dire Client ?"
+ },
+ "Session - INSERT INTO Resa VALUES (4, (SELECT * FROM Client WHERE idC = 2), NULL)": {
+  "sql": "INSERT INTO Resa VALUES (4, (SELECT * FROM Client WHERE idC = 2), NULL)",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 4 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "Session - UPDATE Resa SET idC = (SELECT * FROM Client WHERE idC = 2)": {
+  "sql": "UPDATE Resa SET idC = (SELECT * FROM Client WHERE idC = 2)",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 4 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
+ },
+ "Session - UPDATE Resa SET idC = (SELECT idCx FROM Client WHERE idC = 2)": {
+  "sql": "UPDATE Resa SET idC = (SELECT idCx FROM Client WHERE idC = 2)",
+  "error": "ORA-00904: \"IDCX\": invalid identifier - aucune table du FROM n'a de colonne idCx : vouliez-vous dire idC (Resa) ?"
+ },
+ "Session - DELETE FROM Resa WHERE idC = (SELECT idC FROM Clients)": {
+  "sql": "DELETE FROM Resa WHERE idC = (SELECT idC FROM Clients)",
+  "error": "ORA-00942: table or view \"CLIENTS\" does not exist - vouliez-vous dire Client ?"
+ },
+ "Session - SELECT nom, (SELECT * FROM Resa) FROM Client": {
+  "sql": "SELECT nom, (SELECT * FROM Resa) FROM Client",
+  "error": "ORA-00913: too many values - la sous-requête renvoie 3 colonnes alors qu'il n'en faut qu'une ici : gardez une seule colonne dans son SELECT, ou comparez une liste, (a, b) IN (SELECT a, b …)."
  },
  "Session - CREATE VIEW V AS SELECT zz FROM Client": {
   "sql": "CREATE VIEW V AS SELECT zz FROM Client",

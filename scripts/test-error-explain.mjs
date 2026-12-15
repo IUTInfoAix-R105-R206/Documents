@@ -96,6 +96,25 @@ const QUERIES = [
   ["(+)", "SELECT nomPil FROM Pilote P, Vol V WHERE P.numPil = V.numPil(+)"],
 ];
 
+// Sous-requêtes scalaires en erreur : la traduction les enveloppe dans un CTE interne
+// ([ora-01427 #N], oracle-compat.js) ; l'explication doit être celle de la requête écrite.
+const SCALAR = [
+  ["sous-requête scalaire : colonne inconnue", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPilx FROM Vol)"],
+  ["sous-requête scalaire : colonne qualifiée inconnue", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT V.numPilx FROM Vol V)"],
+  ["sous-requête scalaire : colonne ambiguë", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numAv FROM Vol, Avion)"],
+  ["sous-requête scalaire : table absente", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vols)"],
+  ["sous-requête scalaire : alias masquant la table", "SELECT nomPil FROM Pilote P WHERE salaire = (SELECT Vol.numPil FROM Vol V)"],
+  ["sous-requête scalaire : arité", "SELECT nomPil, (SELECT SUBSTR(nomAv) FROM Avion) FROM Pilote"],
+  ["sous-requête scalaire : agrégat dans WHERE", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol WHERE numVol = MAX(numVol))"],
+  ["sous-requête scalaire : * dans le SELECT", "SELECT nomPil, (SELECT * FROM Avion) FROM Pilote"],
+  ["sous-requête scalaire : t.* dans le SELECT", "SELECT nomPil, (SELECT A.* FROM Avion A) x FROM Pilote"],
+  ["sous-requête scalaire : syntaxe", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FORM Vol)"],
+  ["sous-requête scalaire : imbriquée", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPil FROM Vol WHERE villeDep = (SELECT localisationx FROM Avion))"],
+];
+QUERIES.push(...SCALAR,
+  // Sans l'enveloppe, SQLite n'y voit qu'une « row value » : l'enveloppe donne le nombre de colonnes.
+  ["sous-requête scalaire : * comparée par =", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT * FROM Vol)"]);
+
 const SESSION = `CREATE TABLE Client (idC NUMBER(4) PRIMARY KEY, nom VARCHAR2(10) NOT NULL,
   age NUMBER(3) CHECK (age >= 18), code VARCHAR2(4), CONSTRAINT uq_code UNIQUE (nom, code));
 CREATE TABLE Resa (idR NUMBER(4) PRIMARY KEY, idC NUMBER(4) REFERENCES Client(idC), jour DATE);
@@ -122,6 +141,11 @@ SELECT nom, FROM Client;
 SELECT nom FROM Client WHERE ROWNUM <= 1;
 UPDATE Client SET age = (SELECT 20 FROM DUAL UNION SELECT 30 FROM DUAL);
 INSERT INTO Clients VALUES (11, 'A', 20, 'H');
+INSERT INTO Resa VALUES (4, (SELECT * FROM Client WHERE idC = 2), NULL);
+UPDATE Resa SET idC = (SELECT * FROM Client WHERE idC = 2);
+UPDATE Resa SET idC = (SELECT idCx FROM Client WHERE idC = 2);
+DELETE FROM Resa WHERE idC = (SELECT idC FROM Clients);
+SELECT nom, (SELECT * FROM Resa) FROM Client;
 CREATE VIEW V AS SELECT zz FROM Client;`;
 
 const results = {};
@@ -134,6 +158,29 @@ for (const step of session.run(SESSION)) {
 }
 session.close();
 
+// Aucun nom interne de la traduction ne doit atteindre l'étudiant.
+const INTERNAL = /ora-01427_* #\d|\[ora-01427\]/i;
+const leaks = Object.entries(results).filter(([, r]) => INTERNAL.test(r.error ?? ""));
+for (const [key, r] of leaks) console.log(`✗ ${key} : nom interne dans le message\n    ${r.error}`);
+
+// Sous-requête scalaire : même explication que la requête exécutée sans l'enveloppe ORA-01427.
+const { setupOracle, translateOracle, scalarHeader } = await import(join(JS, "oracle-compat.js"));
+const { explainError, schemaOf } = await import(join(JS, "error-explain.js"));
+const bare = new SQL.Database();
+setupOracle(bare);
+bare.exec(SCHEMA + INSERT);
+const sqliteError = (sql) => { try { bare.exec(sql); return null; } catch (e) { return e.message; } };
+let unwrapped = 0;
+for (const [label, sql] of SCALAR) {
+  const translated = translateOracle(sql);
+  if (!translated.includes("[ora-01427")) { unwrapped++; console.log(`✗ ${label} : sous-requête non enveloppée, cas sans objet`); continue; }
+  const message = sqliteError(scalarHeader(translated));
+  const want = message && explainError(sql, message, () => schemaOf(bare));
+  const got = results[`SQL - ${label}`].error;
+  if (got !== want) { unwrapped++; console.log(`✗ ${label} : explication différente de la requête sans enveloppe\n    attendu : ${want}\n    obtenu  : ${got}`); }
+}
+bare.close();
+
 const EXPECTED = join(ROOT, "scripts/error-explain-expected.json");
 if (process.argv.includes("--update")) {
   writeFileSync(EXPECTED, JSON.stringify(results, null, 1) + "\n");
@@ -141,7 +188,7 @@ if (process.argv.includes("--update")) {
   process.exit(0);
 }
 const expected = existsSync(EXPECTED) ? JSON.parse(readFileSync(EXPECTED, "utf8")) : {};
-let failures = 0;
+let failures = leaks.length + unwrapped;
 for (const [key, got] of Object.entries(results)) {
   const want = expected[key];
   if (!want || want.error !== got.error) {
