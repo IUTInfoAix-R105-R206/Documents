@@ -818,6 +818,8 @@ export function attachAutocomplete(textarea, opts) {
         if (!accept(active)) return false; // liste périmée : Entrée passe à la ligne
         e.preventDefault(); return true;
       case "Tab":
+        // Maj+Tab sort du champ, Ctrl/Alt+Tab change d'onglet ou de fenêtre : pas d'acceptation.
+        if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) { close(); return false; }
         if (!accept(active)) return false; // liste périmée : Tab indente
         e.preventDefault(); return true;
       case "Escape": e.preventDefault(); close(); return true;
