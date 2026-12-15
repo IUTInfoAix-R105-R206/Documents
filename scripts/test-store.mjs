@@ -60,7 +60,8 @@ for (const site of process.argv.slice(2)) {
   assert.deepEqual(Object.keys(back.answers).sort(), graded.map((i) => i.id).sort(), `${questions.tdId} : réponses reprises`);
   for (const i of graded) assert.equal(back.answers[i.id], answers[i.id], `${questions.tdId} ${i.id}`);
   const theory = all.length - graded.length;
-  assert.equal(text.split("question de cours").length - 1, theory, `${questions.tdId} : questions de cours marquées`);
+  const marked = text.split("\n").filter((l) => l === "-- (question de cours : réponse rédigée sur feuille)").length;
+  assert.equal(marked, theory, `${questions.tdId} : questions de cours marquées`);
   console.log(`OK - ${questions.tdId} : ${graded.length} réponses reprises, ${theory} question(s) de cours`);
 }
 console.log("OK - enregistrement et reprise d'une feuille");
