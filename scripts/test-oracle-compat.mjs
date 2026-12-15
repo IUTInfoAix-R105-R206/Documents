@@ -1,16 +1,31 @@
-// test-oracle-compat.mjs - prouve que la couche de compatibilité Oracle JS
-// (templates/web-td/js/oracle-compat.js) se comporte exactement comme son jumeau
-// Python (scripts/oracle_compat.py) :
-//   1. même traduction SQL sur des cas construits ET sur toutes les variantes de
-//      tous les corrigés (docs/r*/td*/*-correction.sql) ;
-//   2. traduction idempotente ;
-//   3. mêmes résultats (valeur ou message d'erreur) pour chaque fonction ORA_* ;
-//   4. mêmes verdicts des contrôles stricts (checkOracle), et AUCUN refus sur les
-//      variantes des corrigés (toutes acceptées par Oracle).
-// La conformité à Oracle lui-même est vérifiée à part (scripts/verify-oracle-parity.py).
+// test-oracle-compat.mjs - teste la couche de compatibilité Oracle des pages
+// (templates/web-td/js/oracle-compat.js) :
+//   1. traduction SQL des cas construits égale à celle de scripts/oracle-compat-expected.json ;
+//   2. traduction idempotente, sur ces cas ET sur toutes les variantes de tous les corrigés
+//      (docs/r*/td*/*-correction.sql) ;
+//   3. résultat (valeur ou message d'erreur) de chaque fonction ORA_* égal à l'attendu ;
+//   4. verdicts des contrôles stricts (checkOracle) : refus attendus des cas ciblés, AUCUN
+//      refus sur les variantes des corrigés (toutes acceptées par Oracle).
+// Les valeurs attendues ont été relevées avec l'ancien jumeau Python (oracle_compat.py) ; la
+// conformité à Oracle lui-même est vérifiée à part (verify-oracle-parity.py, sondes
+// oracle-compat-probes.json). Après une modification voulue, réécrire les valeurs attendues :
+//   node scripts/test-oracle-compat.mjs --update
+// puis relire la différence de scripts/oracle-compat-expected.json.
 //   node scripts/test-oracle-compat.mjs
 import { translateOracle, checkOracle, ORACLE_FUNCTIONS } from "../templates/web-td/js/oracle-compat.js";
 import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+// Mois courant : une heure seule (TO_DATE('18', 'HH24')) tombe le 1er du mois courant, et
+// certaines fonctions traitent à part les dates de ce jour-là. Les valeurs attendues
+// l'écrivent @MOIS@ (AAAA-MM), @MON-RR@ (format Oracle par défaut, ex. DEC-26) et @ANNEE@
+// (une valeur réduite à l'année courante).
+const pad = (n) => String(n).padStart(2, "0");
+const today = new Date();
+const MOIS = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
+const MON_RR = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ")[today.getMonth()] +
+  "-" + pad(today.getFullYear() % 100);
+const EXPECTED = new URL("./oracle-compat-expected.json", import.meta.url);
 
 const FIXTURES = [
   // Arithmétique
@@ -119,7 +134,7 @@ const CHECKS = [
   ["SELECT \"numPil\" FROM Pilote", "ORA-00904"],
 ];
 
-// [fonction, ...arguments] : même appel des deux côtés (SYSDATE exclue : non déterministe).
+// [fonction, ...arguments] (SYSDATE exclue : non déterministe).
 const CALLS = [
   ["ORA_ADD", "2004-04-05", 4], ["ORA_ADD", 4, "2004-04-05"], ["ORA_SUB", "2004-04-05", 1],
   ["ORA_SUB", "2004-06-20", "2004-03-25"], ["ORA_SUB", "2004-03-25 06:00:00", "2004-03-24 18:00:00"],
@@ -236,22 +251,21 @@ const CALLS = [
   ["ORA_CAST_DATE", "2004-04-05"], ["ORA_CAST_DATE", "05-APR-04"], ["ORA_CAST_DATE", "2004/04/05"], ["ORA_CAST_DATE", null],
   ["ORA_AS_DATE", "2004-04-05 18:00:00"], ["ORA_AS_DATE", "18:30"], ["ORA_AS_DATE", "05-APR-04"], ["ORA_AS_DATE", "PARIS"],
   ["ORA_AS_DATE", 18], ["ORA_AS_DATE", null],
-  ["ORA_HOUR_TEXT", "18:00", "2026-12-01 18:30:00"], ["ORA_HOUR_TEXT", "18", 5], ["ORA_HOUR_TEXT", "18h", 5],
+  ["ORA_HOUR_TEXT", "18:00", `${MOIS}-01 18:30:00`], ["ORA_HOUR_TEXT", "18", 5], ["ORA_HOUR_TEXT", "18h", 5],
   ["ORA_HOUR_TEXT", "18", "19"], ["ORA_HOUR_TEXT", "18", null],
-  ["ORA_DATE_TEXT", "2026-12-01 18:30:00"], ["ORA_DATE_TEXT", "2026-12-01"], ["ORA_DATE_TEXT", 5], ["ORA_DATE_TEXT", null],
-  ["ORA_NOT_DATE", "2026-12-01 18:30:00", "18:30"], ["ORA_NOT_DATE", "PARIS", "18:30"], ["ORA_NOT_DATE", null, "18:30"],
-  ["ORA_SUBSTR", "2026-12-01 18:30:00", 1, 2], ["ORA_CONCAT", "le ", "2026-12-01 18:30:00"], ["ORA_SUBSTR", "2026-12-01", 1, 4],
+  ["ORA_DATE_TEXT", `${MOIS}-01 18:30:00`], ["ORA_DATE_TEXT", `${MOIS}-01`], ["ORA_DATE_TEXT", 5], ["ORA_DATE_TEXT", null],
+  ["ORA_NOT_DATE", `${MOIS}-01 18:30:00`, "18:30"], ["ORA_NOT_DATE", "PARIS", "18:30"], ["ORA_NOT_DATE", null, "18:30"],
+  ["ORA_SUBSTR", `${MOIS}-01 18:30:00`, 1, 2], ["ORA_CONCAT", "le ", `${MOIS}-01 18:30:00`], ["ORA_SUBSTR", `${MOIS}-01`, 1, 4],
   ["ORA_AS_NUM", 18], ["ORA_AS_NUM", 1.5], ["ORA_AS_NUM", " 18 "], ["ORA_AS_NUM", "18:30"], ["ORA_AS_NUM", "2004-04-05"], ["ORA_AS_NUM", null],
   ["ORA_EXTRACT", "YEAR", "2004-04-05"], ["ORA_EXTRACT", "MONTH", "2004-04-05"], ["ORA_EXTRACT", "DAY", "2004-04-05"],
   ["ORA_EXTRACT", "HOUR", "2004-04-05 10:00:00"], ["ORA_EXTRACT", "YEAR", 2004], ["ORA_EXTRACT", "YEAR", null],
 ];
 
-const py = JSON.parse(execFileSync("python3", ["-c", `
+// Variantes des corrigés, découpées par td_correction.py (lecture des corrigés, côté Python).
+const corpus = JSON.parse(execFileSync("python3", ["-c", `
 import sys, json, glob
 sys.path.insert(0, 'scripts')
 import td_correction
-from oracle_compat import translate_oracle, check_oracle, ORACLE_FUNCTIONS, OracleError
-data = json.load(sys.stdin)
 corpus = []
 for path in sorted(glob.glob('docs/r*/td*/*-correction.sql')):
     for s in td_correction.parse_sql(path)['sections']:
@@ -259,57 +273,63 @@ for path in sorted(glob.glob('docs/r*/td*/*-correction.sql')):
             for v in q.get('variants', []):
                 if v.get('sql', '').strip():
                     corpus.append(td_correction._strip_noqa(v['sql']).strip().rstrip(';'))
-def call(name, *args):
-    try:
-        return {'ok': ORACLE_FUNCTIONS[name](*args)}
-    except OracleError as e:
-        return {'err': str(e)}
-print(json.dumps({
-    'corpus': corpus,
-    'sql': [translate_oracle(x) for x in data['fixtures'] + corpus],
-    'calls': [call(*c) for c in data['calls']],
-    'checks': [check_oracle(x) for x in data['fixtures'] + corpus + data['checks']],
-}))
-`], { input: JSON.stringify({ fixtures: FIXTURES, calls: CALLS, checks: CHECKS.map((c) => c[0]) }), encoding: "utf-8", maxBuffer: 64 << 20 }));
+print(json.dumps(corpus))
+`], { encoding: "utf-8", maxBuffer: 64 << 20 }));
 
 function jsCall(name, ...args) {
   try { return { ok: ORACLE_FUNCTIONS[name](...args) }; } catch (e) { return { err: String(e) }; }
 }
+// Valeurs écrites sans le mois courant (voir MOIS).
+const portable = (v) => JSON.parse(JSON.stringify(v).split(MOIS).join("@MOIS@").split(MON_RR).join("@MON-RR@")
+  .split(`"${today.getFullYear()}"`).join('"@ANNEE@"'));
+
+const actual = {
+  translations: FIXTURES.map(translateOracle),
+  calls: CALLS.map((c) => portable(jsCall(...c))),
+  checks: FIXTURES.map(checkOracle),
+};
+if (process.argv.includes("--update")) {
+  writeFileSync(EXPECTED, JSON.stringify(actual, null, 1) + "\n");
+  console.log(`Valeurs attendues réécrites : ${EXPECTED.pathname}`);
+  process.exit(0);
+}
+const expected = JSON.parse(readFileSync(EXPECTED, "utf-8"));
 
 let ok = 0, ko = 0;
-const inputs = FIXTURES.concat(py.corpus);
-inputs.forEach((sql, i) => {
-  const js = translateOracle(sql);
+FIXTURES.forEach((sql, i) => {
+  const js = actual.translations[i];
   const problems = [];
-  if (js !== py.sql[i]) problems.push(`JS ≠ Python\n  JS : ${js}\n  PY : ${py.sql[i]}`);
-  if (translateOracle(js) !== js) problems.push(`non idempotente\n  1× : ${js}\n  2× : ${translateOracle(js)}`);
-  if (problems.length) { ko++; console.log(`✗ requête ${i}: ${sql.slice(0, 80)}\n  ${problems.join("\n  ")}`); }
+  if (js !== expected.translations[i]) problems.push(`traduction inattendue\n  obtenue : ${js}\n  attendue : ${expected.translations[i]}`);
+  if (actual.checks[i] !== expected.checks[i]) problems.push(`contrôle strict ${JSON.stringify(actual.checks[i])}, attendu ${JSON.stringify(expected.checks[i])}`);
+  if (problems.length) { ko++; console.log(`✗ cas ${i}: ${sql.slice(0, 80)}\n  ${problems.join("\n  ")}`); }
   else ok++;
 });
-CALLS.forEach((c, i) => {
-  const js = JSON.stringify(jsCall(...c)), pyRes = JSON.stringify(py.calls[i]);
-  if (js === pyRes) ok++;
-  else { ko++; console.log(`✗ ${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) : JS ${js} ≠ Python ${pyRes}`); }
+FIXTURES.concat(corpus).forEach((sql, i) => {
+  const js = translateOracle(sql);
+  if (translateOracle(js) === js) ok++;
+  else { ko++; console.log(`✗ requête ${i} non idempotente: ${sql.slice(0, 80)}\n  1× : ${js}\n  2× : ${translateOracle(js)}`); }
 });
-const checkInputs = inputs.concat(CHECKS.map((c) => c[0]));
-checkInputs.forEach((sql, i) => {
-  const js = checkOracle(sql), pyRes = py.checks[i];
-  const problems = [];
-  if (js !== pyRes) problems.push(`JS ${JSON.stringify(js)} ≠ Python ${JSON.stringify(pyRes)}`);
-  const inCorpus = i >= FIXTURES.length && i < inputs.length;
-  if (inCorpus && js !== null) problems.push(`refus d'une variante de corrigé acceptée par Oracle : ${js}`);
-  if (i >= inputs.length) {
-    const want = CHECKS[i - inputs.length][1];
-    if (want === null && js !== null) problems.push(`refus à tort : ${js}`);
-    if (want !== null && !(js || "").startsWith(want)) problems.push(`${want} attendu, obtenu ${js}`);
-  }
-  if (problems.length) { ko++; console.log(`✗ contrôle ${i}: ${sql.slice(0, 80)}\n  ${problems.join("\n  ")}`); }
+CALLS.forEach((c, i) => {
+  const got = JSON.stringify(actual.calls[i]), want = JSON.stringify(expected.calls[i]);
+  if (got === want) ok++;
+  else { ko++; console.log(`✗ ${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) : ${got}, attendu ${want}`); }
+});
+corpus.forEach((sql) => {
+  const js = checkOracle(sql);
+  if (js === null) ok++;
+  else { ko++; console.log(`✗ refus d'une variante de corrigé acceptée par Oracle : ${js}\n  ${sql.slice(0, 120)}`); }
+});
+CHECKS.forEach(([sql, want]) => {
+  const js = checkOracle(sql);
+  const problem = want === null ? (js !== null ? `refus à tort : ${js}` : null)
+    : (!(js || "").startsWith(want) ? `${want} attendu, obtenu ${js}` : null);
+  if (problem) { ko++; console.log(`✗ contrôle : ${sql.slice(0, 80)}\n  ${problem}`); }
   else ok++;
 });
 if (process.argv.includes("--show")) {
-  CALLS.forEach((c, i) => console.log(`${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) = ${JSON.stringify(py.calls[i])}`));
+  CALLS.forEach((c, i) => console.log(`${c[0]}(${c.slice(1).map((x) => JSON.stringify(x)).join(", ")}) = ${JSON.stringify(actual.calls[i])}`));
 }
-console.log(`${ok}/${ok + ko} OK - ${FIXTURES.length} cas construits + ${py.corpus.length} variantes de corrigés ` +
-  `(JS == Python, idempotence) + ${CALLS.length} appels de fonctions + contrôles stricts ` +
-  `(${checkInputs.length} requêtes, dont ${CHECKS.length} cas ciblés)`);
+console.log(`${ok}/${ok + ko} OK - ${FIXTURES.length} cas construits + ${corpus.length} variantes de corrigés ` +
+  `(traduction attendue, idempotence) + ${CALLS.length} appels de fonctions + contrôles stricts ` +
+  `(${CHECKS.length} cas ciblés, aucun refus sur les corrigés)`);
 process.exit(ko === 0 ? 0 : 1);

@@ -1,0 +1,982 @@
+{
+ "translations": [
+  "SELECT dateDep, ORA_ADD(dateDep, duree) AS dateRetour FROM Planning P INNER JOIN Voyage V ON P.idV = V.idV",
+  "SELECT ORA_SUB(ORA_SUB(a, b), c), ORA_SUB(ORA_ADD(a, ORA_DIV(b * c, d)), e), ORA_DIV(-a, -b), ORA_DIV((ORA_ADD(a, b)), (ORA_SUB(c, d))), ORA_ADD(ORA_CONCAT('x', a), 1) FROM t",
+  "SELECT AVG(ORA_DIV((ORA_ADD(COALESCE(moyCC, 0) * coefCC, COALESCE(moyTest, 0) * coefTest)), (ORA_ADD(coefCC, coefTest)))) FROM Note",
+  "SELECT x FROM t WHERE d BETWEEN ORA_SUB(ORA_TO_DATE('2004-06-01', 'YYYY-MM-DD'), 7) AND ORA_ADD(d, 1) ORDER BY 1 NULLS LAST",
+  "SELECT CASE WHEN a > ORA_SUB(b, 1) THEN ORA_DIV(a, 2) ELSE -1 END, COUNT(*), t.*, ORA_ADD(s.a, 1) FROM t, s",
+  "SELECT 'a - b / c' AS lib, ORA_SUB([x-y], 1) FROM t -- commentaire a - b",
+  "SELECT ORA_SUB(a, b) FROM t",
+  "SELECT ORA_CONCAT(ORA_LPAD('-', 2 * (ORA_SUB(ORA_ADD(MAX(LEVEL) OVER (), 1), LEVEL)), '-'), libelle) FROM MODULE",
+  "SELECT ORA_DIV(SUM(x) OVER (PARTITION BY y ORDER BY z NULLS LAST), 2), ORA_SUB(COUNT(*) FILTER (WHERE ORA_AS_NUM(a) > 1), 1) FROM t",
+  "CREATE TABLE t (a NUMBER CHECK (a > 0 - 1)); INSERT INTO t VALUES (ORA_SUB(2, 1)); SELECT ORA_SUB(a, 1) FROM t",
+  "CREATE VIEW v AS SELECT ORA_DIV(a, 2) AS m FROM t",
+  "SELECT ORA_SUB(1e-5, 2), x.5, ORA_SUB(a, 1), ORA_DIV(3, 0) FROM t WHERE p.x = q.x(+)",
+  "SELECT nom FROM Client WHERE numCl NOT IN (SELECT numCl FROM Reservation WHERE ORA_AS_NUM(ORA_DIV(nbPers, 2)) >= 1)",
+  "SELECT x FROM t WHERE n >= (SELECT CASE WHEN ORA_AS_NUM(COUNT(*)) = 0 THEN -9e999 WHEN COUNT(q_) < COUNT(*) THEN NULL ELSE MAX(q_) END FROM (SELECT ORA_SUB(n, 1) AS q_ FROM t))",
+  "WITH RECURSIVE r (n) AS (SELECT 1 UNION ALL SELECT ORA_ADD(n, 1) FROM r WHERE ORA_AS_NUM(n) < 5) SELECT n FROM r",
+  "SELECT ORA_ADD(T.\"a\", 1), ORA_SUB([b], 2), ORA_DIV(`c`, 3) FROM T",
+  "SELECT - - 1, + 2, ORA_SUB(3, - 4)",
+  "SELECT ORA_NVL(prix, 0), ORA_NVL2(prix, 'payant', 'gratuit'), CASE WHEN (nbEtoiles) IS (5) THEN 'LUXE' WHEN (nbEtoiles) IS (4) THEN 'BON' ELSE 'STD' END FROM t",
+  "SELECT CASE WHEN (a) IS (1) THEN 'un' END, CASE WHEN (a) IS (NULL) THEN 'nul' ELSE 'non' END, DECODE(a, 1), MAX(a, b, c), (x), (a)",
+  "SELECT ORA_TO_CHAR(dateDep, 'YYYY'), ORA_TO_CHAR(dateDep, NULL), ORA_TO_DATE('01/06/2004', 'DD/MM/YYYY'), ORA_TO_DATE(x, NULL)",
+  "SELECT ORA_EXTRACT('YEAR', dateDep), ORA_EXTRACT('MONTH', ORA_ADD(d, 1)), EXTRACT(x), ORA_EXTRACT('DAY', d)",
+  "SELECT ORA_LPAD(nom, 10, ' '), ORA_RPAD(nom, 10, '.'), ORA_SUBSTR(nom, 2, NULL), ORA_SUBSTR(nom, 2, 3), ORA_INSTR(nom, 'A', 1, 1), ORA_INSTR(nom, 'A', -1, 2)",
+  "SELECT nom FROM t WHERE ORA_REGEXP_LIKE(nom, '^D', NULL) AND NOT ORA_REGEXP_LIKE(nom, 'x', 'i')",
+  "SELECT ORA_MOD(7, 2), ORA_TRUNC(x, NULL), ORA_TRUNC(d, 'MM'), ORA_ADD_MONTHS(d, 1), ORA_MONTHS_BETWEEN(a, b), ORA_LAST_DAY(d), ORA_INITCAP(nom)",
+  "SELECT ORA_ADD(ORA_TO_NUMBER('12'), 1), t.NVL(1), NVL(1), NVL(1, 2, 3), ORA_NVL(a, b), ORA_NVL(a, b), ORA_NVL(a, ORA_NVL(b, 0))",
+  "SELECT COUNT(*) FROM t WHERE ORA_SUBSTR(nom, 1, 1) = 'A' AND ORA_NVL(cat, 'X') <> 'Y'",
+  "SELECT ORA_ROUND(x, NULL), ORA_ROUND(x, 2), ORA_ROUND(AVG(s), 2), ORA_ROUND(x, 0), ORA_ROUND(x, 0), ORA_TO_NUMBER(x)",
+  "SELECT ORA_TO_CHAR(x, NULL), ORA_RPAD(ORA_TO_CHAR(x, NULL), 3, ' '), ORA_CAST_DATE(d), CAST(x AS TIMESTAMP), ORA_TO_NUMBER(ORA_ADD(a, 1))",
+  "SELECT h FROM Vol WHERE ORA_AS_DATE(h) >= ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') > ORA_AS_DATE(V.h) AND ORA_AS_DATE(h) < ORA_SYSDATE() AND ORA_AS_DATE(d) = '2004-01-01'",
+  "SELECT h FROM Vol WHERE ORA_AS_DATE(h) NOT BETWEEN ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') OR ORA_AS_DATE(ORA_ADD(h, 1)) = ORA_TO_DATE('18', 'HH24')",
+  "SELECT h FROM Vol WHERE 5 < ORA_AS_NUM(ORA_SUB(ORA_TO_DATE(a, NULL), ORA_TO_DATE(b, NULL))) AND ORA_AS_NUM(ORA_SUB(ORA_SYSDATE(), d)) > 3 AND ORA_TO_DATE(h, 'HH24:MI') >= ORA_TO_DATE('18', 'HH24')",
+  "UPDATE t SET d = ORA_TO_DATE('18', 'HH24'), e = ORA_SYSDATE() WHERE ORA_AS_DATE(d) = ORA_TO_DATE('19', 'HH24'); SELECT 1 FROM t WHERE ORA_AS_DATE(d) = ORA_SYSDATE()",
+  "SELECT h FROM Vol WHERE ORA_AS_NUM(h) >= 18 AND -5 < ORA_AS_NUM(V.n) AND ORA_AS_NUM(n) NOT BETWEEN 1 AND 3 AND 1 = 1 AND n = 2 * 3 AND ORA_AS_NUM(ORA_ADD(n, 1)) <> 4",
+  "SELECT n FROM t GROUP BY n HAVING ORA_AS_NUM(COUNT(*)) >= 2; UPDATE t SET a = 1, b = 2 WHERE ORA_AS_NUM(a) = 3",
+  "SELECT h FROM Vol WHERE h >= ORA_HOUR_TEXT('18:00', h) AND ORA_HOUR_TEXT('18h', V.h) < V.h AND h NOT BETWEEN ORA_HOUR_TEXT('18', h) AND '20' AND ville = 'PARIS' AND ORA_CONCAT(a, '18') = 'x'",
+  "UPDATE t SET h = '18:00' WHERE h = ORA_HOUR_TEXT('19:00', h) AND (SELECT MAX(h) FROM t) = ORA_HOUR_TEXT('20:00', (SELECT MAX(h) FROM t)) AND h IN ('18', '19') AND ORA_HOUR_TEXT('18', '18') = ORA_HOUR_TEXT('18', '18')",
+  "SELECT h FROM Vol WHERE ORA_DATE_TEXT(h) LIKE '%18:%' OR ORA_DATE_TEXT(V.h) NOT LIKE '18%' AND ORA_DATE_TEXT(UPPER(nom)) LIKE 'A%' OR ORA_NOT_DATE(h, '18:30') IN ('18:30', '19h') AND ORA_NOT_DATE(h, '18:00') NOT IN ('18:00')",
+  "SELECT h FROM Vol WHERE n IN ('18', '19') AND n IN (18, 19) AND h IN (SELECT h FROM t WHERE ORA_DATE_TEXT(h) LIKE 'x') AND v IN ('PARIS', '18:00')",
+  "SELECT ORA_SYSDATE(), ORA_SUB(ORA_SYSDATE(), 1), '2004-06-01', NULL , ORA_CONCAT(ORA_CONCAT(nom, NULL), prenom), ORA_CONCAT('O''NEIL', NULL) FROM DUAL",
+  "SELECT ORA_CONCAT(ORA_CONCAT(a, b), c), ORA_CONCAT((ORA_CONCAT(a, b)), c), ORA_CONCAT(a, (ORA_ADD(b, 1))) FROM t WHERE x = NULL OR y <> NULL",
+  "SELECT numPil FROM Pilote EXCEPT SELECT numPil FROM Vol",
+  "SELECT a FROM t EXCEPT SELECT a FROM u ORDER BY 1 NULLS LAST",
+  "SELECT a, b FROM t ORDER BY a NULLS LAST, b DESC NULLS FIRST, c ASC NULLS LAST, d NULLS FIRST, e DESC NULLS LAST",
+  "SELECT a FROM t ORDER BY a NULLS LAST LIMIT 3 OFFSET 2",
+  "SELECT a FROM t ORDER BY a DESC NULLS FIRST LIMIT 5",
+  "SELECT a FROM t LIMIT 1",
+  "SELECT a FROM t LIMIT -1 OFFSET 10",
+  "SELECT a FROM t ORDER BY a NULLS LAST LIMIT 3 OFFSET 2",
+  "SELECT ROW_NUMBER() OVER (ORDER BY x DESC NULLS FIRST) FROM t ORDER BY 1 NULLS LAST",
+  "WITH RECURSIVE _h1 AS (SELECT Theme.*, 1 AS LEVEL_, printf('%010d', Theme.rowid) AS _path FROM Theme Theme WHERE idTPere IS NULL UNION ALL SELECT _c.*, ORA_ADD(_p.LEVEL_, 1), ORA_CONCAT(ORA_CONCAT(_p._path, '/'), printf('%010d', _c.rowid)) FROM Theme _c JOIN _h1 _p ON _c.idTPere = _p.idT WHERE ORA_AS_NUM(ORA_INSTR(ORA_CONCAT(ORA_CONCAT('/', _p._path), '/'), ORA_CONCAT(ORA_CONCAT('/', printf('%010d', _c.rowid)), '/'), 1, 1)) = 0 ORDER BY _path NULLS LAST) SELECT idT, LEVEL_ FROM _h1 Theme ORDER BY LEVEL_ NULLS LAST, idT NULLS LAST",
+  "WITH RECURSIVE _h1 AS (SELECT Theme.*, 1 AS LEVEL_, printf('%010d', Theme.rowid) AS _path FROM Theme Theme UNION ALL SELECT _c.*, ORA_ADD(_p.LEVEL_, 1), ORA_CONCAT(ORA_CONCAT(_p._path, '/'), printf('%010d', _c.rowid)) FROM Theme _c JOIN _h1 _p ON _c.idTPere = _p.idT WHERE ORA_AS_NUM(ORA_INSTR(ORA_CONCAT(ORA_CONCAT('/', _p._path), '/'), ORA_CONCAT(ORA_CONCAT('/', printf('%010d', _c.rowid)), '/'), 1, 1)) = 0 ORDER BY _path NULLS LAST) SELECT COUNT(*) FROM _h1 Theme",
+  "WITH RECURSIVE _h1 AS (SELECT T.*, 1 AS LEVEL_, printf('%010d', T.rowid) AS _path FROM Theme T WHERE T.idTPere IS NULL UNION ALL SELECT _c.*, ORA_ADD(_p.LEVEL_, 1), ORA_CONCAT(ORA_CONCAT(_p._path, '/'), printf('%010d', _c.rowid)) FROM Theme _c JOIN _h1 _p ON _p.idT = _c.idTPere AND ORA_AS_NUM((ORA_ADD(_p.LEVEL_, 1))) <= 2 WHERE ORA_AS_NUM(ORA_INSTR(ORA_CONCAT(ORA_CONCAT('/', _p._path), '/'), ORA_CONCAT(ORA_CONCAT('/', printf('%010d', _c.rowid)), '/'), 1, 1)) = 0 ORDER BY _path NULLS LAST) SELECT libelle FROM _h1 T",
+  "WITH x AS (SELECT 1 FROM DUAL) SELECT * FROM (WITH RECURSIVE _h1 AS (SELECT Theme.*, 1 AS LEVEL_, printf('%010d', Theme.rowid) AS _path FROM Theme Theme WHERE ORA_AS_NUM(idT) = 1 UNION ALL SELECT _c.*, ORA_ADD(_p.LEVEL_, 1), ORA_CONCAT(ORA_CONCAT(_p._path, '/'), printf('%010d', _c.rowid)) FROM Theme _c JOIN _h1 _p ON _c.idTPere = _p.idT WHERE ORA_AS_NUM(ORA_INSTR(ORA_CONCAT(ORA_CONCAT('/', _p._path), '/'), ORA_CONCAT(ORA_CONCAT('/', printf('%010d', _c.rowid)), '/'), 1, 1)) = 0 ORDER BY _path NULLS LAST) SELECT idT FROM _h1 Theme)",
+  "SELECT idT FROM Theme T JOIN Traite TQ ON T.idT = TQ.idT START WITH ORA_AS_NUM(idT) = 1 CONNECT BY idTPere = PRIOR T.idT",
+  "WITH RECURSIVE _h1 AS (SELECT Theme.*, 1 AS LEVEL_, printf('%010d', Theme.rowid) AS _path FROM Theme Theme WHERE ORA_AS_NUM(idT) = 1 UNION ALL SELECT _c.*, ORA_ADD(_p.LEVEL_, 1), ORA_CONCAT(ORA_CONCAT(_p._path, '/'), printf('%010d', _c.rowid)) FROM Theme _c JOIN _h1 _p ON _c.idTPere = _p.idT ORDER _c.SIBLINGS BY _c.libelle WHERE ORA_AS_NUM(ORA_INSTR(ORA_CONCAT(ORA_CONCAT('/', _p._path), '/'), ORA_CONCAT(ORA_CONCAT('/', printf('%010d', _c.rowid)), '/'), 1, 1)) = 0 ORDER BY _path NULLS LAST) SELECT idT FROM _h1 Theme",
+  "SELECT PRIOR libelle FROM Theme START WITH ORA_AS_NUM(idT) = 1 CONNECT BY idTPere = PRIOR idT",
+  "SELECT a FROM (SELECT a FROM t ORDER BY a NULLS LAST) ORDER BY a DESC NULLS FIRST",
+  "SELECT a FROM t WHERE ORA_AS_NUM(ROWNUM) <= 3",
+  "SELECT 'non terminée - 1",
+  "SELECT (ORA_ADD(1, 2)",
+  "SELECT NVL(",
+  "ORDER BY",
+  "",
+  "   "
+ ],
+ "calls": [
+  {
+   "ok": "2004-04-09"
+  },
+  {
+   "ok": "2004-04-09"
+  },
+  {
+   "ok": "2004-04-04"
+  },
+  {
+   "ok": 87
+  },
+  {
+   "ok": 0.5
+  },
+  {
+   "ok": "2004-02-29"
+  },
+  {
+   "ok": "2003-03-01"
+  },
+  {
+   "ok": "2004-12-31 12:00:00"
+  },
+  {
+   "ok": "2005-01-01"
+  },
+  {
+   "ok": "2003-12-31 18:00:00"
+  },
+  {
+   "err": "ORA-01722: invalid number"
+  },
+  {
+   "ok": "0001-01-02"
+  },
+  {
+   "err": "ORA-01841: (full) year must be between -4713 and +9999, and not be 0"
+  },
+  {
+   "err": "ORA-01841: (full) year must be between -4713 and +9999, and not be 0"
+  },
+  {
+   "ok": 3.5
+  },
+  {
+   "ok": 1.625
+  },
+  {
+   "ok": 3
+  },
+  {
+   "ok": -3.5
+  },
+  {
+   "ok": 0.3333333333333333
+  },
+  {
+   "ok": 5
+  },
+  {
+   "err": "ORA-01476: divisor is equal to zero"
+  },
+  {
+   "ok": 2.5
+  },
+  {
+   "err": "ORA-00932: inconsistent datatypes: expected NUMBER got DATE"
+  },
+  {
+   "ok": 0.30000000000000004
+  },
+  {
+   "ok": -1
+  },
+  {
+   "ok": 11
+  },
+  {
+   "ok": 12.5
+  },
+  {
+   "err": "ORA-01722: invalid number"
+  },
+  {
+   "err": "ORA-01722: invalid number"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": null
+  },
+  {
+   "err": "ORA-00975: date + date not allowed"
+  },
+  {
+   "err": "ORA-00932: inconsistent datatypes: expected NUMBER got DATE"
+  },
+  {
+   "ok": 1001
+  },
+  {
+   "err": "ORA-01722: invalid number"
+  },
+  {
+   "ok": "A"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "B"
+  },
+  {
+   "ok": "1.5"
+  },
+  {
+   "ok": "x-.25"
+  },
+  {
+   "ok": "32"
+  },
+  {
+   "ok": "n=1000000000000000000000"
+  },
+  {
+   "ok": "n=.0000001"
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 5
+  },
+  {
+   "ok": "b"
+  },
+  {
+   "ok": "a"
+  },
+  {
+   "ok": 3
+  },
+  {
+   "ok": -3
+  },
+  {
+   "ok": 3
+  },
+  {
+   "ok": 1.5
+  },
+  {
+   "ok": 7
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": "007"
+  },
+  {
+   "ok": "ab"
+  },
+  {
+   "ok": "xyzxyab"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "***42"
+  },
+  {
+   "ok": "ABxyx"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "Jean-Paul Dupont"
+  },
+  {
+   "ok": "O'Neil Mcdonald3x"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "BAR"
+  },
+  {
+   "ok": "BAR"
+  },
+  {
+   "ok": "IER"
+  },
+  {
+   "ok": "RBIER"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "AR"
+  },
+  {
+   "ok": "23"
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": null
+  },
+  {
+   "err": "ORA-12726: unmatched bracket in regular expression"
+  },
+  {
+   "err": "ORA-12725: unmatched parentheses in regular expression"
+  },
+  {
+   "err": "ORA-12725: unmatched parentheses in regular expression"
+  },
+  {
+   "err": "ORA-12729: invalid character class in regular expression"
+  },
+  {
+   "ok": 1
+  },
+  {
+   "err": "ORA-12728: invalid range in regular expression"
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "err": "ORA-12728: invalid range in regular expression"
+  },
+  {
+   "ok": 1
+  },
+  {
+   "err": "ORA-12727: invalid back reference in regular expression"
+  },
+  {
+   "err": "ORA-01760: illegal argument for function"
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "err": "REGEXP_LIKE : quantificateur sans élément à répéter (non simulé)"
+  },
+  {
+   "err": "REGEXP_LIKE : quantificateur sans élément à répéter (non simulé)"
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "err": "REGEXP_LIKE : quantificateur sans élément à répéter (non simulé)"
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": 2
+  },
+  {
+   "ok": 4
+  },
+  {
+   "ok": 4
+  },
+  {
+   "ok": 2
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 0
+  },
+  {
+   "err": "ORA-01428: argument is out of range"
+  },
+  {
+   "ok": 4
+  },
+  {
+   "ok": 12.5
+  },
+  {
+   "ok": -3
+  },
+  {
+   "err": "ORA-01722: invalid number"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "05-APR-04"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "Monday    05 April     2004"
+  },
+  {
+   "ok": "Monday 5 April     2004"
+  },
+  {
+   "ok": "MON 05 apr 04 2 096 2 2453101 IV  "
+  },
+  {
+   "ok": "15:07:09 03 PM p.m."
+  },
+  {
+   "ok": "12:30 am"
+  },
+  {
+   "ok": "le 05 du mois"
+  },
+  {
+   "err": "ORA-01821: date format not recognized"
+  },
+  {
+   "ok": ".5"
+  },
+  {
+   "ok": "-.5"
+  },
+  {
+   "ok": "1234"
+  },
+  {
+   "ok": "texte"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": " 1234"
+  },
+  {
+   "ok": " 1234.50"
+  },
+  {
+   "ok": "  -5"
+  },
+  {
+   "ok": "   0"
+  },
+  {
+   "ok": "    .00"
+  },
+  {
+   "ok": "   -.00"
+  },
+  {
+   "ok": "####"
+  },
+  {
+   "ok": "  005"
+  },
+  {
+   "ok": "    12"
+  },
+  {
+   "ok": " $1,234.57"
+  },
+  {
+   "ok": "-$.5"
+  },
+  {
+   "ok": "1234."
+  },
+  {
+   "ok": "0."
+  },
+  {
+   "ok": ".50"
+  },
+  {
+   "ok": "   -7"
+  },
+  {
+   "ok": "   7-"
+  },
+  {
+   "ok": "   7 "
+  },
+  {
+   "ok": "   <7>"
+  },
+  {
+   "ok": "    7 "
+  },
+  {
+   "ok": "         "
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "  1.00E+03"
+  },
+  {
+   "ok": "   .00E+00"
+  },
+  {
+   "ok": "1.2E+01"
+  },
+  {
+   "ok": "  1.23E-05"
+  },
+  {
+   "ok": " 2.68"
+  },
+  {
+   "ok": "####"
+  },
+  {
+   "ok": "  12"
+  },
+  {
+   "err": "ORA-01481: invalid number format model"
+  },
+  {
+   "err": "ORA-01481: invalid number format model"
+  },
+  {
+   "err": "ORA-01481: invalid number format model"
+  },
+  {
+   "ok": "2004-06-01"
+  },
+  {
+   "ok": "2004-06-01"
+  },
+  {
+   "ok": "2004-06-01"
+  },
+  {
+   "ok": "2004-06-01"
+  },
+  {
+   "ok": "1999-04-05"
+  },
+  {
+   "ok": "2049-04-05"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-05 18:30:15"
+  },
+  {
+   "ok": "2004-04-05 18:30:00"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "err": "ORA-01843: not a valid month"
+  },
+  {
+   "err": "ORA-01847: day of month must be between 1 and last day of month"
+  },
+  {
+   "err": "ORA-01843: not a valid month"
+  },
+  {
+   "err": "ORA-01830: date format picture ends before converting entire input string"
+  },
+  {
+   "err": "ORA-01840: input value not long enough for date format"
+  },
+  {
+   "err": "ORA-01858: a non-numeric character was found where a numeric was expected"
+  },
+  {
+   "err": "ORA-01850: hour must be between 0 and 23"
+  },
+  {
+   "err": "ORA-01849: hour must be between 1 and 12"
+  },
+  {
+   "err": "ORA-01841: (full) year must be between -4713 and +9999, and not be 0"
+  },
+  {
+   "err": "TO_DATE : l'élément de format J n'est pas simulé"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "2004-02-29"
+  },
+  {
+   "ok": "2005-02-28"
+  },
+  {
+   "ok": "2004-03-28"
+  },
+  {
+   "ok": "2003-01-15 10:00:00"
+  },
+  {
+   "ok": "2004-02-15"
+  },
+  {
+   "err": "ORA-00932: inconsistent datatypes: expected DATE got NUMBER"
+  },
+  {
+   "ok": 2.838709677419355
+  },
+  {
+   "ok": 3
+  },
+  {
+   "ok": 1
+  },
+  {
+   "ok": -1.435483870967742
+  },
+  {
+   "ok": "2004-02-29"
+  },
+  {
+   "ok": "2003-02-28 08:00:00"
+  },
+  {
+   "ok": "2004-12-31"
+  },
+  {
+   "ok": 2.5
+  },
+  {
+   "ok": 0.29
+  },
+  {
+   "ok": 1200
+  },
+  {
+   "ok": -7
+  },
+  {
+   "ok": 10
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 123456789.9
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-01"
+  },
+  {
+   "ok": "2004-07-01"
+  },
+  {
+   "ok": "2004-01-01"
+  },
+  {
+   "ok": "2004-04-04"
+  },
+  {
+   "ok": "2004-04-05 18:00:00"
+  },
+  {
+   "ok": "2004-04-05 18:30:00"
+  },
+  {
+   "err": "ORA-01821: date format not recognized"
+  },
+  {
+   "ok": 2.68
+  },
+  {
+   "ok": -3
+  },
+  {
+   "ok": 3
+  },
+  {
+   "ok": 1200
+  },
+  {
+   "ok": 1300
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 5666.67
+  },
+  {
+   "ok": 0.13
+  },
+  {
+   "ok": 1000
+  },
+  {
+   "ok": 7
+  },
+  {
+   "ok": 12.3
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-06"
+  },
+  {
+   "err": "ROUND : seul l'arrondi d'une date au jour (DD) est simulé"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "err": "ORA-01843: not a valid month"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "2004-04-05 18:00:00"
+  },
+  {
+   "err": "ORA-01843: not a valid month - « 18:30 » est un texte, pas une date : comparez-le à un texte de même forme, ou convertissez-le avec TO_DATE(colonne, format)"
+  },
+  {
+   "ok": "2004-04-05"
+  },
+  {
+   "err": "ORA-01858: a non-numeric character was found where a numeric was expected - « PARIS » est un texte, pas une date : comparez-le à un texte de même forme, ou convertissez-le avec TO_DATE(colonne, format)"
+  },
+  {
+   "err": "ORA-00932: inconsistent datatypes: expected NUMBER got DATE"
+  },
+  {
+   "ok": null
+  },
+  {
+   "err": "ORA-01843: not a valid month - « 18:00 » est un texte, alors que la colonne est de type DATE : comparez-la à TO_DATE('18', 'HH24') ou TO_DATE('18:00', 'HH24:MI') par exemple"
+  },
+  {
+   "ok": 18
+  },
+  {
+   "ok": "18h"
+  },
+  {
+   "ok": "18"
+  },
+  {
+   "ok": "18"
+  },
+  {
+   "ok": "01-@MON-RR@"
+  },
+  {
+   "ok": "@MOIS@-01"
+  },
+  {
+   "ok": 5
+  },
+  {
+   "ok": null
+  },
+  {
+   "err": "ORA-01843: not a valid month - « 18:30 » est un texte, alors que la colonne est de type DATE : comparez-la à TO_DATE('18', 'HH24') ou TO_DATE('18:00', 'HH24:MI') par exemple"
+  },
+  {
+   "ok": "PARIS"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "01"
+  },
+  {
+   "ok": "le 01-@MON-RR@"
+  },
+  {
+   "ok": "@ANNEE@"
+  },
+  {
+   "ok": 18
+  },
+  {
+   "ok": 1.5
+  },
+  {
+   "ok": 18
+  },
+  {
+   "err": "ORA-01722: invalid number - « 18:30 » est un texte, pas un nombre : comparez-le à un texte, entre apostrophes"
+  },
+  {
+   "err": "ORA-00932: inconsistent datatypes: expected DATE got NUMBER - une date ou une heure ne se compare pas à un nombre : utilisez TO_DATE('18', 'HH24') par exemple"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": 2004
+  },
+  {
+   "ok": 4
+  },
+  {
+   "ok": 5
+  },
+  {
+   "err": "ORA-30076: invalid extract field for extract source"
+  },
+  {
+   "err": "ORA-30076: invalid extract field for extract source"
+  },
+  {
+   "ok": null
+  }
+ ],
+ "checks": [
+  null,
+  null,
+  null,
+  null,
+  "ORA-00937: not a single-group group function - « A » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
+  "ORA-00904: \"x-y\": invalid identifier - entre guillemets doubles, un identifiant respecte la casse ; les chaînes s'écrivent entre apostrophes ('…')",
+  null,
+  null,
+  "ORA-00937: not a single-group group function - « A » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  "ORA-00904: \"a\": invalid identifier - entre guillemets doubles, un identifiant respecte la casse ; les chaînes s'écrivent entre apostrophes ('…')",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  "ORA-00937: not a single-group group function - « X » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ]
+}

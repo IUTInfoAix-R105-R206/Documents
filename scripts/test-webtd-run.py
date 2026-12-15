@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Tests de l'exécution des corrigés par le moteur des pages (webtd-run.mjs, webtd_js.py) et
+des contrôles du générateur SQL qui en dépendent (process_question).
+
+    python3 scripts/test-webtd-run.py
+"""
+
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import webtd_js  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("generate_web_td", os.path.join(HERE, "generate-web-td.py"))
+gwt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gwt)
+
+GREEN, RED, NC = "\033[32m", "\033[31m", "\033[0m"
+ok = ko = 0
+
+
+def check(cond, msg):
+    global ok, ko
+    if cond:
+        ok += 1
+    else:
+        ko += 1
+        print(f"{RED}✗{NC} {msg}")
+
+
+SCHEMA = "CREATE TABLE T (a INTEGER PRIMARY KEY, b INTEGER, h DATE);"
+INSERT = "INSERT INTO T VALUES (1, 10, NULL); INSERT INTO T VALUES (2, 10, NULL); INSERT INTO T VALUES (3, 20, NULL);"
+
+QUERIES = [
+    "SELECT a, b FROM T",                                   # 0 ordinaire
+    "SELECT a FROM T",                                      # 1 sans ORDER BY
+    "SELECT b, COUNT(*) FROM T",                            # 2 refusée comme sous Oracle (ORA-00937)
+    "SELECT 1e10 FROM DUAL",                                # 3 hors plage des empreintes
+    "SELECT TO_DATE('18', 'HH24') FROM DUAL",               # 4 heure seule
+    "SELECT NVL(NULL, 5) / 2 FROM DUAL",                    # 5 traduction Oracle
+    "SELECT a FROM T ORDER BY a",                           # 6 ORDER BY total
+]
+out = webtd_js.run(SCHEMA, INSERT, QUERIES, reverse=True, rows=True,
+                   rowsets=[(1, [["2026-01-01 18:30:00"], [None]])])
+r = out["results"]
+
+check(r[0]["ncols"] == 2 and r[0]["nrows"] == 3, f"forme de la requête ordinaire : {r[0]}")
+check(r[0]["hashSorted"] == r[0]["reverseSorted"], "empreinte triée indépendante de l'ordre des lignes")
+check(r[1]["hashSorted"] == r[1]["reverseSorted"] and r[1]["hashOrdered"] != r[1]["reverseOrdered"],
+      "garde de déterminisme : lignes non ordonnées produites dans l'ordre inverse")
+check(r[6]["hashOrdered"] == r[6]["reverseOrdered"], "ORDER BY total : empreinte ordonnée stable")
+check(r[2].get("error", "").startswith("ORA-00937"), f"contrôle strict d'Oracle : {r[2]}")
+check("hors plage" in r[3].get("canonError", ""), f"valeur hors plage signalée : {r[3]}")
+check(r[4].get("rows") == [["18:00"]], f"heure seule réduite à HH:MM : {r[4].get('rows')}")
+check(r[5].get("rows") == [[2.5]] and "ORA_NVL" in r[5]["translated"],
+      f"traduction Oracle (NVL, division décimale) : {r[5]}")
+check("rows" in r[0] and r[0]["rows"][0] == [1, 10], "lignes renvoyées avec rows=True")
+check(out["rowsets"][0]["rows"] == [["2026-01-01 18:30:00"], [None]] or
+      out["rowsets"][0]["rows"][1] == [None], "lignes venues d'Oracle mises sous la forme de la page")
+check(len(out["rowsets"][0]["hashSorted"]) == 64, "empreinte des lignes venues d'Oracle")
+
+# Sans Node : erreur claire.
+saved = os.environ.get("NODE")
+os.environ["NODE"] = "/inexistant/node"
+try:
+    webtd_js.run(SCHEMA, INSERT, ["SELECT 1 FROM DUAL"])
+    check(False, "Node absent : une erreur était attendue")
+except webtd_js.RunnerError as e:
+    check("Node.js" in str(e), f"message sans Node : {e}")
+finally:
+    if saved is None:
+        del os.environ["NODE"]
+    else:
+        os.environ["NODE"] = saved
+
+
+# ── process_question : contrôles du générateur sur les résultats du moteur ──────────────
+
+def question(*sqls, cols=None, rows=None):
+    return {"num": "1", "variants": [{"sql": s} for s in sqls], "cols": cols, "rows": rows,
+            "ref": None, "value": None, "description": ""}
+
+
+runs = gwt.run_queries(SCHEMA, INSERT, QUERIES + ["SELECT a, b FROM T WHERE a > 0", "SELECT a FROM T ORDER BY b"])
+# Garde « ORDER BY non total » : SQLite n'inverse pas les ex æquo d'un tri ; on simule ici
+# un résultat dont l'ordre change, pour tester le refus du générateur.
+runs["SELECT a FROM T ORDER BY b"] = dict(runs["SELECT a FROM T ORDER BY b"], reverseOrdered="autre")
+
+
+def gen_error(q, allow=False):
+    try:
+        gwt.process_question(runs, q, allow)
+        return None
+    except gwt.GenError as e:
+        return str(e)
+
+
+entry, sol = gwt.process_question(runs, question("SELECT b, COUNT(*) FROM T", "SELECT a, b FROM T;",
+                                                 "SELECT a, b FROM T WHERE a > 0", cols=2, rows=3), False)
+check(entry["expectedCols"] == 2 and entry["expectedRows"] == 3 and len(entry["hashesSorted"]) == 1,
+      f"référence = première variante qui s'exécute : {entry}")
+check(sol["oracle"] == ["SELECT a, b FROM T", "SELECT a, b FROM T WHERE a > 0"],
+      f"texte Oracle des variantes retenues, sans point-virgule : {sol['oracle']}")
+check(entry["hashesSorted"][0] == runs["SELECT a, b FROM T"]["hashSorted"], "empreinte publiée = celle du moteur")
+check("t:2 annoté, 3 tuples" in (gen_error(question("SELECT a, b FROM T", rows=2)) or ""), "annotation t: contrôlée")
+check("c:1 annoté, 2 colonnes" in (gen_error(question("SELECT a, b FROM T", cols=1)) or ""), "annotation c: contrôlée")
+check("ORDER BY non total" in (gen_error(question("SELECT a FROM T ORDER BY b")) or ""), "ORDER BY non total refusé")
+check(gen_error(question("SELECT a FROM T ORDER BY a")) is None, "ORDER BY total accepté")
+check("hors plage" in (gen_error(question("SELECT 1e10 FROM DUAL")) or ""), "valeur hors plage refusée")
+check("aucune variante exécutable" in (gen_error(question("SELECT b, COUNT(*) FROM T")) or ""),
+      "aucune variante exécutable")
+check("variantes divergentes" in (gen_error(question("SELECT a, b FROM T", "SELECT a FROM T")) or ""),
+      "variantes divergentes refusées")
+e2, _ = gwt.process_question(runs, question("SELECT a, b FROM T", "SELECT a FROM T"), True)
+check(len(e2["hashesSorted"]) == 2, "--allow-multiple-hashes garde les deux empreintes")
+check(gwt.is_query("-- commentaire\n(SELECT 1 FROM DUAL);  -- noqa: AM04") and not gwt.is_query("UPDATE T SET b = 1"),
+      "reconnaissance des requêtes d'interrogation")
+
+print(f"{GREEN if ko == 0 else RED}{ok}/{ok + ko} OK{NC} - exécution des corrigés par le moteur des pages.")
+sys.exit(0 if ko == 0 else 1)

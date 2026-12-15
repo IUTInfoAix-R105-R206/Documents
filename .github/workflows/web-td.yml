@@ -1,6 +1,6 @@
 # .github/workflows/web-td.yml
-# Génère les sites web des TD (SQLite WASM) et prouve que le hash calculé côté
-# Python (générateur) est identique au hash calculé côté WASM (navigateur).
+# Génère les sites web des TD (SQLite WASM) et vérifie que chaque corrigé y est noté exact
+# par la page (même moteur JavaScript que le générateur : scripts/webtd-run.mjs).
 
 name: Web TD (SQLite WASM)
 
@@ -66,13 +66,17 @@ jobs:
         with:
           node-version: '26'
 
-      - name: Parité du réécriveur ALL/ANY (Python == JS)
+      - name: Réécriture des quantificateurs ALL/ANY
         if: matrix.td == 'r206-td2'
         run: node scripts/test-sql-quantifiers.mjs
 
-      - name: Parité de la couche de compatibilité Oracle (Python == JS)
+      - name: Couche de compatibilité Oracle (valeurs attendues)
         if: matrix.td == 'r206-td2'
         run: node scripts/test-oracle-compat.mjs
+
+      - name: Contrat des empreintes (canon.js)
+        if: matrix.td == 'r206-td2'
+        run: node scripts/test-canon.mjs
 
       - name: Parité de la session Oracle LDD/LMD (Python == JS)
         if: matrix.td == 'r206-td2'
@@ -102,11 +106,15 @@ jobs:
         if: matrix.td == 'r206-td2'
         run: python3 scripts/test-webtd-site.py
 
+      - name: Exécution des corrigés par le moteur des pages (générateur)
+        if: matrix.td == 'r206-td2'
+        run: python3 scripts/test-webtd-run.py
+
       - name: Syntaxe et coloration de l'algèbre
         if: matrix.td == 'r206-td2'
         run: node scripts/test-algebra.mjs
 
-      - name: Génère et vérifie le site (hash Python == hash WASM)
+      - name: Génère le site et y rejoue les corrigés
         run: make verify-web-${{ matrix.td }}
 
       - name: Feuille complète enregistrée puis reprise (toutes les natures de questions)

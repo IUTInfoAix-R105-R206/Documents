@@ -8,13 +8,14 @@ hash attendu - **précalculé ici sans jamais embarquer la correction**.
 
 Étapes :
     1. Parse le fichier de correction annoté (module `td_correction`).
-    2. Construit une base SQLite en mémoire (schema + insert filtrés, fonctions de
-       compatibilité Oracle de scripts/oracle_compat.py).
-    3. Pour chaque question, choisit la première variante qui s'exécute (référence),
-       vérifie les annotations c:/t:, calcule les hashes canoniques et vérifie que
-       toutes les variantes fonctionnelles concordent.
+    2. Filtre les données pour SQLite (schema + insert, module `sqlite_compat`).
+    3. Exécute toutes les variantes SELECT avec le moteur JavaScript des pages
+       (scripts/webtd-run.mjs, appelé une fois : contrôles stricts, traduction Oracle,
+       empreintes de canon.js), puis, pour chaque question, choisit la première variante
+       qui s'exécute (référence), vérifie les annotations c:/t: et le déterminisme, et
+       vérifie que toutes les variantes fonctionnelles concordent.
     4. Émet le site complet dans --output (copie du template + data/ + questions.json).
-    5. Émet un sidecar de vérification dans --verify-out (solutions + fixtures),
+    5. Émet un sidecar de vérification dans --verify-out (solutions),
        qui NE DOIT PAS être publié.
     6. Audit anti-fuite : aucun SQL de correction dans le site, clés JSON en liste blanche.
 
@@ -29,68 +30,25 @@ import os
 import re
 import sys
 import json
-import sqlite3
 import argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import td_correction
-import webtd_canon as canon
+import webtd_js
 from sqlite_compat import filter_schema, filter_insert, oracle_times
-from oracle_compat import translate_oracle, check_oracle, register_oracle_functions, hour_only, ORACLE_SETUP_SQL
 from oracle_session import split_script
 import session_questions
 from webtd_site import GenError, emit_site, write_solutions
 
 RE_ORDER_BY = re.compile(r'\border\s+by\b', re.IGNORECASE)
 
-# Fixtures de parité (cellules + résultats) rehashées par le vérificateur en JS.
-CANON_CELL_FIXTURES = [
-    {"k": "null"},
-    {"k": "int", "v": 0},
-    {"k": "int", "v": 5},
-    {"k": "int", "v": -3},
-    {"k": "real", "v": 6.25},
-    {"k": "real", "v": -6.25},
-    {"k": "negzero"},
-    {"k": "div", "a": 1, "b": 3},
-    {"k": "div", "a": 2, "b": 3},
-    {"k": "div", "a": 1, "b": 128},
-    {"k": "div", "a": 22, "b": 7},
-    {"k": "real", "v": 0.1},
-    {"k": "text", "v": "MAROC"},
-    {"k": "text", "v": "5"},
-    {"k": "text", "v": ""},
-    {"k": "text", "v": "A|B"},
-    {"k": "text", "v": "back\\slash"},
-    {"k": "text", "v": "sep\x1fUS\x1eRS\x1dGS"},
-    {"k": "text", "v": "ÉTÉ ÀÇÙ"},
-]
-
-
 def log(msg):
     print(msg, file=sys.stderr)
 
 
-def decode_fixture(fx):
-    k = fx["k"]
-    if k == "null":
-        return None
-    if k == "int":
-        return int(fx["v"])
-    if k == "real":
-        return float(fx["v"])
-    if k == "negzero":
-        return -0.0
-    if k == "div":
-        return fx["a"] / fx["b"]
-    if k == "text":
-        return fx["v"]
-    raise ValueError(k)
-
-
-def build_db(data_dir):
-    """Construit une base SQLite en mémoire à partir de schema.sql + insert.sql filtrés."""
+def load_data(data_dir):
+    """Données SQLite de la page : schema.sql + insert.sql filtrés (sqlite_compat)."""
     schema = os.path.join(data_dir, "schema.sql")
     insert = os.path.join(data_dir, "insert.sql")
     if not os.path.exists(schema):
@@ -98,47 +56,13 @@ def build_db(data_dir):
     insert_raw = open(insert, encoding="utf-8").read() if os.path.exists(insert) else ""
     schema_sql = filter_schema(open(schema, encoding="utf-8").read(), insert_raw)
     insert_sql = filter_insert(insert_raw)
-    schema_sql, insert_sql = oracle_times(schema_sql, insert_sql)
-
-    conn = sqlite3.connect(":memory:")
-    register_oracle_functions(conn)
-    conn.executescript(schema_sql)
-    if insert_sql:
-        conn.executescript(insert_sql)
-    conn.executescript(ORACLE_SETUP_SQL)  # table DUAL (créée aussi par engine.js)
-    return conn, schema_sql, insert_sql
+    return oracle_times(schema_sql, insert_sql)
 
 
-def exec_query(conn, sql):
-    """Exécute une requête et renvoie (ncols, rows). Lève sqlite3.Error si échec."""
-    cur = conn.cursor()
-    cur.execute(sql)
-    rows = [tuple(hour_only(c) for c in row) for row in cur.fetchall()]
-    ncols = len(cur.description) if cur.description is not None else 0
-    cur.close()
-    return ncols, rows
-
-
-def clean_variant_sql(sql):
-    """Retire les annotations noqa et le point-virgule final, puis traduit la syntaxe
-    Oracle en SQL exécutable par SQLite (quantificateurs ALL/ANY, arithmétique des
-    dates, division décimale) : même transformation que le navigateur via
-    oracle-compat.js, jumeau de scripts/oracle_compat.py."""
-    sql = td_correction._strip_noqa(sql).strip()
-    sql = sql.rstrip(";").strip()
-    return translate_oracle(sql)
-
-
-def exec_oracle(conn, sql):
-    """Exécute une requête Oracle exactement comme le navigateur (engine.js) : contrôles
-    stricts (refus de ce qu'Oracle refuserait), traduction, exécution. Lève sqlite3.Error.
-    Renvoie (sql traduit, ncols, rows)."""
-    err = check_oracle(td_correction._strip_noqa(sql).strip().rstrip(";").strip())
-    if err:
-        raise sqlite3.OperationalError(err)
-    translated = clean_variant_sql(sql)
-    ncols, rows = exec_query(conn, translated)
-    return translated, ncols, rows
+def oracle_text(sql):
+    """Texte Oracle d'une variante, tel qu'un étudiant le saisirait : sans annotation noqa
+    ni point-virgule final."""
+    return td_correction._strip_noqa(sql).strip().rstrip(";").strip()
 
 
 RE_QUERY_START = re.compile(r'^\s*(?:--[^\n]*\n\s*)*\(*\s*(select|with)\b', re.IGNORECASE)
@@ -148,7 +72,18 @@ def is_query(sql):
     """Vrai si la requête renvoie des lignes (SELECT / WITH ... SELECT). Les autres
     (CREATE, ALTER, INSERT, UPDATE, DELETE, COMMIT... = LDD/LMD/LCT) n'ont pas de
     résultat à comparer : la question est alors non évaluable (comme dans test-sql)."""
-    return bool(RE_QUERY_START.match(clean_variant_sql(sql)))
+    return bool(RE_QUERY_START.match(oracle_text(sql)))
+
+
+def run_queries(schema_sql, insert_sql, sqls, template_dir=None):
+    """Exécute les variantes avec le moteur des pages (webtd-run.mjs), en un appel :
+    dict texte Oracle → résultat (forme, empreintes, garde de déterminisme) ou {error}."""
+    texts = sorted({oracle_text(s) for s in sqls})
+    try:
+        out = webtd_js.run(schema_sql, insert_sql, texts, reverse=True, web_root=template_dir)
+    except webtd_js.RunnerError as e:
+        raise GenError(str(e))
+    return dict(zip(texts, out["results"]))
 
 
 def expected_label(q):
@@ -159,8 +94,9 @@ def expected_label(q):
     return ", ".join(p.replace("`", "") for p in parts) if parts else raw
 
 
-def process_question(conn, q, allow_multiple):
-    """Exécute les variantes, calcule hashes et vérifications. Renvoie (entry, solution)."""
+def process_question(runs, q, allow_multiple):
+    """Choisit la variante de référence, vérifie les annotations et le déterminisme, et
+    rassemble les empreintes. `runs` : résultats de run_queries. Renvoie (entry, solution)."""
     num = q["num"]
     qid = "q" + num
     variants = q.get("variants", [])
@@ -168,21 +104,22 @@ def process_question(conn, q, allow_multiple):
     if not raw_sqls:
         raise GenError(f"Q{num} : aucune requête SQL")
 
-    # Trouver toutes les variantes qui s'exécutent (dans l'ordre), comme le navigateur.
-    working = []   # list of (sql traduit, ncols, rows)
-    working_raw = []  # SQL d'origine (Oracle) des variantes qui s'exécutent
+    # Variantes qui s'exécutent (dans l'ordre), comme dans le navigateur.
+    working = []      # résultats de webtd-run.mjs
+    working_raw = []  # SQL d'origine (Oracle) des mêmes variantes
     errors = []
     for raw in raw_sqls:
-        try:
-            working.append(exec_oracle(conn, raw))
+        r = runs[oracle_text(raw)]
+        if "error" in r:
+            errors.append(r["error"])
+        else:
+            working.append(r)
             working_raw.append(raw)
-        except sqlite3.Error as e:
-            errors.append((raw, str(e)))
     if not working:
-        detail = "; ".join(e for _, e in errors)
-        raise GenError(f"Q{num} : aucune variante exécutable sous SQLite ({detail})")
+        raise GenError(f"Q{num} : aucune variante exécutable sous SQLite ({'; '.join(errors)})")
 
-    ref_sql, ref_ncols, ref_rows = working[0]
+    ref = working[0]
+    ref_ncols, ref_nrows = ref["ncols"], ref["nrows"]
     # Sur le SQL d'origine : la traduction peut ajouter un ORDER BY interne (parcours
     # en profondeur des requêtes hiérarchiques) qui ne rend pas la question ordonnée.
     order_sensitive = bool(RE_ORDER_BY.search(td_correction._strip_noqa(working_raw[0])))
@@ -190,37 +127,28 @@ def process_question(conn, q, allow_multiple):
     # Vérifier les annotations c:/t:.
     if q["cols"] is not None and q["cols"] != ref_ncols:
         raise GenError(f"Q{num} : c:{q['cols']} annoté, {ref_ncols} colonnes réelles")
-    if q["rows"] is not None and q["rows"] != len(ref_rows):
-        raise GenError(f"Q{num} : t:{q['rows']} annoté, {len(ref_rows)} tuples réels")
+    if q["rows"] is not None and q["rows"] != ref_nrows:
+        raise GenError(f"Q{num} : t:{q['rows']} annoté, {ref_nrows} tuples réels")
 
-    # Refuser les caractères hors BMP (tri divergent Py/JS).
-    if canon.has_astral(ref_rows):
-        raise GenError(f"Q{num} : caractère hors BMP dans le résultat")
+    # Valeurs que les empreintes ne représentent pas de façon sûre (BLOB, non-fini, hors plage).
+    for r in working:
+        if "canonError" in r:
+            raise GenError(f"Q{num} : {r['canonError']}")
 
-    # Hash de référence (strict → lève sur BLOB / non-fini / hors plage).
-    try:
-        ref_sorted = canon.hash_result(ref_ncols, ref_rows, False, strict=True)
-        ref_ordered = canon.hash_result(ref_ncols, ref_rows, True, strict=True) if order_sensitive else None
-    except canon.CanonError as e:
-        raise GenError(f"Q{num} : {e}")
+    ref_sorted = ref["hashSorted"]
+    ref_ordered = ref["hashOrdered"] if order_sensitive else None
 
     # Garde de déterminisme : PRAGMA reverse_unordered_selects doit laisser le hash trié
     # (et ordonné si pertinent) invariant.
-    conn.execute("PRAGMA reverse_unordered_selects=ON")
-    rncols, rrows = exec_query(conn, ref_sql)
-    rev_sorted = canon.hash_result(rncols, rrows, False, strict=True)
-    conn.execute("PRAGMA reverse_unordered_selects=OFF")
-    if rev_sorted != ref_sorted:
+    if ref["reverseSorted"] != ref_sorted:
         raise GenError(f"Q{num} : hash trié non déterministe (dépend de l'ordre d'insertion)")
-    if order_sensitive:
-        rev_ordered = canon.hash_result(rncols, rrows, True, strict=True)
-        if rev_ordered != ref_ordered:
-            raise GenError(f"Q{num} : ORDER BY non total (ordre ambigu sur clés non uniques)")
+    if order_sensitive and ref["reverseOrdered"] != ref_ordered:
+        raise GenError(f"Q{num} : ORDER BY non total (ordre ambigu sur clés non uniques)")
 
     # Concordance des autres variantes fonctionnelles.
     hashes_sorted = [ref_sorted]
-    for sql, ncols, rows in working[1:]:
-        h = canon.hash_result(ncols, rows, False, strict=True)
+    for r in working[1:]:
+        h = r["hashSorted"]
         if h != ref_sorted:
             if allow_multiple:
                 if h not in hashes_sorted:
@@ -236,7 +164,7 @@ def process_question(conn, q, allow_multiple):
         "num": num,
         "statement": q.get("description", ""),
         "expectedCols": ref_ncols,
-        "expectedRows": len(ref_rows),
+        "expectedRows": ref_nrows,
         "expectedLabel": expected_label(q),
         "orderSensitive": order_sensitive,
         "hashesSorted": hashes_sorted,
@@ -250,13 +178,13 @@ def process_question(conn, q, allow_multiple):
         "num": num,
         "orderSensitive": order_sensitive,
         "expectedCols": ref_ncols,
-        "expectedRows": len(ref_rows),
+        "expectedRows": ref_nrows,
         "hashesSorted": hashes_sorted,
         "hashOrdered": ref_ordered,
-        "variants": [sql for sql, _, _ in working],
+        "variants": [r["translated"] for r in working],
         # Texte Oracle d'origine des mêmes variantes : les vérificateurs le notent comme une
         # saisie d'étudiant (contrôles stricts, traduction, notation de evaluator.js).
-        "oracle": [td_correction._strip_noqa(raw).strip().rstrip(";").strip() for raw in working_raw],
+        "oracle": [oracle_text(raw) for raw in working_raw],
     }
     return entry, solution
 
@@ -300,9 +228,26 @@ def session_entry(parsed, q, data_script):
     return entry, solution
 
 
-def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, theory=None, data_script=None):
+def graded_by_result(item, theory, data_script):
+    """Vrai si la question est notée sur le résultat de ses variantes SELECT (ni cours, ni
+    LDD/LMD simulée, ni modification sans script Oracle des données)."""
+    variants = item.get("variants", [])
+    if item["num"] in theory or not any(v.get("sql", "").strip() for v in variants):
+        return False
+    if data_script is not None and session_questions.is_session_question(item):
+        return False
+    return any(is_query(v.get("sql", "")) for v in variants)
+
+
+def build_questions_json(parsed, data, meta, allow_multiple, oracle_only=None, theory=None,
+                         data_script=None, template_dir=None):
     oracle_only = oracle_only or set()
     theory = theory or set()
+    # Toutes les variantes notées sur leur résultat, exécutées en un seul appel à Node.
+    queries = [v["sql"] for section in parsed["sections"] for item in section["items"]
+               if item["type"] == "question" and graded_by_result(item, theory, data_script)
+               for v in item.get("variants", []) if is_query(v.get("sql", ""))]
+    runs = run_queries(*data, queries, template_dir)
     sections_out = []
     solutions = []
     nquestions = 0
@@ -339,7 +284,7 @@ def build_questions_json(parsed, conn, meta, allow_multiple, oracle_only=None, t
                     continue
                 # Requête Oracle non transposable : tolérée si déclarée, sinon erreur.
                 try:
-                    entry, solution = process_question(conn, item, allow_multiple)
+                    entry, solution = process_question(runs, item, allow_multiple)
                 except GenError as e:
                     if num in oracle_only:
                         items_out.append(theory_entry(
@@ -385,32 +330,6 @@ def leak_markers(parsed, solutions):
                       for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])]
 
 
-def emit_verify(verify_dir, solutions):
-    write_solutions(verify_dir, solutions)
-
-    # Fixtures de canonicalisation (cellules + résultats) avec hashes Python.
-    cells = [canon.canon_cell(decode_fixture(fx)) for fx in CANON_CELL_FIXTURES]
-    result_fixtures = [
-        {"ncols": 2, "ordered": False,
-         "rows": [[{"k": "int", "v": 1}, {"k": "real", "v": 6.25}],
-                  [{"k": "int", "v": 2}, {"k": "null"}]]},
-        {"ncols": 1, "ordered": True,
-         "rows": [[{"k": "text", "v": "B"}], [{"k": "text", "v": "A"}]]},
-        {"ncols": 1, "ordered": False, "rows": []},
-    ]
-    results = []
-    for rf in result_fixtures:
-        rows = [[decode_fixture(c) for c in row] for row in rf["rows"]]
-        results.append(canon.hash_result(rf["ncols"], rows, rf["ordered"]))
-    with open(os.path.join(verify_dir, "canon-fixtures.json"), "w", encoding="utf-8") as f:
-        json.dump({
-            "cellFixtures": CANON_CELL_FIXTURES,
-            "cells": cells,
-            "resultFixtures": result_fixtures,
-            "results": results,
-        }, f, ensure_ascii=False, indent=2)
-
-
 def main():
     ap = argparse.ArgumentParser(description="Génère un site web statique SQLite WASM pour un TD.")
     ap.add_argument("correction", metavar="CORRECTION.sql")
@@ -448,8 +367,8 @@ def main():
     if args.title:
         parsed["title"] = args.title
 
-    log(f"→ Construction de la base SQLite depuis {args.data_dir}")
-    conn, schema_sql, insert_sql = build_db(args.data_dir)
+    log(f"→ Données SQLite depuis {args.data_dir}")
+    schema_sql, insert_sql = load_data(args.data_dir)
 
     meta = {
         "td_id": args.td_id,
@@ -466,8 +385,8 @@ def main():
 
     log("→ Exécution des corrections et calcul des hashes")
     questions, solutions, nq = build_questions_json(
-        parsed, conn, meta, args.allow_multiple_hashes, oracle_only, theory, data_script)
-    conn.close()
+        parsed, (schema_sql, insert_sql), meta, args.allow_multiple_hashes, oracle_only, theory,
+        data_script, args.template_dir)
     sessions = any(item.get("session") for s in questions["sections"] for item in s["items"])
     if sessions:
         questions["database"]["oracleFile"] = "data/oracle.sql"
@@ -490,7 +409,7 @@ def main():
     emit_site(args.template_dir, args.output, questions, data_files, leak_markers(parsed, solutions), pdf_src)
 
     log(f"→ Émission du sidecar de vérification dans {verify_dir}")
-    emit_verify(verify_dir, solutions)
+    write_solutions(verify_dir, solutions)
 
     log(f"✓ OK - {nq} questions générées, site prêt dans {args.output}")
 

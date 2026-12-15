@@ -10,9 +10,9 @@ mal traduite (ex. `dateDep + duree`, qui vaut 2008 sous SQLite) y passe inaperç
 
 Ce script compare les VALEURS. Pour chaque variante SELECT de chaque corrigé :
     1. exécution sous Oracle (sqlplus, sortie CSV typée) ;
-    2. exécution sous SQLite exactement comme le générateur web (mêmes données filtrées,
-       mêmes UDF, même réécriture) ;
-    3. comparaison des empreintes canoniques (webtd_canon), triées, et ordonnées si la
+    2. exécution par le moteur JavaScript des pages (scripts/webtd-run.mjs : mêmes données
+       filtrées, mêmes contrôles stricts, même traduction, même sql.js que la page) ;
+    3. comparaison des empreintes canoniques (canon.js), triées, et ordonnées si la
        requête contient ORDER BY.
 
 Statuts par variante :
@@ -43,7 +43,6 @@ import importlib.util
 import json
 import os
 import re
-import sqlite3
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -53,8 +52,7 @@ PROJECT_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import td_correction  # noqa: E402
-import webtd_canon as canon  # noqa: E402
-from oracle_compat import hour_only  # noqa: E402
+import webtd_js  # noqa: E402
 
 
 def _load_module(name, filename):
@@ -64,7 +62,8 @@ def _load_module(name, filename):
     return module
 
 
-# Même chemin SQLite que le générateur web, et même chargement Oracle que test-sql.py.
+# Mêmes données et même détection des requêtes que le générateur web, et même chargement
+# Oracle que test-sql.py.
 gwt = _load_module("generate_web_td", "generate-web-td.py")
 test_sql = _load_module("test_sql", "test-sql.py")
 
@@ -165,10 +164,11 @@ def parse_csv_line(line):
 def oracle_value(text, quoted):
     """Convertit un champ CSV sqlplus vers la représentation du jeu SQLite :
     texte/date (entre guillemets) → str, date à minuit → 'YYYY-MM-DD',
-    vide non quoté → NULL, sinon nombre (int si entier, float sinon)."""
+    vide non quoté → NULL, sinon nombre (int si entier, float sinon). Les heures seules
+    sont réduites à HH:MM ensuite, par le moteur des pages (with_page_shape)."""
     if quoted:
         m = RE_MIDNIGHT.match(text)
-        return m.group(1) if m else hour_only(text)
+        return m.group(1) if m else text
     if text == "":
         return None
     try:
@@ -191,32 +191,35 @@ def parse_csv_block(block):
     return {"ncols": len(rows[0]) if rows else None, "rows": rows}
 
 
-# ── Exécution SQLite (chemin du générateur web) ──────────────────────────────
+# ── Exécution par le moteur des pages ────────────────────────────────────────
 
 
-def run_sqlite(conn, sql):
-    """Chemin exact du navigateur : contrôles stricts, traduction, exécution."""
-    try:
-        _, ncols, rows = gwt.exec_oracle(conn, sql)
-        return {"ncols": ncols, "rows": [list(r) for r in rows]}
-    except sqlite3.Error as e:
-        return {"error": str(e)}
+def run_web(data, sqls):
+    """Chemin exact du navigateur (engine.js) : contrôles stricts, traduction, exécution.
+    Renvoie une liste alignée de {ncols, nrows, rows, hashSorted, hashOrdered} ou {error}."""
+    return webtd_js.run(*data, [gwt.oracle_text(s) for s in sqls], rows=True)["results"]
+
+
+def with_page_shape(data, results):
+    """Met les résultats Oracle sous la forme des pages (heures seules réduites à HH:MM) et
+    calcule leurs empreintes avec canon.js. Un résultat vide garde ncols = None."""
+    ok = [r for r in results if "error" not in r]
+    shaped = webtd_js.run(*data, rowsets=[(r["ncols"] or 0, r["rows"]) for r in ok])["rowsets"]
+    for r, s in zip(ok, shaped):
+        r.update(s)
+    return results
 
 
 # ── Comparaison ──────────────────────────────────────────────────────────────
 
 
-def digest(ncols, rows, ordered=False):
-    return canon.hash_result(ncols, rows, ordered)
-
-
 def column_order_free(rows):
     """Signature insensible à l'ordre des colonnes (pour qualifier un écart entre variantes)."""
-    return sorted("\x1f".join(sorted(canon.canon_cell(c) for c in r)) for r in rows)
+    return sorted("\x1f".join(sorted(json.dumps(c) for c in r)) for r in rows)
 
 
 def compare_variant(sql, ora, lite, ordered=None):
-    """Compare un résultat Oracle et un résultat SQLite. Renvoie (statut, détail).
+    """Compare un résultat Oracle et un résultat de la page. Renvoie (statut, détail).
     ordered : comparer aussi l'ordre des lignes (par défaut : si la requête a un ORDER BY)."""
     if "error" in ora:
         return "oracle", ora["error"]
@@ -225,14 +228,15 @@ def compare_variant(sql, ora, lite, ordered=None):
             # Refus de la couche de compatibilité (contrôle strict) alors qu'Oracle accepte.
             return "divergence", f"refusée à tort par la version web : {lite['error'][:90]}"
         return "non-traduite", lite["error"]
-    ncols = ora["ncols"] if ora["ncols"] is not None else lite["ncols"]
     if ora["ncols"] is not None and ora["ncols"] != lite["ncols"]:
         return "divergence", f"colonnes : Oracle {ora['ncols']}, SQLite {lite['ncols']}"
-    if digest(ncols, ora["rows"]) != digest(ncols, lite["rows"]):
+    # Résultat vide sous Oracle (sqlplus n'affiche alors pas d'en-tête) : identique si vide aussi.
+    same = lite["nrows"] == 0 if ora["ncols"] is None else ora["hashSorted"] == lite["hashSorted"]
+    if not same:
         return "divergence", (f"Oracle {shape(ora)} {preview(ora['rows'])} | "
                               f"SQLite {shape(lite)} {preview(lite['rows'])}")
     if (gwt.RE_ORDER_BY.search(sql) if ordered is None else ordered) and \
-            digest(ncols, ora["rows"], True) != digest(ncols, lite["rows"], True):
+            ora["ncols"] is not None and ora["hashOrdered"] != lite["hashOrdered"]:
         first = next(i for i, (a, b) in enumerate(zip(ora["rows"], lite["rows"])) if a != b)
         window = f"à partir de la ligne {first + 1} : Oracle {preview(ora['rows'][first:])} | " \
                  f"SQLite {preview(lite['rows'][first:])}"
@@ -331,7 +335,7 @@ def main():
         if str(data_dir) != last_data:
             engine.load_schema(data_dir)
             last_data = str(data_dir)
-        conn, _, _ = gwt.build_db(str(data_dir))
+        data = gwt.load_data(str(data_dir))
         theory = load_manifest(correction.parent)
         parsed = td_correction.parse_sql(str(correction))
 
@@ -345,15 +349,15 @@ def main():
                     if gwt.is_query(v.get("sql", "")):
                         items.append((q["num"], v.get("label") or "", v["sql"]))
         if not items:
-            conn.close()
             continue
 
         print(f"\n=== {td_id} ({correction.name}) : {len(items)} variantes ===\n")
-        oracle_results = run_oracle_batch(engine, [td_correction._strip_noqa(s) for _, _, s in items])
+        oracle_results = with_page_shape(
+            data, run_oracle_batch(engine, [td_correction._strip_noqa(s) for _, _, s in items]))
+        web_results = run_web(data, [s for _, _, s in items])
 
         by_question = {}
-        for (num, label, sql), ora in zip(items, oracle_results):
-            lite = run_sqlite(conn, sql)
+        for (num, label, sql), ora, lite in zip(items, oracle_results, web_results):
             status, detail = compare_variant(sql, ora, lite)
             key = f"{td_id} Q{num}"
             if status in ERROR_STATUSES and key in known:
@@ -381,7 +385,7 @@ def main():
         # Variantes d'une même question non équivalentes sous Oracle.
         for num, variants in by_question.items():
             ok = [(lbl, o) for lbl, o, _, _ in variants if "error" not in o]
-            hashes = {digest(o["ncols"] or 0, o["rows"]) for _, o in ok}
+            hashes = {(o["ncols"], o["hashSorted"]) for _, o in ok}
             if len(hashes) > 1:
                 same = len({json.dumps(column_order_free(o["rows"])) for _, o in ok}) == 1
                 why = "ordre des colonnes différent" if same else "résultats différents"
@@ -389,7 +393,6 @@ def main():
                 msg = f"{td_id} Q{num} : variantes non équivalentes sous Oracle ({why} ; {labels})"
                 print(f"  {YELLOW}!{NC} Q{num} - variantes non équivalentes sous Oracle ({why})")
                 warnings.append(msg)
-        conn.close()
 
     # Sondes : spécification exécutable de la couche de compatibilité.
     if os.path.exists(args.probes) and args.td in ("", "probes"):
@@ -400,11 +403,12 @@ def main():
         for db, items in by_db.items():
             data_dir = PROJECT_DIR / "docs" / "shared" / "data" / db
             engine.load_schema(data_dir)
-            conn, _, _ = gwt.build_db(str(data_dir))
+            data = gwt.load_data(str(data_dir))
             print(f"\n=== sondes {db} : {len(items)} ===\n")
-            results = run_oracle_batch(engine, [p["sql"] for p in items], [p.get("nls") for p in items])
-            for probe, ora in zip(items, results):
-                lite = run_sqlite(conn, probe["sql"])
+            results = with_page_shape(data, run_oracle_batch(
+                engine, [p["sql"] for p in items], [p.get("nls") for p in items]))
+            web_results = run_web(data, [p["sql"] for p in items])
+            for probe, ora, lite in zip(items, results, web_results):
                 status, detail = compare_probe(probe["sql"], ora, lite, probe.get("ordered"))
                 key = f"probe {probe['id']}"
                 if status in ERROR_STATUSES and key in known:
@@ -423,7 +427,6 @@ def main():
                     warnings.append(f"sonde {probe['id']} - {detail}")
                 elif args.verbose:
                     print(f"  {GREEN}✓{NC} {probe['id']} - {detail}")
-            conn.close()
 
     for key in sorted(set(known) - known_seen):
         if not args.td or args.td in key:
