@@ -61,6 +61,10 @@ await engine.initEngine(database, { spawn, limit: 700 });
 check("schéma", engine.getSchema().columns.Vol, ["numVol", "villeDep"]);
 check("requête", (await engine.runQuery(COUNT)).rows, [[2]]);
 check("erreur Oracle", !!(await engine.runQuery("SELECT x FROM Vol")).error);
+// DROP … IF EXISTS d'un nom préfixé d'un schéma : rien sous Oracle (main.Vol ne supprime pas Vol).
+for (const drop of ["DROP TABLE IF EXISTS main.Vol", "DROP VIEW IF EXISTS main.Vol", 'DROP TABLE IF EXISTS "App"."Tq"']) {
+  check(`schéma : ${drop}`, (await engine.runQuery(`${drop}; ${COUNT}`)).rows, [[2]]);
+}
 // En-têtes d'Oracle (relevés sous Oracle 23ai), pas ceux du SQL traduit (ORA_NVL, ORA_ADD, LEVEL_).
 check("en-têtes d'Oracle", (await engine.runQuery("SELECT NVL(villeDep, 'x'), numVol + 1, v.numVol, villeDep ville, v.* FROM Vol v;")).cols,
   ["NVL(VILLEDEP,'X')", "NUMVOL+1", "NUMVOL", "VILLE", "NUMVOL", "VILLEDEP"]);

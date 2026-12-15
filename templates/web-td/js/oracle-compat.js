@@ -1101,6 +1101,7 @@ class Checker extends Rewriter {
   // n'en connaît pas le nom. Comme Oracle pour un schéma inexistant : ORA-01918 pour l'objet
   // que crée un CREATE TABLE / VIEW / INDEX, ORA-00942 avec le nom complet partout ailleurs.
   schemaPrefix() {
+    this.dropped = new Set();   // jetons du nom d'un DROP … IF EXISTS S.T, hors contrôle de casse
     const t = this.t;
     const n = t.length;
     const up = (m) => (m >= 0 && m < n && t[m][0] === "id" ? t[m][1].toUpperCase() : "");
@@ -1136,8 +1137,11 @@ class Checker extends Rewriter {
       const ifMissing = up(k + 1) === "IF" && up(k + 2) === "NOT" && up(k + 3) === "EXISTS";
       const creates = up(start) === "CREATE" && m === k + 1 + (ifMissing ? 3 : 0) &&
         ["TABLE", "VIEW", "INDEX"].includes(up(k));
-      // DROP … IF EXISTS S.T : rien à supprimer, Oracle ne dit rien.
-      if (up(start) === "DROP" && before === "EXISTS" && up(m - 2) === "IF") continue;
+      // DROP … IF EXISTS S.T : rien à supprimer, Oracle ne dit rien (voir rewriteDropPrefixed).
+      if (up(start) === "DROP" && before === "EXISTS" && up(m - 2) === "IF") {
+        this.dropped.add(m).add(m + 2);
+        continue;
+      }
       const relation = (BEFORE.has(before) && !(before === "FROM" && frame.call)) ||
         (op(m - 1, ",") && frame.clause === "from") ||
         (before === "ON" && up(start) === "CREATE" && up(k) === "INDEX");
@@ -1157,7 +1161,7 @@ class Checker extends Rewriter {
     const unknown = [];
     for (let m = 0; m < this.t.length; m++) {
       const [kind, text] = this.t[m];
-      if (kind === "qid" && text.startsWith('"') && text.length >= 2) {
+      if (kind === "qid" && text.startsWith('"') && text.length >= 2 && !this.dropped.has(m)) {
         const inner = text.slice(1, -1);
         if (inner !== inner.toUpperCase()) {
           if (names === null) names = this.quotedNames();
@@ -1469,7 +1473,28 @@ export function rewriteOracleSyntax(sql) {
 
 export function translateOracle(sql) {
   return rewriteOracleSyntax(rewriteHierarchical(rewriteQuantifiers(rewriteScalarSubqueries(
-    rewriteQueryMembers(sql)))));
+    rewriteQueryMembers(rewriteDropPrefixed(sql))))));
+}
+
+// DROP TABLE|VIEW IF EXISTS S.T : la page n'a pas d'autre schéma, Oracle ne fait rien. Le nom
+// devient un seul identifiant, absent de la base : SQLite ne fait rien non plus (sans cela,
+// main.T supprimerait T, main étant le schéma de SQLite).
+function rewriteDropPrefixed(sql) {
+  const r = new Rewriter(sql);
+  const t = r.t;
+  const up = (m) => (m < t.length && t[m][0] === "id" ? t[m][1].toUpperCase() : "");
+  const isName = (m) => m < t.length && (t[m][0] === "id" || t[m][0] === "qid");
+  const inner = (s) => (s.startsWith('"') ? s.slice(1, -1) : s.toUpperCase());
+  let out = "";
+  let last = 0;
+  for (let m = 0; m < t.length; m++) {
+    if (up(m) !== "DROP" || !(m === 0 || r.isOp(m - 1, ";")) || !["TABLE", "VIEW"].includes(up(m + 1)) ||
+        up(m + 2) !== "IF" || up(m + 3) !== "EXISTS" || !isName(m + 4) || !r.isOp(m + 5, ".") ||
+        !isName(m + 6)) continue;
+    out += `${sql.slice(last, t[m + 4][2])}"${inner(t[m + 4][1])}.${inner(t[m + 6][1])}"`;
+    last = t[m + 6][3];
+  }
+  return out + sql.slice(last);
 }
 
 // ── Sous-requêtes scalaires : ORA-01427 ──────────────────────────────────────

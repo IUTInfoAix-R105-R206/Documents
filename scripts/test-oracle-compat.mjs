@@ -187,6 +187,7 @@ const CHECKS = [
   ["CREATE VIEW IF NOT EXISTS app.V AS SELECT nomPil FROM Pilote", "ORA-01917: user or role 'APP' does not exist"],
   ["CREATE GLOBAL TEMPORARY TABLE app.T2 (n INTEGER)", "ORA-01918: user 'APP' does not exist"],
   ["DELETE app.Pilote WHERE numPil = 1", "ORA-00942: table or view \"APP\".\"PILOTE\" does not exist"],
+  ["DROP TABLE IF EXISTS \"App\".\"Tq\"", null],
   ["SELECT P.nomPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil", null],
   ["SELECT P.nomPil FROM Pilote P WHERE P.numPil IN (SELECT V.numPil FROM Vol V)", null],
   ["SELECT EXTRACT(YEAR FROM V.heureDep) FROM Vol V", null],
