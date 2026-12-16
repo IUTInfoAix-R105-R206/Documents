@@ -199,12 +199,6 @@
    "famille": "F18 autres",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "7d3dcf0ff7ec": {
-   "td": "r2.06/td3",
-   "q": "q2",
-   "famille": "F8 USING/NATURAL qualifiés",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "ed52865850df": {
    "td": "r2.06/td3",
    "q": "q23",
@@ -253,18 +247,6 @@
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
    "ecart": "codes"
   },
-  "64bdb682317c": {
-   "td": "r2.06/td4",
-   "q": "q19",
-   "famille": "F8 USING/NATURAL qualifiés",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "69ea22d153f0": {
-   "td": "r2.06/td4",
-   "q": "q19",
-   "famille": "F8 USING/NATURAL qualifiés",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "39f395306701": {
    "td": "r2.06/td4",
    "q": "q21",
@@ -306,12 +288,6 @@
    "q": "q6",
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "7be74a1e38ff": {
-   "td": "r2.06/td6",
-   "q": "q1",
-   "famille": "F8 USING/NATURAL qualifiés",
-   "ecart": "session acceptée par la page/résultat"
   },
   "283d0a0eadc1": {
    "td": "r2.06/td6",
@@ -360,12 +336,6 @@
    "q": "q15",
    "famille": "F15 dictionnaire : erreurs masquées par « non simulées », TAB, s",
    "ecart": "session codes"
-  },
-  "234039e31b31": {
-   "td": "r2.06/td6",
-   "q": "q16",
-   "famille": "F8 USING/NATURAL qualifiés",
-   "ecart": "session acceptée par la page"
   },
   "4a9f6ab1e3f6": {
    "td": "r2.06/td6",
