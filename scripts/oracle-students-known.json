@@ -67,12 +67,6 @@
    "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "31be7af41829": {
-   "td": "r2.06/td1",
-   "q": "q8",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "codes"
-  },
   "fd659820e502": {
    "td": "r2.06/td1",
    "q": "q8",
@@ -83,12 +77,6 @@
    "td": "r2.06/td2",
    "q": "q1",
    "famille": "F10 jointure sans ON, ==, (+)",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "1123ce28bfb6": {
-   "td": "r2.06/td2",
-   "q": "q16",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
   "3363dd9fca91": {
@@ -241,28 +229,10 @@
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "2947744f73c9": {
-   "td": "r2.06/td3",
-   "q": "q11",
-   "famille": "F18 autres",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "5aa6329bd70c": {
-   "td": "r2.06/td3",
-   "q": "q11",
-   "famille": "F7 ORDER BY dans une sous-requête",
-   "ecart": "codes"
-  },
   "1c061783897c": {
    "td": "r2.06/td3",
    "q": "q13",
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "4417f79bef75": {
-   "td": "r2.06/td3",
-   "q": "q15",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
    "ecart": "codes"
   },
   "448bb07802cd": {
@@ -325,28 +295,10 @@
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "ea400294c332": {
-   "td": "r2.06/td3",
-   "q": "q26",
-   "famille": "F6 clauses dans le désordre (WHERE après CONNECT BY, ORDER BY a",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "3bc1f791b20e": {
    "td": "r2.06/td3",
    "q": "q3",
    "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "a6221ae501d4": {
-   "td": "r2.06/td3",
-   "q": "q4",
-   "famille": "F7 ORDER BY dans une sous-requête",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "eb7d8cd1f73c": {
-   "td": "r2.06/td3",
-   "q": "q5",
-   "famille": "F7 ORDER BY dans une sous-requête",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
   "1cca8c15050c": {

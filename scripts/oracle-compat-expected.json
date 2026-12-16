@@ -1078,7 +1078,7 @@
   null,
   null,
   null,
-  null,
+  "ORA-00907: missing right parenthesis - Oracle n'admet pas ORDER BY dans une requête entre parenthèses, sauf une table dérivée du FROM ou un WITH, ou suivi de FETCH FIRST : l'ordre des lignes d'une sous-requête n'a pas de sens, retirez-le (triez la requête englobante).",
   null,
   null,
   null,
