@@ -73,12 +73,13 @@ def is_query(sql):
     return bool(RE_QUERY_START.match(oracle_text(sql)))
 
 
-def run_queries(schema_sql, insert_sql, sqls, template_dir=None):
+def run_queries(schema_sql, insert_sql, sqls, template_dir=None, oracle=None):
     """Exécute les variantes avec le moteur des pages (webtd-run.mjs), en un appel :
     dict texte Oracle → résultat (forme, empreintes, garde de déterminisme) ou {error}."""
     texts = sorted({oracle_text(s) for s in sqls})
     try:
-        out = webtd_js.run(schema_sql, insert_sql, texts, reverse=True, web_root=template_dir)
+        out = webtd_js.run(schema_sql, insert_sql, texts, reverse=True, web_root=template_dir,
+                           oracle=oracle)
     except webtd_js.RunnerError as e:
         raise GenError(str(e))
     return dict(zip(texts, out["results"]))
@@ -169,7 +170,10 @@ def process_question(runs, q, allow_multiple):
         "expectedRows": ref_nrows,
         "hashesSorted": hashes_sorted,
         "hashOrdered": ref_ordered,
-        "variants": [r["translated"] for r in working],
+        # SQL exécuté par la page : traduit d'Oracle, ou le texte Oracle lui-même pour un script lu
+        # par la session simulée (LDD : translated vaut null).
+        "variants": [r["translated"] if r["translated"] is not None else oracle_text(raw)
+                     for r, raw in zip(working, working_raw)],
         # Texte Oracle d'origine des mêmes variantes : les vérificateurs le notent comme une
         # saisie d'étudiant (contrôles stricts, traduction, notation de evaluator.js).
         "oracle": [oracle_text(raw) for raw in working_raw],
@@ -240,7 +244,7 @@ def build_questions_json(parsed, data, meta, allow_multiple, oracle_only=None, t
     queries = [v["sql"] for section in parsed["sections"] for item in section["items"]
                if item["type"] == "question" and graded_by_result(item, theory, sessions)
                for v in item.get("variants", []) if is_query(v.get("sql", ""))]
-    runs = run_queries(*data, queries, template_dir)
+    runs = run_queries(*data, queries, template_dir, data_script)
     sections_out = []
     solutions = []
     nquestions = 0
@@ -320,7 +324,8 @@ def leak_markers(parsed, solutions):
                for v in item.get("variants", []) if v.get("sql")]
     return markers + [(sol["id"], text)
                       for sol in solutions
-                      for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])]
+                      for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])
+                      if text]
 
 
 def main():
@@ -373,15 +378,21 @@ def main():
     oracle_only = set(str(x) for x in manifest.get("oracleOnlyQuestions", []))
     theory = set(str(x) for x in manifest.get("theoryQuestions", []))
 
+    # Script Oracle des données : obligatoire, la page y lit le LDD saisi (session simulée) ; sans
+    # lui, un CREATE TABLE passerait par SQLite, sans les contrôles d'Oracle.
     oracle_path = os.path.join(args.data_dir, "oracle.sql")
-    data_script = open(oracle_path, encoding="utf-8").read() if os.path.exists(oracle_path) else None
+    if not os.path.exists(oracle_path):
+        raise GenError(f"{oracle_path} absent : une page SQL lit le LDD dans la session simulée, "
+                       "partie de ce script (voir scripts/sqlite_compat.py)")
+    data_script = open(oracle_path, encoding="utf-8").read()
 
     log("→ Exécution des corrections et calcul des hashes")
     questions, solutions, nq = build_questions_json(
         parsed, (schema_sql, insert_sql), meta, args.allow_multiple_hashes, oracle_only, theory,
         data_script, args.template_dir)
-    sessions = any(item.get("session") for s in questions["sections"] for item in s["items"])
-    if sessions:
+    # Script Oracle des données : point de départ des questions LDD/LMD et du LDD saisi dans
+    # une requête (la page le fait lire par la session simulée).
+    if data_script is not None:
         questions["database"]["oracleFile"] = "data/oracle.sql"
 
     pdf_src = None
@@ -396,7 +407,7 @@ def main():
     # Données SQLite-propres (filtrées) ; script Oracle : point de départ des questions
     # LDD/LMD, à charger tel quel sous Oracle par les étudiants.
     data_files = {"schema.sql": schema_sql, "insert.sql": insert_sql}
-    if sessions:
+    if data_script is not None:
         data_files["oracle.sql"] = data_script
     log(f"→ Émission du site dans {args.output}, puis audit anti-fuite")
     emit_site(args.template_dir, args.output, questions, data_files, leak_markers(parsed, solutions), pdf_src)

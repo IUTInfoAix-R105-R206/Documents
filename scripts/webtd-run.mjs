@@ -58,9 +58,11 @@ for await (const c of process.stdin) chunks.push(c);
 const job = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 
 // engine.js lit les données par fetch, comme dans la page.
-const files = { schema: job.schema, insert: job.insert || "" };
+const files = { schema: job.schema, insert: job.insert || "", oracle: job.oracle };
 globalThis.fetch = async (name) => ({ text: async () => files[name] });
 await engine.initEngine("schema", "insert", SQL);
+// Script Oracle des données : la page le charge aussi (oracleFile), et y lit le LDD saisi.
+if (typeof job.oracle === "string") await engine.initSession("oracle");
 const algebra = job.mode === "algebra";
 
 // Catalogue des relations : celui du moteur, sans la table DUAL qu'il ajoute pour Oracle
@@ -108,7 +110,19 @@ for (const text of job.queries || []) {
   out.hashSorted = await hashResult(ncols, r.rows, false);
   out.hashOrdered = await hashResult(ncols, r.rows, true);
   if (job.reverse) {
-    const rev = runReversed(out.translated);
+    // translated vaut null pour un script lu par la session (LDD) : rejoué par elle. Une erreur
+    // de ce rejeu (résultat qui dépend de l'ordre des lignes) rend la variante fausse.
+    let rev;
+    if (out.translated === null) {
+      const replay = engine.runDdlReversed(p.sql);
+      if (replay.error) {
+        results.push({ error: `${replay.error} (garde de déterminisme : même script, lignes non ordonnées à l'envers)` });
+        continue;
+      }
+      rev = replay.rows;
+    } else {
+      rev = runReversed(out.translated);
+    }
     out.reverseSorted = await hashResult(ncols, rev, false);
     out.reverseOrdered = await hashResult(ncols, rev, true);
   }

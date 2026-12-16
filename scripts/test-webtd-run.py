@@ -196,5 +196,51 @@ check(S["7"]["mode"] == "result" and S["7"]["result"]["expectedCols"] == 1 and S
 check(S["2"]["statements"] == ["ALTER TABLE P ADD CONSTRAINT ck_prix CHECK (prix > 5)"],
       f"instructions du corrigé pour l'audit anti-fuite : {S['2']['statements']}")
 
+# LDD dans un corrigé : avec le script Oracle des données (data/oracle.sql), le générateur le
+# fait lire par la session simulée, comme la page ; sans lui, par le chemin des requêtes.
+ORACLE = ("CREATE TABLE T (a NUMBER(4) PRIMARY KEY, b NUMBER(4), h DATE);\n"
+          "INSERT INTO T VALUES (1, 10, NULL);\nINSERT INTO T VALUES (2, 10, NULL);\nCOMMIT;")
+LDD = ["CREATE TABLE Z (a);\nSELECT 1 FROM DUAL",
+       "CREATE VIEW V AS SELECT a FROM T;\nSELECT COUNT(*) FROM V"]
+with_session = webtd_js.run(SCHEMA, INSERT, LDD, rows=True, oracle=ORACLE)["results"]
+check(with_session[0].get("error", "").startswith("ORA-02263"),
+      f"générateur : colonne sans type refusée par la session : {with_session[0]}")
+check(with_session[1].get("rows") == [[2]], f"générateur : vue lue dans la session : {with_session[1]}")
+# Garde de déterminisme (reverse) : le script est rejoué par la session, lignes à l'envers.
+rev = webtd_js.run(SCHEMA, INSERT, ["CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V",
+                                    "CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V ORDER BY a"],
+                   reverse=True, oracle=ORACLE)["results"]
+check(rev[0].get("hashSorted") == rev[0].get("reverseSorted")
+      and rev[0].get("hashOrdered") != rev[0].get("reverseOrdered"),
+      f"générateur : garde de déterminisme rejouée par la session : {rev[0]}")
+check(rev[1].get("hashOrdered") == rev[1].get("reverseOrdered"), f"générateur : ORDER BY stable par la session : {rev[1]}")
+# Une erreur du rejeu à l'envers n'est pas effacée : le résultat de la variante est une erreur.
+flaky = webtd_js.run(SCHEMA, INSERT, [
+    "CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V WHERE (SELECT CASE WHEN a = 1 THEN 0 "
+    "ELSE TO_NUMBER('bad') END FROM T FETCH FIRST 1 ROW ONLY) = 1"], reverse=True, oracle=ORACLE)["results"]
+check("ORA-01722" in flaky[0].get("error", ""), f"générateur : erreur du rejeu à l'envers remontée : {flaky[0]}")
+# Générateur complet (generate-web-td.py), jusqu'à l'émission du site et l'audit anti-fuite : un
+# corrigé qui contient du LDD, lu par la session (translated: null).
+import subprocess, tempfile  # noqa: E401,E402
+with tempfile.TemporaryDirectory() as tmp:
+    data = os.path.join(tmp, "data")
+    os.makedirs(data)
+    for name, text in (("schema.sql", SCHEMA), ("insert.sql", INSERT), ("oracle.sql", ORACLE)):
+        open(os.path.join(data, name), "w", encoding="utf-8").write(text)
+    corr = os.path.join(tmp, "td-correction.sql")
+    open(corr, "w", encoding="utf-8").write(
+        "-- @title Essai\n\n-- @section S\n\n-- Q1 - c:1, t:2\n-- Les valeurs de a, par une vue.\nPROMPT \"Q1\";\n\n"
+        "SELECT a FROM T;\nCREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V ORDER BY a;\n")
+    proc = subprocess.run([sys.executable, os.path.join(HERE, "generate-web-td.py"), corr, "--data-dir", data,
+                           "--output", os.path.join(tmp, "site"), "--td-id", "essai", "--td-label", "Essai",
+                           "--verify-out", os.path.join(tmp, "verify")], capture_output=True, text=True)
+    check(proc.returncode == 0, f"générateur complet, corrigé avec LDD : {proc.stderr[-1500:]}")
+    if proc.returncode == 0:
+        import json  # noqa: E402
+        sol = json.load(open(os.path.join(tmp, "verify", "solutions.json"), encoding="utf-8"))["solutions"][0]
+        check(all(isinstance(v, str) and v for v in sol["variants"]), f"variantes du sidecar : {sol['variants']}")
+without = webtd_js.run(SCHEMA, INSERT, LDD[1:], rows=True)["results"]
+check(without[0].get("rows") == [[3]], f"générateur sans oracle.sql : base de la page : {without[0]}")
+
 print(f"{GREEN if ko == 0 else RED}{ok}/{ok + ko} OK{NC} - exécution des corrigés par le moteur des pages.")
 sys.exit(0 if ko == 0 else 1)

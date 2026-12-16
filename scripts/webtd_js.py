@@ -19,16 +19,18 @@ class RunnerError(RuntimeError):
 
 
 def run(schema, insert, queries=(), *, mode="sql", rowsets=(), reverse=False, rows=False,
-        web_root=None):
+        web_root=None, oracle=None):
     """Exécute `queries` (syntaxe Oracle, ou algèbre relationnelle si mode="algebra") sur une
     base créée depuis `schema` et `insert`, en un seul appel à Node. Renvoie
-    {"results": [...], "rowsets": [...]}, plus "catalog" en algèbre : voir webtd-run.mjs."""
+    {"results": [...], "rowsets": [...]}, plus "catalog" en algèbre : voir webtd-run.mjs.
+    `oracle` : script Oracle des données (data/oracle.sql) ; comme dans la page, une requête qui
+    contient du LDD est alors lue par la session simulée."""
     cmd = [os.environ.get("NODE", "node"), str(RUNNER)]
     if web_root:
         cmd += ["--web-root", str(web_root)]
     job = {"schema": schema, "insert": insert, "mode": mode, "queries": list(queries),
            "rowsets": [{"ncols": n, "rows": r} for n, r in rowsets],
-           "reverse": reverse, "rows": rows}
+           "reverse": reverse, "rows": rows, "oracle": oracle}
     try:
         proc = subprocess.run(cmd, input=json.dumps(job, ensure_ascii=False),
                               capture_output=True, text=True, encoding="utf-8")

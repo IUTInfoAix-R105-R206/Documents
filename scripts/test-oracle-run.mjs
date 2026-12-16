@@ -57,10 +57,12 @@ const code = (error) => /^(ORA-\d+)/.exec(error ?? "")?.[1] ?? null;
 const { cases } = JSON.parse(readFileSync(join(ROOT, "scripts/oracle-run-expected.json"), "utf8"));
 for (const db of [...new Set(cases.map((c) => c.db))]) {
   const [schema, insert] = pageData(db);
-  const files = { schema, insert };
+  const oracleData = readFileSync(join(ROOT, "docs/shared/data", db, "oracle.sql"), "utf8");
+  // Comme la page : le script Oracle des données sert au LDD saisi dans une requête.
+  const files = { schema, insert, oracle: oracleData };
   globalThis.fetch = async (name) => ({ text: async () => files[name] });
   await engine.initEngine("schema", "insert", SQL);
-  const oracleData = readFileSync(join(ROOT, "docs/shared/data", db, "oracle.sql"), "utf8");
+  await engine.initSession("oracle");
 
   for (const c of cases.filter((x) => x.db === db)) {
     const page = engine.runQuery(c.sql);
