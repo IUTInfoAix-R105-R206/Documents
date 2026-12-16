@@ -58,9 +58,11 @@ for await (const c of process.stdin) chunks.push(c);
 const job = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 
 // engine.js lit les données par fetch, comme dans la page.
-const files = { schema: job.schema, insert: job.insert || "" };
+const files = { schema: job.schema, insert: job.insert || "", oracle: job.oracle };
 globalThis.fetch = async (name) => ({ text: async () => files[name] });
 await engine.initEngine("schema", "insert", SQL);
+// Script Oracle des données : la page le charge aussi (oracleFile), et y lit le LDD saisi.
+if (typeof job.oracle === "string") await engine.initSession("oracle");
 const algebra = job.mode === "algebra";
 
 // Catalogue des relations : celui du moteur, sans la table DUAL qu'il ajoute pour Oracle

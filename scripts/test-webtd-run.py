@@ -196,5 +196,18 @@ check(S["7"]["mode"] == "result" and S["7"]["result"]["expectedCols"] == 1 and S
 check(S["2"]["statements"] == ["ALTER TABLE P ADD CONSTRAINT ck_prix CHECK (prix > 5)"],
       f"instructions du corrigé pour l'audit anti-fuite : {S['2']['statements']}")
 
+# LDD dans un corrigé : avec le script Oracle des données (data/oracle.sql), le générateur le
+# fait lire par la session simulée, comme la page ; sans lui, par le chemin des requêtes.
+ORACLE = ("CREATE TABLE T (a NUMBER(4) PRIMARY KEY, b NUMBER(4), h DATE);\n"
+          "INSERT INTO T VALUES (1, 10, NULL);\nINSERT INTO T VALUES (2, 10, NULL);\nCOMMIT;")
+LDD = ["CREATE TABLE Z (a);\nSELECT 1 FROM DUAL",
+       "CREATE VIEW V AS SELECT a FROM T;\nSELECT COUNT(*) FROM V"]
+with_session = webtd_js.run(SCHEMA, INSERT, LDD, rows=True, oracle=ORACLE)["results"]
+check(with_session[0].get("error", "").startswith("ORA-02263"),
+      f"générateur : colonne sans type refusée par la session : {with_session[0]}")
+check(with_session[1].get("rows") == [[2]], f"générateur : vue lue dans la session : {with_session[1]}")
+without = webtd_js.run(SCHEMA, INSERT, LDD[1:], rows=True)["results"]
+check(without[0].get("rows") == [[3]], f"générateur sans oracle.sql : base de la page : {without[0]}")
+
 print(f"{GREEN if ko == 0 else RED}{ok}/{ok + ko} OK{NC} - exécution des corrigés par le moteur des pages.")
 sys.exit(0 if ko == 0 else 1)

@@ -75,5 +75,32 @@ check("base neuve à chaque exécution", !r.error && r.rows[0][0] === 2, r);
 r = runDdlScript(SQL, DATA, "CREATE VIEW V AS SELECT * FROM Pilote;\nSELECT nomPil FROM V ORDER BY 1", (v) => `<${v}>`);
 check("map", JSON.stringify(r.rows) === '[["<LETHANH>"],["<MIRANDA>"]]', r);
 
+// Garde-fous (execute.js) : une interruption garde son drapeau, et la limite de lignes vaut pour
+// tout le script, comme sur le chemin des requêtes.
+const recursive = (n) => `WITH r(n) AS (SELECT 1 FROM DUAL UNION ALL SELECT n + 1 FROM r WHERE n < ${n}) SELECT n FROM r`;
+r = run(`CREATE TABLE T (a NUMBER);\n${recursive(100001)}`);
+check("interruption signalée", r.interrupted === true && /interrompue/.test(r.error ?? ""), { ...r, rows: undefined });
+r = run(`CREATE TABLE T (a NUMBER);\n${recursive(60000)};\n${recursive(60000)}`);
+check("limite cumulée sur le script", r.interrupted === true, { ...r, rows: r.rows?.length });
+
+// engine.js : une page ouverte sans script Oracle (initEngine seul) n'hérite pas de celui de la
+// page précédente, dans le même exécutant.
+{
+  const engine = await import("../templates/web-td/js/engine.js");
+  const files = {
+    schema: "CREATE TABLE Pilote (numPil INTEGER PRIMARY KEY, nomPil TEXT);",
+    insert: "INSERT INTO Pilote VALUES (1, 'A'); INSERT INTO Pilote VALUES (2, 'B'); INSERT INTO Pilote VALUES (3, 'C');",
+    oracle: DATA,
+  };
+  globalThis.fetch = async (name) => ({ text: async () => files[name] });
+  await engine.initEngine("schema", "insert", SQL);
+  await engine.initSession("oracle");
+  r = engine.runQuery("CREATE VIEW V AS SELECT * FROM Pilote;\nSELECT COUNT(*) FROM V");
+  check("page avec oracle.sql : session", !r.error && r.rows[0][0] === 2, r);
+  await engine.initEngine("schema", "insert", SQL);
+  r = engine.runQuery("CREATE VIEW V AS SELECT * FROM Pilote;\nSELECT COUNT(*) FROM V");
+  check("page suivante sans oracle.sql : sa propre base", !r.error && r.rows[0][0] === 3, r);
+}
+
 console.log(`${fail ? "\x1b[31m" : "\x1b[32m"}${pass}/${pass + fail} OK\x1b[0m - LDD des pages par la session`);
 process.exit(fail ? 1 : 0);

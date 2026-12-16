@@ -32,6 +32,7 @@ export async function initEngine(schemaUrl, insertUrl, loaded = null) {
   if (insert.trim()) db.run(insert);
   snapshot = db.export();
   schemaCache = null;
+  oracleScript = null; // initSession le donne, s'il y en a un, pour cette base-ci
   db.close();
 }
 

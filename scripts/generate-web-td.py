@@ -73,12 +73,13 @@ def is_query(sql):
     return bool(RE_QUERY_START.match(oracle_text(sql)))
 
 
-def run_queries(schema_sql, insert_sql, sqls, template_dir=None):
+def run_queries(schema_sql, insert_sql, sqls, template_dir=None, oracle=None):
     """Exécute les variantes avec le moteur des pages (webtd-run.mjs), en un appel :
     dict texte Oracle → résultat (forme, empreintes, garde de déterminisme) ou {error}."""
     texts = sorted({oracle_text(s) for s in sqls})
     try:
-        out = webtd_js.run(schema_sql, insert_sql, texts, reverse=True, web_root=template_dir)
+        out = webtd_js.run(schema_sql, insert_sql, texts, reverse=True, web_root=template_dir,
+                           oracle=oracle)
     except webtd_js.RunnerError as e:
         raise GenError(str(e))
     return dict(zip(texts, out["results"]))
@@ -240,7 +241,7 @@ def build_questions_json(parsed, data, meta, allow_multiple, oracle_only=None, t
     queries = [v["sql"] for section in parsed["sections"] for item in section["items"]
                if item["type"] == "question" and graded_by_result(item, theory, sessions)
                for v in item.get("variants", []) if is_query(v.get("sql", ""))]
-    runs = run_queries(*data, queries, template_dir)
+    runs = run_queries(*data, queries, template_dir, data_script)
     sections_out = []
     solutions = []
     nquestions = 0

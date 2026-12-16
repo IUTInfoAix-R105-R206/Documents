@@ -10,6 +10,7 @@
 
 import { Session, splitScript } from "./oracle-session.js";
 import { sha256Hex } from "./canon.js";
+import { MAX_ROWS, MAX_MS, Interrupted } from "./execute.js";
 
 // Mêmes expressions que RE_QUERY et RE_VIEW_DDL de scripts/session-expect.mjs.
 const RE_QUERY = /^\s*\(*\s*(?:SELECT|WITH)\b/i;
@@ -33,16 +34,25 @@ export function hasDdl(script) {
 }
 
 // Exécute un script de page qui contient du LDD dans une session neuve, partie des données
-// d'origine (dataScript : data/oracle.sql). Rendu comme runQuery : { error } de la première
-// instruction refusée, sinon { cols, rows } de la dernière instruction si c'est une requête
-// (rien après du LDD ou du LMD), chaque cellule passée par map.
+// d'origine (dataScript : data/oracle.sql). Rendu comme runQuery : { error, interrupted? } de la
+// première instruction refusée, qui arrête le script, sinon { cols, rows } de la dernière
+// instruction si c'est une requête (rien après du LDD ou du LMD), chaque cellule passée par map.
+// Les garde-fous d'execute.js valent pour tout le script, comme sur le chemin des requêtes :
+// MAX_ROWS lignes et MAX_MS millisecondes au total.
 export function runDdlScript(SQL, dataScript, script, map = (v) => v) {
   const session = startSession(SQL, dataScript, []);
   try {
-    const steps = session.run(script);
-    const failed = steps.find((s) => s.error);
-    if (failed) return { error: failed.error };
-    const last = steps[steps.length - 1];
+    const started = Date.now();
+    let produced = 0;
+    let last = null;
+    for (const statement of splitScript(script)) {
+      last = session.execute(statement);
+      if (last.error) return { error: last.error, ...(last.interrupted && { interrupted: true }) };
+      produced += last.rows?.length ?? 0;
+      if (produced > MAX_ROWS || Date.now() - started > MAX_MS) {
+        return { error: new Interrupted().message, interrupted: true };
+      }
+    }
     if (!last?.rows || !RE_QUERY.test(last.sql)) return { cols: [], rows: [] };
     return { cols: last.cols, rows: last.rows.map((row) => row.map(map)) };
   } finally {
