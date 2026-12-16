@@ -128,7 +128,7 @@ function fresh() {
   check(empty.empty === true && empty.rows.length === 0, `texte vide : ${JSON.stringify(empty)}`);
 
   // Interruption : message des garde-fous, jamais expliqué.
-  const loop = runOracle(db, "WITH RECURSIVE n(i) AS (SELECT 1 FROM DUAL UNION ALL SELECT i + 1 FROM n) SELECT i FROM n",
+  const loop = runOracle(db, "WITH n(i) AS (SELECT 1 FROM DUAL UNION ALL SELECT i + 1 FROM n) SELECT i FROM n",
     { explain: () => "expliquée" });
   check(loop.interrupted === true && loop.error !== "expliquée", `interruption : ${JSON.stringify(loop).slice(0, 120)}`);
 

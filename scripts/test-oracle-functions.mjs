@@ -101,7 +101,7 @@ for (const sql of [
   "SELECT a, b, SUM(a) FROM T GROUP BY ROLLUP (a, b)",
   "SELECT a, b, SUM(a) FROM T GROUP BY CUBE (a, b)",
   "SELECT a, b, SUM(a) FROM T GROUP BY GROUPING SETS ((a), (b))",
-  "WITH RECURSIVE r (n) AS (SELECT 1 FROM T) SELECT n FROM r",
+  "WITH r (n) AS (SELECT 1 FROM T) SELECT n FROM r",
   "SELECT INTERVAL '1' DAY(2) FROM T",
   "CREATE TABLE V (d INTERVAL DAY(2) TO SECOND(6), id NUMBER GENERATED ALWAYS AS IDENTITY (START WITH 1))",
 ]) check(`pas un appel : ${sql}`, checkOracle(sql) === null);

@@ -7,12 +7,6 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "7bba14ec1a7b": {
-   "td": "r2.06/td1",
-   "q": "q1",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "fc33c16cfd27": {
    "td": "r2.06/td1",
    "q": "q19",
@@ -73,12 +67,6 @@
    "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
-  "3363dd9fca91": {
-   "td": "r2.06/td2",
-   "q": "q16",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "085c739d6bdf": {
    "td": "r2.06/td2",
    "q": "q19",
@@ -91,53 +79,17 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "7e62d4265a57": {
-   "td": "r2.06/td2",
-   "q": "q20",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "codes"
-  },
-  "f4704be11599": {
-   "td": "r2.06/td2",
-   "q": "q20",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "4646959626b6": {
    "td": "r2.06/td2",
    "q": "q21",
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
    "ecart": "codes"
   },
-  "a070e13b7fd2": {
-   "td": "r2.06/td2",
-   "q": "q21",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "c7c9c5f21a2a": {
    "td": "r2.06/td2",
    "q": "q21",
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "61f123b6b5fa": {
-   "td": "r2.06/td2",
-   "q": "q29",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "05feb0fc2f60": {
-   "td": "r2.06/td2",
-   "q": "q31",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "c52ce481b068": {
-   "td": "r2.06/td2",
-   "q": "q31",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "codes"
   },
   "90b076fba951": {
    "td": "r2.06/td2",
@@ -211,18 +163,6 @@
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
-  "465560e8ed71": {
-   "td": "r2.06/td3",
-   "q": "q10",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "codes"
-  },
-  "4cd74ee8330f": {
-   "td": "r2.06/td3",
-   "q": "q10",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "1c061783897c": {
    "td": "r2.06/td3",
    "q": "q13",
@@ -283,12 +223,6 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "989b1743bf77": {
-   "td": "r2.06/td3",
-   "q": "q26",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "3bc1f791b20e": {
    "td": "r2.06/td3",
    "q": "q3",
@@ -337,41 +271,11 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "5c0b383a76c5": {
-   "td": "r2.06/td4",
-   "q": "q3",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "a23184ebda79": {
-   "td": "r2.06/td4",
-   "q": "q3",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "fe31c525fca7": {
-   "td": "r2.06/td4",
-   "q": "q3",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "70dcc4085f0c": {
-   "td": "r2.06/td4",
-   "q": "q4",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "25b36c70379f": {
    "td": "r2.06/td4",
    "q": "q5",
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
-  },
-  "ee6866e0af7a": {
-   "td": "r2.06/td4",
-   "q": "q6",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
   },
   "a8927c7440ff": {
    "td": "r2.06/td4",
@@ -379,34 +283,10 @@
    "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
    "ecart": "codes"
   },
-  "f2734cafefcb": {
-   "td": "r2.06/td4",
-   "q": "q8",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "5efca803a069": {
    "td": "r2.06/td4",
    "q": "q9",
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "4555aa62e54e": {
-   "td": "r2.06/td5",
-   "q": "q10",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "01cf50c25e32": {
-   "td": "r2.06/td5",
-   "q": "q11",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "e1c54dce8f94": {
-   "td": "r2.06/td5",
-   "q": "q11",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "codes"
   },
   "e44bb89c1ead": {
@@ -414,24 +294,6 @@
    "q": "q13",
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
-  },
-  "db4debda2cd8": {
-   "td": "r2.06/td5",
-   "q": "q21",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "1fb11d254e21": {
-   "td": "r2.06/td5",
-   "q": "q6",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "codes"
-  },
-  "38f73ef4011e": {
-   "td": "r2.06/td5",
-   "q": "q6",
-   "famille": "F4 LIMIT / TOP",
-   "ecart": "acceptée par la page, refusée par Oracle"
   },
   "65e2e3abe0cc": {
    "td": "r2.06/td5",
@@ -552,12 +414,6 @@
    "q": "q8",
    "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
    "ecart": "session codes"
-  },
-  "3ec5535baf6a": {
-   "td": "r2.06/td6",
-   "q": "q9",
-   "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
-   "ecart": "acceptée par la page, refusée par Oracle"
   }
  }
 }
