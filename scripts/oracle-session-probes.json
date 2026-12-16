@@ -814,6 +814,141 @@
       "UPDATE wt SET v = SUM(v) OVER ();",
       "ROLLBACK;"
     ]
-  }
- ]
+  },
+    {
+      "name": "LDD : types d'Oracle acceptés ou refusés",
+      "script": [
+        "CREATE TABLE L1 (a NUMBER(*,2), b CHAR VARYING(5), c CHARACTER VARYING(7), d CHARACTER(3), e NUMBER(5,-2), f DOUBLE PRECISION, g NATIONAL CHAR(3), h NCHAR VARYING(4), i VARCHAR2(10 CHAR), j CHARACTER, k NUMBER(*));",
+        "SELECT table_name, column_name, data_type, data_length, data_precision, data_scale, nullable FROM User_Tab_Columns WHERE table_name LIKE 'L%' ORDER BY table_name, column_id;",
+        "INSERT INTO L1 VALUES (1.256, 'abc', 'abcdefg', 'x', 12345, 1.5, 'ab', 'abcd', 'abcdefghij', 'z', 7.25);",
+        "INSERT INTO L1 (b) VALUES ('abcdef');",
+        "SELECT a, b, c, d, e, f, g, h, i, j, k FROM L1;",
+        "CREATE TABLE L2 (a VARCHAR2);",
+        "CREATE TABLE L2 (a TEXT);",
+        "CREATE TABLE L2 (a FOO);",
+        "CREATE TABLE L2 (a FLOAT(6,2));",
+        "CREATE TABLE L2 (a INT(2));",
+        "CREATE TABLE L2 (a ENUM('X', 'Y'));",
+        "CREATE TABLE L2 (a DOUBLE);",
+        "CREATE TABLE L2 (a FOO(3));",
+        "CREATE TABLE L2 (a DATETIME);",
+        "CREATE TABLE L2 (a TEXT, b BOOLEAN, c);",
+        "CREATE TABLE L2 (a BOOLEAN, b TEXT);",
+        "CREATE TABLE L3 (a NUMBER(*));",
+        "CREATE TABLE L2 (a NUMBER(39));",
+        "CREATE TABLE L2 (a CHAR VARYING);",
+        "ALTER TABLE L1 MODIFY (b TEXT);",
+        "ALTER TABLE L1 MODIFY (b ENUM('X', 'Y'));",
+        "ALTER TABLE L1 MODIFY (b VARCHAR2);",
+        "ALTER TABLE L1 ADD (z TEXT);",
+        "SELECT table_name, column_name, data_type, data_length, data_precision, data_scale, nullable FROM User_Tab_Columns WHERE table_name LIKE 'L%' ORDER BY table_name, column_id;"
+      ]
+    },
+    {
+      "name": "LDD : liste de colonnes mal formée",
+      "script": [
+        "CREATE TABLE L1 ();",
+        "CREATE TABLE L1 (a NUMBER, );",
+        "CREATE TABLE L1 (a NUMBER, b NUMBER, PRIMARY KEY (a), );",
+        "CREATE TABLE L1 (a DEFAULT 0 NUMBER(3,0));",
+        "CREATE TABLE L1 (id NUMBER(3,0) AUTO_INCREMENT, a NUMBER);",
+        "CREATE TABLE L1 (a DATE NOT NULL DEFAULT SYSDATE);",
+        "CREATE TABLE L1 (a DATE DEFAULT SYSDATE NOT NULL, b VARCHAR2(5) CHECK (b IN (\"X\", \"Y\")));",
+        "CREATE TABLE L1 (a VARCHAR2(5) CHECK (a IN (\"X\", \"Y\")));",
+        "CREATE TABLE L1 (a VARCHAR2(5) COLLATE BINARY_CI);",
+        "CREATE TABLE L1 (a VARCHAR2(5) COLLATE BINARY);",
+        "CREATE TABLE L1 (a NUMBER, b VARCHAR2(5), FOREIGN KEY (c) REFERENCES L0);",
+        "CREATE TABLE L1 (SELECT);",
+        "CREATE TABLE L0 (k NUMBER PRIMARY KEY, n VARCHAR2(5) UNIQUE);",
+        "CREATE TABLE L1 (a NUMBER, FOREIGN KEY (a) REFERENCES L0 (n));",
+        "CREATE TABLE L1 (a VARCHAR2(5), FOREIGN KEY (a) REFERENCES L0 (k));",
+        "SELECT table_name, column_name, data_type, data_length, data_precision, data_scale, nullable FROM User_Tab_Columns WHERE table_name LIKE 'L%' ORDER BY table_name, column_id;"
+      ]
+    },
+    {
+      "name": "LDD : clauses physiques après la liste de colonnes",
+      "script": [
+        "CREATE TABLE L1 (a NUMBER) TABLESPACE users;",
+        "CREATE TABLE L2 (a NUMBER) TABLESPACE foo;",
+        "CREATE TABLE L2 (a NUMBER) PCTFREE 10 PCTUSED 40 INITRANS 2;",
+        "CREATE TABLE L3 (a NUMBER) STORAGE (INITIAL 64K NEXT 64K);",
+        "CREATE TABLE L4 (a NUMBER) SEGMENT CREATION DEFERRED;",
+        "CREATE TABLE L5 (a NUMBER) LOGGING NOCOMPRESS CACHE;",
+        "CREATE TABLE L6 (a NUMBER) COMPRESS;",
+        "CREATE TABLE L7 (a NUMBER) NOLOGGING;",
+        "CREATE TABLE L8 (a NUMBER) PCTFREE;",
+        "CREATE TABLE L8 (a NUMBER) FOO;",
+        "CREATE TABLE L8 (a NUMBER) ENGINE = InnoDB;",
+        "INSERT INTO L1 VALUES (1);",
+        "SELECT * FROM L1;",
+        "SELECT table_name FROM User_Tables WHERE table_name LIKE 'L%' ORDER BY 1;"
+      ]
+    },
+    {
+      "name": "LDD : ALTER TABLE mal formé",
+      "script": [
+        "CREATE TABLE L1 (a NUMBER, b VARCHAR2(5));",
+        "CREATE TABLE L2 (c NUMBER);",
+        "INSERT INTO L1 VALUES (1, 'x');",
+        "ALTER TABLE L1 ADD CONSTRAINT ck1 CHECK a > 0;",
+        "ALTER TABLE L1 ADD CONSTRAINT ck1 CHECK a BETWEEN 3 AND 5;",
+        "ALTER TABLE L1, L2 ADD (d NUMBER);",
+        "ALTER TABEL L1 ADD (d NUMBER);",
+        "ALTER TABLE L1 ALTER COLUMN b VARCHAR2(40);",
+        "ALTER TABLE L1 ALTER COLUMN b TYPE VARCHAR(40);",
+        "ALTER TABLE L1 MODIFY COLUMN b VARCHAR2(40);",
+        "ALTER TABLE L1 ADD COLUMN d NUMBER;",
+        "ALTER TABLE L1 ADD (d FLOAT(6,2));",
+        "SELECT table_name, column_name, data_type, data_length, data_precision, data_scale, nullable FROM User_Tab_Columns WHERE table_name LIKE 'L%' ORDER BY table_name, column_id;"
+      ]
+    },
+    {
+      "name": "LMD : ordre des contrôles (CHECK avant clé primaire)",
+      "script": [
+        "CREATE TABLE L1 (a NUMBER PRIMARY KEY, b NUMBER CHECK (b BETWEEN 3 AND 5), c VARCHAR2(2) NOT NULL);",
+        "INSERT INTO L1 VALUES (1, 4, 'x');",
+        "INSERT INTO L1 VALUES (1, 6, 'x');",
+        "INSERT INTO L1 VALUES (1, 4, NULL);",
+        "INSERT INTO L1 VALUES (1, 6, NULL);",
+        "INSERT INTO L1 VALUES (1, 6, 'xyz');",
+        "INSERT INTO L1 VALUES (2, 6, 'xyz');",
+        "UPDATE L1 SET a = 1, b = 9 WHERE a = 1;",
+        "SELECT * FROM L1;"
+      ]
+    },
+    {
+      "name": "LDD : formes valides (CHECK qualifiés, DEFAULT DATE '…', CASE)",
+      "script": [
+        "CREATE TABLE L1 (a NUMBER, b NUMBER, CONSTRAINT c1 CHECK (L1.a < L1.b));",
+        "CREATE TABLE L1 (a NUMBER, b NUMBER, CONSTRAINT c1 CHECK (a < b));",
+        "INSERT INTO L1 VALUES (1, 2);",
+        "INSERT INTO L1 VALUES (3, 2);",
+        "ALTER TABLE L1 ADD CONSTRAINT c2 CHECK (L1.a > 0);",
+        "ALTER TABLE L1 ADD CONSTRAINT c2 CHECK (a > 0);",
+        "INSERT INTO L1 VALUES (-1, 2);",
+        "CREATE TABLE L2 (a NUMBER CHECK (L2.a > 0));",
+        "CREATE TABLE L2 (a NUMBER CHECK (a > 0 AND a < 5), d DATE DEFAULT DATE '2020-01-01' NOT NULL);",
+        "INSERT INTO L2 (a) VALUES (1);",
+        "INSERT INTO L2 (a) VALUES (7);",
+        "SELECT a, d FROM L2;",
+        "INSERT INTO L2 (a, d) VALUES (2, DATE '2022-05-06');",
+        "ALTER TABLE L2 ADD (e DATE DEFAULT DATE '2021-02-03');",
+        "CREATE TABLE L3 (a NUMBER CHECK (CASE WHEN a > 0 THEN 1 ELSE 0 END = 1), b NUMBER CHECK (CASE b WHEN 1 THEN 1 ELSE 0 END = 1));",
+        "INSERT INTO L3 VALUES (1, 1);",
+        "INSERT INTO L3 VALUES (0, 1);"
+      ]
+    },
+    {
+      "name": "LDD : CAST dans un CHECK de colonne, collation",
+      "script": [
+        "CREATE TABLE L5 (a VARCHAR2(5) CHECK (CAST(a AS BINARY_DOUBLE) > 1), b VARCHAR2(5) CHECK (CAST(b AS NUMBER(3)) < 100));",
+        "INSERT INTO L5 VALUES ('2', '5');",
+        "INSERT INTO L5 VALUES ('0', '5');",
+        "INSERT INTO L5 VALUES ('3', '200');",
+        "CREATE TABLE L6 (a NUMBER) DEFAULT COLLATION BINARY;",
+        "ALTER TABLE L5 DEFAULT COLLATION BINARY;",
+        "SELECT * FROM L5;"
+      ]
+    }
+  ]
 }

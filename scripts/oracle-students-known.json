@@ -13,107 +13,11 @@
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "e920959e375c": {
-   "td": "r2.06/td1",
-   "q": "q11",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session acceptée par la page/résultat"
-  },
-  "f09e95016376": {
-   "td": "r2.06/td1",
-   "q": "q11",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "f496bcdde752": {
-   "td": "r2.06/td1",
-   "q": "q11",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "055cb163245f": {
-   "td": "r2.06/td1",
-   "q": "q12",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "b7044cb2d47f": {
-   "td": "r2.06/td1",
-   "q": "q12",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "d48630829a74": {
-   "td": "r2.06/td1",
-   "q": "q12",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "d80e0a6895ab": {
-   "td": "r2.06/td1",
-   "q": "q12",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "05b4f9bd08e3": {
-   "td": "r2.06/td1",
-   "q": "q13",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "bcbe4f2e075e": {
-   "td": "r2.06/td1",
-   "q": "q13",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "1ecc038dfbdd": {
-   "td": "r2.06/td1",
-   "q": "q14",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "4fc39b65d822": {
-   "td": "r2.06/td1",
-   "q": "q14",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "219c29b714e4": {
-   "td": "r2.06/td1",
-   "q": "q15",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "4596ed731960": {
-   "td": "r2.06/td1",
-   "q": "q15",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "c354367643e8": {
-   "td": "r2.06/td1",
-   "q": "q15",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
-  "dab300af9ed4": {
-   "td": "r2.06/td1",
-   "q": "q15",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session codes"
-  },
   "2b821f8c4358": {
    "td": "r2.06/td1",
    "q": "q19",
    "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
    "ecart": "session refusée par la page/résultat"
-  },
-  "69a484167b7c": {
-   "td": "r2.06/td1",
-   "q": "q19",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session acceptée par la page/résultat"
   },
   "fc33c16cfd27": {
    "td": "r2.06/td1",
