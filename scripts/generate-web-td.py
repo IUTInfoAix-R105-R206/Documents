@@ -170,7 +170,10 @@ def process_question(runs, q, allow_multiple):
         "expectedRows": ref_nrows,
         "hashesSorted": hashes_sorted,
         "hashOrdered": ref_ordered,
-        "variants": [r["translated"] for r in working],
+        # SQL exécuté par la page : traduit d'Oracle, ou le texte Oracle lui-même pour un script lu
+        # par la session simulée (LDD : translated vaut null).
+        "variants": [r["translated"] if r["translated"] is not None else oracle_text(raw)
+                     for r, raw in zip(working, working_raw)],
         # Texte Oracle d'origine des mêmes variantes : les vérificateurs le notent comme une
         # saisie d'étudiant (contrôles stricts, traduction, notation de evaluator.js).
         "oracle": [oracle_text(raw) for raw in working_raw],
@@ -321,7 +324,8 @@ def leak_markers(parsed, solutions):
                for v in item.get("variants", []) if v.get("sql")]
     return markers + [(sol["id"], text)
                       for sol in solutions
-                      for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])]
+                      for text in sol["variants"] + sol.get("oracle", []) + sol.get("session", {}).get("variants", [])
+                      if text]
 
 
 def main():

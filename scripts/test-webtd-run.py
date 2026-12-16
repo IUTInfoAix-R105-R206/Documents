@@ -219,6 +219,26 @@ flaky = webtd_js.run(SCHEMA, INSERT, [
     "CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V WHERE (SELECT CASE WHEN a = 1 THEN 0 "
     "ELSE TO_NUMBER('bad') END FROM T FETCH FIRST 1 ROW ONLY) = 1"], reverse=True, oracle=ORACLE)["results"]
 check("ORA-01722" in flaky[0].get("error", ""), f"générateur : erreur du rejeu à l'envers remontée : {flaky[0]}")
+# Générateur complet (generate-web-td.py), jusqu'à l'émission du site et l'audit anti-fuite : un
+# corrigé qui contient du LDD, lu par la session (translated: null).
+import subprocess, tempfile  # noqa: E401,E402
+with tempfile.TemporaryDirectory() as tmp:
+    data = os.path.join(tmp, "data")
+    os.makedirs(data)
+    for name, text in (("schema.sql", SCHEMA), ("insert.sql", INSERT), ("oracle.sql", ORACLE)):
+        open(os.path.join(data, name), "w", encoding="utf-8").write(text)
+    corr = os.path.join(tmp, "td-correction.sql")
+    open(corr, "w", encoding="utf-8").write(
+        "-- @title Essai\n\n-- @section S\n\n-- Q1 - c:1, t:2\n-- Les valeurs de a, par une vue.\nPROMPT \"Q1\";\n\n"
+        "SELECT a FROM T;\nCREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V ORDER BY a;\n")
+    proc = subprocess.run([sys.executable, os.path.join(HERE, "generate-web-td.py"), corr, "--data-dir", data,
+                           "--output", os.path.join(tmp, "site"), "--td-id", "essai", "--td-label", "Essai",
+                           "--verify-out", os.path.join(tmp, "verify")], capture_output=True, text=True)
+    check(proc.returncode == 0, f"générateur complet, corrigé avec LDD : {proc.stderr[-1500:]}")
+    if proc.returncode == 0:
+        import json  # noqa: E402
+        sol = json.load(open(os.path.join(tmp, "verify", "solutions.json"), encoding="utf-8"))["solutions"][0]
+        check(all(isinstance(v, str) and v for v in sol["variants"]), f"variantes du sidecar : {sol['variants']}")
 without = webtd_js.run(SCHEMA, INSERT, LDD[1:], rows=True)["results"]
 check(without[0].get("rows") == [[3]], f"générateur sans oracle.sql : base de la page : {without[0]}")
 
