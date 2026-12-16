@@ -43,24 +43,6 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "3ab526f973ed": {
-   "td": "r2.06/td1",
-   "q": "q6",
-   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "dee874e11bc8": {
-   "td": "r2.06/td1",
-   "q": "q7",
-   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "fd659820e502": {
-   "td": "r2.06/td1",
-   "q": "q8",
-   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "e9e16defcdf2": {
    "td": "r2.06/td2",
    "q": "q1",
@@ -113,18 +95,6 @@
    "td": "r2.06/td2",
    "q": "q34",
    "famille": "F18 autres",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "0049744c22cb": {
-   "td": "r2.06/td2",
-   "q": "q3a",
-   "famille": "F10 jointure sans ON, ==, (+)",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "bf10b8e6a83a": {
-   "td": "r2.06/td2",
-   "q": "q3a",
-   "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
   "eb34ba8c77f2": {
@@ -181,12 +151,6 @@
    "famille": "F18 autres",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "b491bc137c35": {
-   "td": "r2.06/td3",
-   "q": "q16",
-   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "bc22eca01569": {
    "td": "r2.06/td3",
    "q": "q17",
@@ -216,12 +180,6 @@
    "q": "q26",
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
-  },
-  "3bc1f791b20e": {
-   "td": "r2.06/td3",
-   "q": "q3",
-   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
-   "ecart": "acceptée par la page, refusée par Oracle"
   },
   "1cca8c15050c": {
    "td": "r2.06/td3",
@@ -257,12 +215,6 @@
    "td": "r2.06/td4",
    "q": "q5",
    "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "a8927c7440ff": {
-   "td": "r2.06/td4",
-   "q": "q8",
-   "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
    "ecart": "codes"
   },
   "5efca803a069": {
