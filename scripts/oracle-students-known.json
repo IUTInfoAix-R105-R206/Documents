@@ -781,35 +781,11 @@
    "famille": "F15 dictionnaire : erreurs masquées par « non simulées », TAB, s",
    "ecart": "session codes"
   },
-  "64c60a681b67": {
-   "td": "r2.06/td6",
-   "q": "q5",
-   "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
-   "ecart": "session codes"
-  },
-  "20a8c14ff84f": {
-   "td": "r2.06/td6",
-   "q": "q7",
-   "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
-   "ecart": "session refusée par la page/résultat"
-  },
-  "ae0cbb4c5d42": {
-   "td": "r2.06/td6",
-   "q": "q7",
-   "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
-   "ecart": "session refusée par la page/résultat"
-  },
-  "a6fd16af0165": {
-   "td": "r2.06/td6",
-   "q": "q8",
-   "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
-   "ecart": "session refusée par la page/résultat/codes"
-  },
   "beb15199e128": {
    "td": "r2.06/td6",
    "q": "q8",
    "famille": "F14 vues : WITH CHECK OPTION hors forme simple, agrégats",
-   "ecart": "session refusée par la page/résultat/codes"
+   "ecart": "session codes"
   },
   "3ec5535baf6a": {
    "td": "r2.06/td6",

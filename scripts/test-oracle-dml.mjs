@@ -99,6 +99,45 @@ const CASES = [
   ["INSERT ALL INTO nope VALUES (1) SELECT * FROM dual", "ORA-00942: table or view"],
   ["INSERT ALL INTO tp (k, v) VALUES (9, 1) INTO tp (k, v) VALUES (9, 2) SELECT * FROM dual",
     "ORA-00001: unique constraint", { tp: TP }],
+  // Vues : WITH CHECK OPTION sur une vue qui lit t.* ou DISTINCT (modifiable si la liste a la
+  // clé primaire, Oracle 23ai), ou sur une vue non modifiable (créée, LMD refusé : ORA-01732).
+  ["CREATE VIEW vq AS SELECT R.* FROM tp R WHERE R.v > 5 WITH CHECK OPTION;\nINSERT INTO vq (k, v) VALUES (3, 1)",
+    "ORA-01402: view WITH CHECK OPTION where-clause violation", { tp: TP }],
+  ["CREATE VIEW vq AS SELECT R.* FROM tp R WHERE R.v > 5 WITH CHECK OPTION;\nINSERT INTO vq (k, v) VALUES (3, 30)", null,
+    { tp: [...TP, [3, 30, "ND"]] }],
+  ["CREATE VIEW vq AS SELECT tp.* FROM tp WHERE v > 15 WITH CHECK OPTION;\nUPDATE vq SET v = 1 WHERE k = 2",
+    "ORA-01402: view WITH CHECK OPTION where-clause violation"],
+  ["CREATE VIEW vd AS SELECT DISTINCT * FROM tp WHERE v > 5 WITH CHECK OPTION;\nINSERT INTO vd (k, v) VALUES (3, 30)", null,
+    { tp: [...TP, [3, 30, "ND"]] }],
+  ["CREATE VIEW vd AS SELECT DISTINCT * FROM tp WHERE v > 5 WITH CHECK OPTION;\nINSERT INTO vd (k, v) VALUES (3, 1)",
+    "ORA-01402: view WITH CHECK OPTION where-clause violation"],
+  ["CREATE VIEW vd AS SELECT DISTINCT k AS cle, v FROM tp WHERE v > 5 WITH CHECK OPTION;\nUPDATE vd SET v = 1 WHERE cle = 1",
+    "ORA-01402: view WITH CHECK OPTION where-clause violation"],
+  ["CREATE VIEW vd AS SELECT DISTINCT k AS cle, v FROM tp WHERE v > 5 WITH CHECK OPTION;\nUPDATE vd SET v = 99 WHERE cle = 1",
+    null, { tp: [[1, 99, "A"], [2, 20, "B"]] }],
+  ["CREATE VIEW vd AS SELECT DISTINCT k AS cle, v FROM tp WHERE v > 5 WITH CHECK OPTION;\nDELETE FROM vd WHERE cle = 2",
+    null, { tp: [[1, 10, "A"]] }],
+  ["CREATE VIEW vs AS SELECT k, v, w FROM tp;\nINSERT INTO vs (k, v) VALUES (4, 30)", null, { tp: [...TP, [4, 30, "ND"]] }],
+  ["CREATE VIEW vs AS SELECT k, v, w FROM tp;\nINSERT INTO vs (k, w) VALUES (4, NULL)", null, { tp: [...TP, [4, null, null]] }],
+  ["CREATE VIEW vn AS SELECT DISTINCT v FROM tp;\nINSERT INTO vn (v) VALUES (3)",
+    "ORA-01732: data manipulation operation not legal on this view"],
+  ["CREATE VIEW vn AS SELECT DISTINCT v, w FROM tp;\nUPDATE vn SET v = 3",
+    "ORA-01732: data manipulation operation not legal on this view"],
+  ["CREATE VIEW vx AS SELECT k FROM tp UNION SELECT k FROM tc WITH CHECK OPTION;\nDELETE FROM vx",
+    "ORA-01732: data manipulation operation not legal on this view"],
+  ["CREATE VIEW vj AS SELECT DISTINCT tp.k, tc.n FROM tp JOIN tc ON tp.k = tc.k WITH CHECK OPTION;\nINSERT INTO vj (k) VALUES (5)",
+    "ORA-01732: data manipulation operation not legal on this view"],
+  ["CREATE VIEW vg AS SELECT v, COUNT(*) n FROM tp GROUP BY v WITH CHECK OPTION;\nDELETE FROM vg",
+    "ORA-01732: data manipulation operation not legal on this view"],
+  ["CREATE VIEW vg AS SELECT v, COUNT(*) n FROM tp GROUP BY v WITH CHECK OPTION;\nSELECT * FROM vg", null],
+  ["CREATE VIEW vt AS SELECT k AS truncate FROM tp;\nSELECT * FROM vt", null],
+  ["CREATE VIEW vr AS SELECT DISTINCT R.*, C.n FROM tp R JOIN tc C ON R.k = C.k WITH CHECK OPTION;\nSELECT * FROM vr", null],
+  ["CREATE VIEW vr AS SELECT C.n, R.* FROM tc C JOIN tp R ON R.k = C.k AND R.k IN (SELECT k FROM tc);\nSELECT * FROM vr", null],
+  // Point-virgule oublié entre deux CREATE VIEW : le second CREATE est lu dans la requête.
+  ["CREATE VIEW v1 AS SELECT k FROM tp GROUP BY k\nCREATE VIEW v2 AS SELECT k FROM tp",
+    "ORA-03048: SQL reserved word 'CREATE' is not syntactically valid following '...SELECT k FROM tp GROUP BY k\n'"],
+  ["CREATE VIEW v1 AS SELECT k FROM tp\nCREATE VIEW v2 AS SELECT k FROM tp",
+    "ORA-03048: SQL reserved word 'CREATE' is not syntactically valid following '...VIEW v1 AS SELECT k FROM tp\n'"],
   // SQL*Plus : START lance un fichier de commandes.
   ["START TRANSACTION", 'SP2-0310: unable to open file "TRANSACTION.sql"'],
 ];
@@ -120,7 +159,7 @@ let ok = 0, ko = 0;
 for (const [statement, want, tables] of CASES) {
   const s = new Session(SQL);
   for (const r of s.run(SETUP)) if (r.error) throw new Error(`préparation : ${r.error}`);
-  const [r] = s.run(statement);
+  const r = s.run(statement).at(-1);
   const problems = [];
   if (want === null && r.error) problems.push(`refus à tort : ${r.error}`);
   if (want !== null && !(r.error ?? "").startsWith(want)) problems.push(`${want} attendu, obtenu ${r.error ?? "accepté"}`);
