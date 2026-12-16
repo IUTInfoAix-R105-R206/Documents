@@ -254,10 +254,18 @@ def parse_csv_block(block):
 # ── Exécution par le moteur des pages ────────────────────────────────────────
 
 
-def run_web(data, sqls):
-    """Chemin exact du navigateur (engine.js) : contrôles stricts, traduction, exécution.
+def page_oracle(data_dir):
+    """Script Oracle des données (data/oracle.sql), que la page charge : le LDD saisi y est lu
+    par la session simulée. None si la base n'en a pas."""
+    path = Path(data_dir) / "oracle.sql"
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
+def run_web(data, sqls, oracle=None):
+    """Chemin exact du navigateur (engine.js) : contrôles stricts, traduction, exécution ; LDD
+    par la session simulée partie d'`oracle` (data/oracle.sql), comme la page.
     Renvoie une liste alignée de {ncols, nrows, rows, hashSorted, hashOrdered} ou {error}."""
-    return webtd_js.run(*data, [gwt.oracle_text(s) for s in sqls], rows=True)["results"]
+    return webtd_js.run(*data, [gwt.oracle_text(s) for s in sqls], rows=True, oracle=oracle)["results"]
 
 
 def with_page_shape(data, results):
@@ -414,7 +422,7 @@ def main():
         print(f"\n=== {td_id} ({correction.name}) : {len(items)} variantes ===\n")
         oracle_results = with_page_shape(
             data, run_oracle_batch(engine, [td_correction._strip_noqa(s) for _, _, s in items]))
-        web_results = run_web(data, [s for _, _, s in items])
+        web_results = run_web(data, [s for _, _, s in items], page_oracle(data_dir))
 
         by_question = {}
         for (num, label, sql), ora, lite in zip(items, oracle_results, web_results):
@@ -470,17 +478,21 @@ def main():
                 [p.get("setup") for p in items]))
             # Page : préparation et requête dans une même saisie, comme l'écrirait un étudiant ;
             # la préparation est aussi jouée seule, pour qu'un refus ne passe pas pour conforme.
-            web_results = run_web(data, [";\n".join(p.get("setup", []) + [p["sql"]]) for p in items])
+            oracle = page_oracle(data_dir)
+            web_results = run_web(data, [";\n".join(p.get("setup", []) + [p["sql"]]) for p in items], oracle)
             prepared = [p for p in items if p.get("setup")]
             web_setup = dict(zip((p["id"] for p in prepared), run_web(
-                data, [";\n".join(p["setup"] + ["SELECT 1 FROM DUAL"]) for p in prepared])))
+                data, [";\n".join(p["setup"] + ["SELECT 1 FROM DUAL"]) for p in prepared], oracle)))
             for probe, ora, lite in zip(items, results, web_results):
                 status, detail = compare_probe(probe["sql"], ora, lite, probe.get("ordered"))
                 page_setup = web_setup.get(probe["id"], {})
                 if ora.get("setup"):
                     status, detail = "oracle", f"préparation refusée par Oracle ({ora['error'][:90]})"
-                elif "error" in page_setup:
+                elif "error" in page_setup and page_setup["error"].startswith("ORA-"):
                     status, detail = "divergence", f"préparation refusée par la page ({page_setup['error'][:90]})"
+                elif "error" in page_setup:
+                    # « non simulé » de la session : écartée comme une requête non traduite.
+                    status, detail = "non-traduite", f"préparation non simulée par la page ({page_setup['error'][:90]})"
                 key = f"probe {probe['id']}"
                 if status in ERROR_STATUSES and key in known:
                     known_seen.add(key)
