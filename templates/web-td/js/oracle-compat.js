@@ -1308,6 +1308,8 @@ class Checker extends Rewriter {
       if (KEYWORDS.has(up) || NOT_CALLS.has(up) || TYPE_NAMES.has(up)) continue;
       const prev = k > start ? (t[k - 1][0] === "id" ? t[k - 1][1].toUpperCase() : t[k - 1][1]) : null;
       if (prev === "." || ["INTO", "TABLE", "VIEW", "REFERENCES"].includes(prev)) continue;
+      // INSERT INTO table alias (colonnes) : l'alias précède la liste de colonnes.
+      if (k - start >= 2 && t[k - 1][0] !== "op" && this.isWord(k - 2, "INTO")) continue;
       // CREATE TABLE IF NOT EXISTS t (…) : un nom de table.
       if (prev === "EXISTS" && this.isWord(k - 2, "NOT") && this.isWord(k - 3, "IF")) continue;
       // Précision d'un intervalle : INTERVAL '1' DAY(2), INTERVAL DAY(2) TO SECOND(6).
@@ -1426,7 +1428,72 @@ class Checker extends Rewriter {
     return null;
   }
 
+  // Opérateurs d'autres langages, refusés par Oracle avant toute autre analyse : % (lu comme un
+  // caractère invalide, ORA-00911, selon ce qui le précède) et == ou === (ORA-00936 ; SQLite
+  // accepte ==). Hors des chaînes : LIKE '%A%' reste permis.
+  foreignOperators() {
+    for (let m = 0; m < this.t.length; m++) {
+      if (this.isOp(m, "%") && m > 0) {
+        const [kind, text] = this.t[m - 1];
+        const after = kind === "num" ? "<number>" : kind === "id" || kind === "qid" ? "<identifier>"
+          : kind === "op" && text === ")" ? ")" : null;
+        if (after === null) continue;
+        return `ORA-00911: %: invalid character after ${after} - % n'est pas un opérateur d'Oracle : ` +
+          "un pourcentage s'écrit comme une fraction (tarif * 0.5, ou tarif * 50 / 100), " +
+          "le reste d'une division avec MOD(a, b).";
+      }
+      if (this.isOp(m, "==")) {
+        return "ORA-00936: missing expression - l'égalité s'écrit avec un seul = en SQL " +
+          "(== est l'opérateur d'autres langages).";
+      }
+    }
+    return null;
+  }
+
+  // INSERT … VALUES (…) : une colonne n'y a pas de sens (ORA-00984), un nom entre guillemets
+  // doubles compris ; une sous-requête garde les siennes. INSERT ALL | FIRST : VALUES lit la
+  // requête source, ses colonnes y sont permises.
+  valuesColumn() {
+    for (const { start, end } of this.reading().statements) {
+      if (!this.isWord(start, "INSERT") || this.isWord(start + 1, "ALL", "FIRST")) continue;
+      for (let k = start; k < end; k++) {
+        if (!this.isWord(k, "VALUES") || !this.isOp(k + 1, "(")) continue;
+        const close = this.matchParen(k + 1, end);
+        if (close === null) break;
+        let m = k + 2;
+        while (m < close) {
+          if (this.isOp(m, "(") && (this.isSubquery(m) || (m > 0 && this.t[m - 1][0] === "id" &&
+              !KEYWORDS.has(this.t[m - 1][1].toUpperCase())))) {
+            // Sous-requête, ou arguments d'une fonction (CAST(x AS VARCHAR2(5 CHAR))…) : non lus.
+            m = (this.matchParen(m, close) ?? close) + 1;
+            continue;
+          }
+          const [kind, text] = this.t[m];
+          if (kind !== "id" && kind !== "qid") { m++; continue; }
+          const next = this.notColumn(m, close);
+          if (next !== null) { m = next; continue; }
+          // Seul un nom isolé est une colonne : après « ( », « , » ou un opérateur, ni suivi d'une
+          // chaîne (N'abc') ou d'une parenthèse (appel), ni séquence (s.NEXTVAL), ni UID.
+          const before = this.t[m - 1];
+          const alone = before[0] === "op" && before[1] !== "." && !(m + 1 < close && this.t[m + 1][0] === "str") &&
+            !this.isOp(m + 1, "(") && !(this.isOp(m + 1, ".") && this.isWord(m + 2, "NEXTVAL", "CURRVAL")) &&
+            text.toUpperCase() !== "UID";
+          if (!alone) { m++; continue; }
+          return "ORA-00984: column not allowed here - " + (kind === "qid"
+            ? `entre guillemets doubles, ${text} désigne une colonne : une chaîne s'écrit entre apostrophes ` +
+              `('${text.slice(1, -1)}').`
+            : `${text} est lu comme une colonne : VALUES ne contient que des valeurs (constantes, expressions, ` +
+              "sous-requêtes entre parenthèses). Pour copier des lignes d'une table, écrivez INSERT INTO … SELECT … FROM ….");
+        }
+        k = close;
+      }
+    }
+    return null;
+  }
+
   runChecks() {
+    const foreign = this.foreignOperators();
+    if (foreign) return foreign;
     const prefixed = this.schemaPrefix() ?? this.trimForms() ?? this.reservedNames() ?? this.untypedColumn();
     if (prefixed) return prefixed;
     // Identifiants entre guillemets avec des minuscules, inconnus là où ils sont employés.
@@ -1459,6 +1526,8 @@ class Checker extends Rewriter {
     }
     const call = this.functionCalls();
     if (call) return call;
+    const values = this.valuesColumn();
+    if (values) return values;
     const hierarchy = this.hierarchyClauses();
     if (hierarchy) return hierarchy;
     if (this.schema) {

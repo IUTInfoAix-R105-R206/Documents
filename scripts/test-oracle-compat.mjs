@@ -402,6 +402,20 @@ const CHECKS = [
   ["CREATE INDEX IF NOT EXISTS i ON trim(a, b)", null],
   ["CREATE UNIQUE INDEX IF NOT EXISTS app_i ON trim(a, b)", null],
   ["SELECT TRIM(LEADING 'D' FROM nomPil), TRIM(nomPil), TRIM(SUBSTR(nomPil, 1, 2)), TRIM(LEADING FROM nomPil) FROM Pilote", null],
+  // Opérateurs d'autres langages (relevés sous Oracle 23ai) : == et === (SQLite accepte ==),
+  // % (pourcentage ou reste de la division) refusé dès la lecture, selon ce qui le précède.
+  ["SELECT * FROM Pilote WHERE salaire == 1", "ORA-00936: missing expression - "],
+  ["SELECT salaire == 1 FROM Pilote", "ORA-00936: missing expression - "],
+  ["SELECT * FROM Pilote WHERE salaire === 1", "ORA-00936: missing expression - "],
+  ["DELETE FROM Pilote WHERE numPil == 1", "ORA-00936: missing expression - "],
+  ["UPDATE Pilote SET salaire == 1", "ORA-00936: missing expression - "],
+  ["UPDATE Pilote SET salaire = salaire - 50%", "ORA-00911: %: invalid character after <number> - "],
+  ["SELECT salaire * 0.5% FROM Pilote", "ORA-00911: %: invalid character after <number> - "],
+  ["SELECT salaire % 2 FROM Pilote", "ORA-00911: %: invalid character after <identifier> - "],
+  ["SELECT (salaire) % 2 FROM Pilote", "ORA-00911: %: invalid character after ) - "],
+  ["SELECT '50%' FROM Pilote WHERE nomPil LIKE '%A%' AND salaire <> 1 AND salaire != 2", null],
+  // INSERT INTO table alias (colonnes) : l'alias n'est pas un appel de fonction.
+  ["INSERT INTO Pilote P (P.numPil, P.nomPil) VALUES (1, 'X')", null],
 ];
 
 // [fonction, ...arguments] (SYSDATE exclue : non déterministe).
