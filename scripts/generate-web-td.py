@@ -374,8 +374,13 @@ def main():
     oracle_only = set(str(x) for x in manifest.get("oracleOnlyQuestions", []))
     theory = set(str(x) for x in manifest.get("theoryQuestions", []))
 
+    # Script Oracle des données : obligatoire, la page y lit le LDD saisi (session simulée) ; sans
+    # lui, un CREATE TABLE passerait par SQLite, sans les contrôles d'Oracle.
     oracle_path = os.path.join(args.data_dir, "oracle.sql")
-    data_script = open(oracle_path, encoding="utf-8").read() if os.path.exists(oracle_path) else None
+    if not os.path.exists(oracle_path):
+        raise GenError(f"{oracle_path} absent : une page SQL lit le LDD dans la session simulée, "
+                       "partie de ce script (voir scripts/sqlite_compat.py)")
+    data_script = open(oracle_path, encoding="utf-8").read()
 
     log("→ Exécution des corrections et calcul des hashes")
     questions, solutions, nq = build_questions_json(

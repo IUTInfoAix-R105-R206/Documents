@@ -95,6 +95,12 @@ export function runQueryTranslated(sql, mode = "sql") {
   }
 }
 
+// Garde de déterminisme du générateur (webtd-run.mjs) pour un script passé par la session
+// (translated: null) : le même script, lignes non ordonnées produites dans l'ordre inverse.
+export function runDdlReversed(sql) {
+  return runDdlScript(SQL, oracleScript, sql, hourOnly, { reverse: true });
+}
+
 // Schéma de la base, pour l'autocomplétion : { tables:[...], columns:{table:[...]},
 // allColumns:[...] } (noms d'origine, casse préservée). Mis en cache.
 export function getSchema() {

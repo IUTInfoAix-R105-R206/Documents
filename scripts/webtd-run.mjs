@@ -110,7 +110,8 @@ for (const text of job.queries || []) {
   out.hashSorted = await hashResult(ncols, r.rows, false);
   out.hashOrdered = await hashResult(ncols, r.rows, true);
   if (job.reverse) {
-    const rev = runReversed(out.translated);
+    // translated vaut null pour un script lu par la session (LDD) : rejoué par elle.
+    const rev = out.translated === null ? engine.runDdlReversed(p.sql).rows ?? [] : runReversed(out.translated);
     out.reverseSorted = await hashResult(ncols, rev, false);
     out.reverseOrdered = await hashResult(ncols, rev, true);
   }

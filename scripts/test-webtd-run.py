@@ -206,6 +206,14 @@ with_session = webtd_js.run(SCHEMA, INSERT, LDD, rows=True, oracle=ORACLE)["resu
 check(with_session[0].get("error", "").startswith("ORA-02263"),
       f"générateur : colonne sans type refusée par la session : {with_session[0]}")
 check(with_session[1].get("rows") == [[2]], f"générateur : vue lue dans la session : {with_session[1]}")
+# Garde de déterminisme (reverse) : le script est rejoué par la session, lignes à l'envers.
+rev = webtd_js.run(SCHEMA, INSERT, ["CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V",
+                                    "CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V ORDER BY a"],
+                   reverse=True, oracle=ORACLE)["results"]
+check(rev[0].get("hashSorted") == rev[0].get("reverseSorted")
+      and rev[0].get("hashOrdered") != rev[0].get("reverseOrdered"),
+      f"générateur : garde de déterminisme rejouée par la session : {rev[0]}")
+check(rev[1].get("hashOrdered") == rev[1].get("reverseOrdered"), f"générateur : ORDER BY stable par la session : {rev[1]}")
 without = webtd_js.run(SCHEMA, INSERT, LDD[1:], rows=True)["results"]
 check(without[0].get("rows") == [[3]], f"générateur sans oracle.sql : base de la page : {without[0]}")
 
