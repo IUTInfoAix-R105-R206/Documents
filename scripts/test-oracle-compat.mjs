@@ -328,7 +328,7 @@ const CHECKS = [
   ["SELECT EXTRACT(YEAR FROM \"d\") FROM (SELECT DATE '2020-01-01' AS \"d\" FROM dual)", null],
   ["SELECT TRIM(LEADING '0' FROM \"n\") FROM (SELECT '007' \"n\" FROM dual)", null],
   ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u ON t.a=u.b, \"cte\"", null],
-  ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT t.a FROM t JOIN u USING (a), \"cte\"", null],
+  ["WITH \"cte\" AS (SELECT 1 AS c FROM dual) SELECT a FROM t JOIN u USING (a), \"cte\"", null],
   // Portée : un alias de colonne ne vaut que dans son bloc ; une table dérivée ou une
   // sous-requête du WITH expose ses colonnes ; un alias de table vaut aussi dans les
   // sous-requêtes corrélées.
