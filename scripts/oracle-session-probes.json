@@ -1003,6 +1003,92 @@
         "CREATE VIEW vo2 AS SELECT g FROM wt ORDER BY g;",
         "SELECT COUNT(*) FROM vo2;"
       ]
+    },
+    {
+      "name": "LDD : CREATE TABLE … AS SELECT (CTAS) : types déduits",
+      "script": [
+        "CREATE TABLE T0 (x NUMBER(4) NOT NULL, y VARCHAR2(10), d DATE, z CHAR(3), CONSTRAINT pk0 PRIMARY KEY (x), CONSTRAINT ck0 CHECK (x > 0));",
+        "INSERT INTO T0 VALUES (1, 'a', DATE '2024-01-02', 'q');",
+        "INSERT INTO T0 VALUES (2, NULL, DATE '2024-03-04', 'rs');",
+        "CREATE TABLE C1 AS SELECT x, y, d, z, x + 1 AS e1, y || 'b' AS e2, 'abc' AS e4, 12 AS e5, CAST(NULL AS NUMBER(2,0)) AS e6, NVL(y, 'zz') AS e7, UPPER(y) AS e8, TO_DATE('2004-01-01', 'YYYY-MM-DD') AS e9, d + 1 AS e10, x * 2.5 AS e12, COALESCE(y, z) AS e16 FROM T0;",
+        "SELECT * FROM C1 ORDER BY x;",
+        "CREATE TABLE C2 AS SELECT COUNT(*) AS n, MAX(y) AS m, SUM(x) AS s, AVG(x) AS a FROM T0;",
+        "CREATE TABLE C3 (a, b) AS SELECT x, y FROM T0 WHERE 1 = 0;",
+        "CREATE TABLE C4 (a NOT NULL, b, CONSTRAINT pk4 PRIMARY KEY (a)) AS SELECT x, y FROM T0;",
+        "INSERT INTO C4 VALUES (1, 'b');",
+        "CREATE TABLE C5 AS SELECT t.* FROM T0 t WHERE t.x > 1;",
+        "CREATE TABLE T1 (k NUMBER(3) PRIMARY KEY, v VARCHAR2(5) UNIQUE);",
+        "INSERT INTO T1 VALUES (7, 'v');",
+        "CREATE TABLE C6 AS SELECT k, v FROM T1;",
+        "INSERT INTO C6 VALUES (NULL, NULL);",
+        "CREATE TABLE C7 AS SELECT * FROM DUAL;",
+        "CREATE TABLE C8 AS (SELECT x FROM T0);",
+        "CREATE TABLE C9 AS SELECT x FROM T0 ORDER BY x DESC;",
+        "CREATE TABLE C10 AS SELECT d - 1 AS veille, d - d AS ecart, -x AS moins FROM T0;",
+        "SELECT * FROM C10 ORDER BY moins;"
+      ]
+    },
+    {
+      "name": "LDD : CREATE TABLE … AS SELECT (CTAS) : erreurs",
+      "script": [
+        "CREATE TABLE T0 (x NUMBER(4), y VARCHAR2(10));",
+        "INSERT INTO T0 VALUES (1, 'a');",
+        "CREATE TABLE E1 (a, a) AS SELECT x, y FROM T0;",
+        "CREATE TABLE E1 AS SELECT x, x FROM T0;",
+        "CREATE TABLE E1 AS SELECT x + 1 FROM T0;",
+        "CREATE TABLE E1 (a NUMBER) AS SELECT x FROM T0;",
+        "CREATE TABLE E1 (a) AS SELECT x, y FROM T0;",
+        "CREATE TABLE E1 AS SELECT NULL AS n FROM T0;",
+        "CREATE TABLE E1 AS SELECT '' AS n FROM T0;",
+        "CREATE TABLE E1 AS SELECT * FROM T0 t1, T0 t2;",
+        "CREATE TABLE E1 AS SELECT x FROM Absente;",
+        "CREATE TABLE E1 AS SELECT w FROM T0;",
+        "CREATE TABLE T0 AS SELECT * FROM T0;",
+        "CREATE TABLE E1 (a, ) AS SELECT x FROM T0;"
+      ]
+    },
+    {
+      "name": "LDD : colonne de clé étrangère sans type",
+      "script": [
+        "CREATE TABLE P (id NUMBER(5), code VARCHAR2(4 CHAR), CONSTRAINT pkp PRIMARY KEY (id), CONSTRAINT uqp UNIQUE (code));",
+        "INSERT INTO P VALUES (1, 'ab');",
+        "CREATE TABLE F (id REFERENCES P, c CONSTRAINT fkc REFERENCES P (code), n NUMBER);",
+        "INSERT INTO F VALUES (1, 'ab', 3);",
+        "INSERT INTO F VALUES (2, 'ab', 3);",
+        "CREATE TABLE F2 (id, n NUMBER, CONSTRAINT fk2 FOREIGN KEY (id) REFERENCES P);",
+        "CREATE TABLE F3 (id, n NUMBER);",
+        "CREATE TABLE F4 (c REFERENCES P (nope));",
+        "CREATE TABLE Q (k NUMBER(2) PRIMARY KEY, parent REFERENCES Q);",
+        "CREATE TABLE R (n NUMBER, c REFERENCES R);"
+      ]
+    },
+    {
+      "name": "LDD : CREATE TABLE … AS SELECT (CTAS) : jointures, vues, NVL, CAST, littéraux",
+      "script": [
+        "CREATE TABLE P (id NUMBER(5) PRIMARY KEY, nom VARCHAR2(20) NOT NULL, c CHAR(4));",
+        "CREATE TABLE Q (id NUMBER(3), nom VARCHAR2(7) NOT NULL, d DATE NOT NULL, z VARCHAR2(3));",
+        "INSERT INTO P VALUES (1, 'a', 'cc');",
+        "INSERT INTO P VALUES (2, 'bb', NULL);",
+        "INSERT INTO Q VALUES (1, 'q', DATE '2024-01-01', NULL);",
+        "INSERT INTO Q VALUES (3, 'r', DATE '2024-02-01', 'zz');",
+        "CREATE VIEW W AS SELECT z, id FROM Q;",
+        "CREATE TABLE T3 AS SELECT q.d, q.nom AS qn, p.nom AS pn FROM P p LEFT OUTER JOIN Q q ON p.id = q.id;",
+        "CREATE TABLE T4 AS SELECT p.nom FROM P p RIGHT JOIN Q q ON p.id = q.id;",
+        "CREATE TABLE T6 AS SELECT p.nom, q.nom AS qn FROM P p FULL JOIN Q q ON p.id = q.id;",
+        "CREATE TABLE T5 AS SELECT * FROM W;",
+        "CREATE TABLE T2 AS SELECT 'é' AS a, UPPER('ab') AS b, 'Été' AS c, 'éé' AS d FROM DUAL;",
+        "CREATE TABLE U1 AS SELECT COALESCE(z, 'inconnu') AS a, NVL(z, 'ab') AS a2, COALESCE(z, nom) AS f, NVL(q.nom, 'x') AS g, NVL(NULL, nom) AS h FROM Q q;",
+        "CREATE TABLE U2 AS SELECT NVL(c, 'abcdefgh') AS b, UPPER(nom) AS u, MAX(nom) AS m, LOWER(c) AS l FROM P GROUP BY c, nom;",
+        "CREATE TABLE U6 AS SELECT c || c AS a, nom || 'x' AS b FROM P;",
+        "CREATE TABLE U7 AS SELECT CAST(nom AS VARCHAR2(30)) AS a, CAST(id AS NUMBER(9)) AS b FROM P;",
+        "CREATE TABLE U8 AS SELECT p.nom FROM P q, Q p;",
+        "SELECT * FROM U1;",
+        "SELECT * FROM T3;",
+        "CREATE TABLE T11 (y NUMBER PRIMARY KEY);",
+        "ALTER TABLE T11 ADD (w REFERENCES T11);",
+        "INSERT INTO T11 VALUES (1, 1);",
+        "INSERT INTO T11 VALUES (2, 5);"
+      ]
     }
   ]
 }

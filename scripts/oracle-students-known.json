@@ -13,12 +13,6 @@
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "2b821f8c4358": {
-   "td": "r2.06/td1",
-   "q": "q19",
-   "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
-   "ecart": "session refusée par la page/résultat"
-  },
   "fc33c16cfd27": {
    "td": "r2.06/td1",
    "q": "q19",
