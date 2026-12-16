@@ -380,8 +380,9 @@ def main():
     questions, solutions, nq = build_questions_json(
         parsed, (schema_sql, insert_sql), meta, args.allow_multiple_hashes, oracle_only, theory,
         data_script, args.template_dir)
-    sessions = any(item.get("session") for s in questions["sections"] for item in s["items"])
-    if sessions:
+    # Script Oracle des données : point de départ des questions LDD/LMD et du LDD saisi dans
+    # une requête (la page le fait lire par la session simulée).
+    if data_script is not None:
         questions["database"]["oracleFile"] = "data/oracle.sql"
 
     pdf_src = None
@@ -396,7 +397,7 @@ def main():
     # Données SQLite-propres (filtrées) ; script Oracle : point de départ des questions
     # LDD/LMD, à charger tel quel sous Oracle par les étudiants.
     data_files = {"schema.sql": schema_sql, "insert.sql": insert_sql}
-    if sessions:
+    if data_script is not None:
         data_files["oracle.sql"] = data_script
     log(f"→ Émission du site dans {args.output}, puis audit anti-fuite")
     emit_site(args.template_dir, args.output, questions, data_files, leak_markers(parsed, solutions), pdf_src)

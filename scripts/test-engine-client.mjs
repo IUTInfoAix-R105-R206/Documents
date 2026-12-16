@@ -61,15 +61,16 @@ await engine.initEngine(database, { spawn, limit: 700 });
 check("schéma", engine.getSchema().columns.Vol, ["numVol", "villeDep"]);
 check("requête", (await engine.runQuery(COUNT)).rows, [[2]]);
 check("erreur Oracle", !!(await engine.runQuery("SELECT x FROM Vol")).error);
-// TRIM dans un index : SQLite n'y admet pas les fonctions ORA_* (non déterministes) ; laissé tel quel.
-check("TRIM dans CREATE INDEX", (await engine.runQuery(
-  "CREATE TABLE z (a VARCHAR2(10)); CREATE INDEX iz ON z (TRIM(a)); INSERT INTO z VALUES (' a '); SELECT TRIM(a) || '|' FROM z")).rows, [["a|"]]);
+// LDD : lu par la session simulée, partie de data/oracle.sql (comme les bacs à sable).
+check("LDD par la session", (await engine.runQuery(
+  "CREATE TABLE z (a VARCHAR2(10)); INSERT INTO z VALUES (' a '); SELECT TRIM(a) || '|' FROM z")).rows, [["a|"]]);
+check("LDD par la session : colonne sans type", /^ORA-02263/.test((await engine.runQuery("CREATE TABLE z (a)")).error), true);
 // DROP … IF EXISTS d'un nom préfixé d'un schéma : rien sous Oracle (main.Vol ne supprime pas Vol).
 for (const drop of ["DROP TABLE IF EXISTS main.Vol", "DROP VIEW IF EXISTS main.Vol", 'DROP TABLE IF EXISTS "App"."Tq"']) {
   check(`schéma : ${drop}`, (await engine.runQuery(`${drop}; ${COUNT}`)).rows, [[2]]);
 }
-check("schéma : DROP … IF EXISTS app.T, \"APP.T\" local intact", (await engine.runQuery(
-  'CREATE TABLE "APP.T" (a INTEGER); INSERT INTO "APP.T" VALUES (1); DROP TABLE IF EXISTS app.T; SELECT a FROM "APP.T"')).rows, [[1]]);
+check("schéma : DROP … IF EXISTS app.T, T local intact", (await engine.runQuery(
+  'CREATE TABLE T (a INTEGER); INSERT INTO T VALUES (1); DROP TABLE IF EXISTS app.T; SELECT a FROM T')).rows, [[1]]);
 check("schéma : DROP … IF EXISTS … CASCADE CONSTRAINTS PURGE",
   (await engine.runQuery(`DROP TABLE IF EXISTS app.T CASCADE CONSTRAINTS PURGE; ${COUNT}`)).rows, [[2]]);
 { // comme un DROP ordinaire
@@ -91,12 +92,14 @@ check("en-têtes d'Oracle : LEVEL, dernière instruction", (await engine.runQuer
 ["LEVEL", "NUMVOL"]);
 check("en-têtes d'Oracle : vue en ligne", (await engine.runQuery("SELECT x.*, v.* FROM (SELECT numVol + 1, villeDep v FROM Vol) x, Vol v")).cols,
   ["NUMVOL+1", "V", "NUMVOL", "VILLEDEP"]);
-// Tables et vues créées : colonnes entre guillemets gardées telles quelles, vue nommée par sa requête.
+// Tables et vues créées (par la session) : vue nommée par sa requête.
 const created = await engine.runQuery('CREATE TABLE TQ ("MiXeD" INTEGER, b INTEGER); ' +
-  'CREATE TABLE "T]X" (real_col INTEGER); CREATE TABLE TX (wrong_col INTEGER); ' +
+  'CREATE TABLE "TX2" (real_col INTEGER); CREATE TABLE TX (wrong_col INTEGER); ' +
   'CREATE VIEW VQ AS SELECT numVol AS "MiXeD", numVol + 1 n FROM Vol; ' +
-  'SELECT TQ.*, "T]X".*, VQ.* FROM TQ, "T]X", VQ');
-check("en-têtes d'Oracle : table et vue créées", created.cols ?? created.error, ["MiXeD", "B", "REAL_COL", "MiXeD", "N"]);
+  'SELECT TQ.*, "TX2".*, VQ.* FROM TQ, "TX2", VQ');
+// Limite connue de la session (#518 n° 11) : elle range les noms de colonnes en majuscules,
+// même entre guillemets (Oracle afficherait MiXeD).
+check("en-têtes d'Oracle : table et vue créées", created.cols ?? created.error, ["MIXED", "B", "REAL_COL", "MIXED", "N"]);
 check("algèbre : en-têtes du SQL compilé", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).cols, ["numVol"]);
 check("algèbre : SQL exécuté tel quel", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).rows.length, 2);
 

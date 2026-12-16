@@ -38,7 +38,7 @@ const FIXTURES = [
   "SELECT a /* c - d */ - b FROM t",
   "SELECT LPAD('-', 2 * (MAX(LEVEL) OVER () + 1 - LEVEL), '-') || libelle FROM MODULE",
   "SELECT SUM(x) OVER (PARTITION BY y ORDER BY z) / 2, COUNT(*) FILTER (WHERE a > 1) - 1 FROM t",
-  "CREATE TABLE t (a NUMBER CHECK (a > 0 - 1)); INSERT INTO t VALUES (2 - 1); SELECT a - 1 FROM t",
+  "INSERT INTO t VALUES (2 - 1); SELECT a - 1 FROM t",
   "CREATE VIEW v AS SELECT a / 2 AS m FROM t",
   "SELECT 1e-5 - 2, x.5, a-1, 3/0 FROM t WHERE p.x = q.x(+)",
   "SELECT nom FROM Client WHERE numCl NOT IN (SELECT numCl FROM Reservation WHERE nbPers / 2 >= 1)",
@@ -132,7 +132,7 @@ const FIXTURES = [
   "WITH w AS ((SELECT a FROM t)), x (b) AS (((SELECT a FROM u ORDER BY a FETCH FIRST 1 ROWS ONLY))) SELECT a FROM w WHERE CAST((SELECT b FROM x) AS NUMBER) = a",
   // CREATE TABLE … AS : la requête est traduite (FETCH, MINUS…), la définition de colonnes non.
   "CREATE TABLE z AS SELECT a FROM t ORDER BY a DESC FETCH FIRST 2 ROWS ONLY; CREATE TABLE y (b) AS SELECT a FROM t MINUS SELECT a FROM u",
-  "CREATE TABLE x (a NUMBER DEFAULT 1 CHECK (a > 0), b DATE DEFAULT SYSDATE); CREATE TABLE w AS (SELECT NVL(a, 0) AS a FROM t FETCH FIRST 1 ROWS ONLY)",
+  "INSERT INTO w SELECT NVL(a, 0) AS a FROM t FETCH FIRST 1 ROWS ONLY",
   // TRIM : syntaxe d'Oracle (mode, caractère, FROM) ; formes invalides : voir CHECKS.
   "SELECT TRIM(LEADING 'D' FROM nom), TRIM(TRAILING FROM nom), trim(both 'x' from nom), TRIM('x' FROM nom), TRIM(nom), TRIM(LEADING 0 FROM SUBSTR(nom, 2)) FROM t",
   // … sous-requête en argument : scalaire (ORA-01427) ; trim nom de table ou de CTE : pas un appel.

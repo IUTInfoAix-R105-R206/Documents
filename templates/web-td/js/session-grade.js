@@ -24,6 +24,32 @@ export function lastResult(steps) {
   return steps.filter((s) => s.rows && RE_QUERY.test(s.sql)).pop() ?? null;
 }
 
+// LDD saisi dans une page de requêtes : un script dont une instruction commence par l'un de ces
+// mots passe par la session (runDdlScript), comme dans les bacs à sable.
+const RE_DDL = /^\s*(?:CREATE|ALTER|DROP|TRUNCATE|RENAME|COMMENT)\b/i;
+
+export function hasDdl(script) {
+  return splitScript(script).some((s) => RE_DDL.test(s));
+}
+
+// Exécute un script de page qui contient du LDD dans une session neuve, partie des données
+// d'origine (dataScript : data/oracle.sql). Rendu comme runQuery : { error } de la première
+// instruction refusée, sinon { cols, rows } de la dernière instruction si c'est une requête
+// (rien après du LDD ou du LMD), chaque cellule passée par map.
+export function runDdlScript(SQL, dataScript, script, map = (v) => v) {
+  const session = startSession(SQL, dataScript, []);
+  try {
+    const steps = session.run(script);
+    const failed = steps.find((s) => s.error);
+    if (failed) return { error: failed.error };
+    const last = steps[steps.length - 1];
+    if (!last?.rows || !RE_QUERY.test(last.sql)) return { cols: [], rows: [] };
+    return { cols: last.cols, rows: last.rows.map((row) => row.map(map)) };
+  } finally {
+    session.close();
+  }
+}
+
 // Prérequis pas encore réussis : la question reste bloquée tant que la liste n'est pas vide.
 export function missingPrerequisites(question, isExact) {
   return question.session.requires.filter((id) => !isExact(id));

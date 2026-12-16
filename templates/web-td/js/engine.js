@@ -12,7 +12,7 @@
 
 import { registerOracleFunctions, setupOracle, hourOnly, scalarHeader } from "./oracle-compat.js";
 import { runOracle } from "./oracle-run.js";
-import { runSessionAnswer } from "./session-grade.js";
+import { runSessionAnswer, hasDdl, runDdlScript } from "./session-grade.js";
 import { executeAll } from "./execute.js";
 
 let SQL = null;
@@ -35,7 +35,8 @@ export async function initEngine(schemaUrl, insertUrl, loaded = null) {
   db.close();
 }
 
-// Questions LDD/LMD : script Oracle des données (point de départ de chaque session).
+// Script Oracle des données : point de départ de chaque session (questions LDD/LMD, et LDD
+// saisi dans une requête, voir runQueryTranslated).
 export async function initSession(oracleUrl) {
   oracleScript = await fetch(oracleUrl).then((r) => r.text());
 }
@@ -65,6 +66,11 @@ export function runQuery(sql, mode = "sql") {
 export function runQueryTranslated(sql, mode = "sql") {
   if (!SQL || !snapshot) {
     return { error: "Le moteur SQL est encore en cours de chargement : réessayez dans un instant." };
+  }
+  // LDD (CREATE, ALTER, DROP…) : la session simulée, partie des données d'origine, le lit
+  // comme Oracle (types, contraintes, dictionnaire), comme dans les bacs à sable.
+  if (mode !== "algebra" && oracleScript !== null && hasDdl(sql)) {
+    return { ...runDdlScript(SQL, oracleScript, sql, hourOnly), translated: null };
   }
   const db = new SQL.Database(snapshot);
   // Fonctions ORA_* : elles ne sont pas dans l'instantané, seulement la table DUAL.
