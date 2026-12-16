@@ -205,12 +205,6 @@
    "famille": "F17 autres codes d'erreur différents",
    "ecart": "codes"
   },
-  "1d0a7d543393": {
-   "td": "r2.06/td2",
-   "q": "q20",
-   "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "7e62d4265a57": {
    "td": "r2.06/td2",
    "q": "q20",
@@ -241,35 +235,17 @@
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
-  "c89a00215e08": {
-   "td": "r2.06/td2",
-   "q": "q21",
-   "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "61f123b6b5fa": {
    "td": "r2.06/td2",
    "q": "q29",
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "c110a4fdd857": {
-   "td": "r2.06/td2",
-   "q": "q29",
-   "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "05feb0fc2f60": {
    "td": "r2.06/td2",
    "q": "q31",
    "famille": "F4 LIMIT / TOP",
    "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "7b2ac794a653": {
-   "td": "r2.06/td2",
-   "q": "q31",
-   "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "c52ce481b068": {
    "td": "r2.06/td2",
@@ -372,12 +348,6 @@
    "q": "q11",
    "famille": "F7 ORDER BY dans une sous-requête",
    "ecart": "codes"
-  },
-  "c86a8de1acdd": {
-   "td": "r2.06/td3",
-   "q": "q11",
-   "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "1c061783897c": {
    "td": "r2.06/td3",
@@ -571,12 +541,6 @@
    "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
    "ecart": "codes"
   },
-  "e40ec3898c6d": {
-   "td": "r2.06/td5",
-   "q": "q1",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
   "4555aa62e54e": {
    "td": "r2.06/td5",
    "q": "q10",
@@ -595,34 +559,10 @@
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "codes"
   },
-  "e4590ae769da": {
-   "td": "r2.06/td5",
-   "q": "q12",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
-   "ecart": "codes"
-  },
   "e44bb89c1ead": {
    "td": "r2.06/td5",
    "q": "q13",
    "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "8053dacbbdec": {
-   "td": "r2.06/td5",
-   "q": "q14",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "c88e9a1eef28": {
-   "td": "r2.06/td5",
-   "q": "q14",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "ab030b1c9b58": {
-   "td": "r2.06/td5",
-   "q": "q19",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
    "ecart": "codes"
   },
   "db4debda2cd8": {
@@ -630,18 +570,6 @@
    "q": "q21",
    "famille": "F5 WITH récursif mal formé (RECURSIVE, sans colonnes, UNION)",
    "ecart": "acceptée par la page, refusée par Oracle"
-  },
-  "1beff14273bd": {
-   "td": "r2.06/td5",
-   "q": "q22",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
-   "ecart": "codes"
-  },
-  "01bcb3ba129b": {
-   "td": "r2.06/td5",
-   "q": "q6",
-   "famille": "F3 FETCH … WITH TIES",
-   "ecart": "refusée par la page, acceptée par Oracle"
   },
   "1fb11d254e21": {
    "td": "r2.06/td5",
@@ -665,18 +593,6 @@
    "td": "r2.06/td5",
    "q": "q6",
    "famille": "F11 ROWNUM",
-   "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "17e6fbb60305": {
-   "td": "r2.06/td5",
-   "q": "q7",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
-   "ecart": "codes"
-  },
-  "b0d9e3c9640c": {
-   "td": "r2.06/td5",
-   "q": "q7",
-   "famille": "F12 fonctions analytiques (DISTINCT OVER, RATIO_TO_REPORT, dans ",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
   "7be74a1e38ff": {
