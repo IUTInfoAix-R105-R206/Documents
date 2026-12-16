@@ -214,6 +214,11 @@ check(rev[0].get("hashSorted") == rev[0].get("reverseSorted")
       and rev[0].get("hashOrdered") != rev[0].get("reverseOrdered"),
       f"générateur : garde de déterminisme rejouée par la session : {rev[0]}")
 check(rev[1].get("hashOrdered") == rev[1].get("reverseOrdered"), f"générateur : ORDER BY stable par la session : {rev[1]}")
+# Une erreur du rejeu à l'envers n'est pas effacée : le résultat de la variante est une erreur.
+flaky = webtd_js.run(SCHEMA, INSERT, [
+    "CREATE VIEW V AS SELECT a FROM T;\nSELECT a FROM V WHERE (SELECT CASE WHEN a = 1 THEN 0 "
+    "ELSE TO_NUMBER('bad') END FROM T FETCH FIRST 1 ROW ONLY) = 1"], reverse=True, oracle=ORACLE)["results"]
+check("ORA-01722" in flaky[0].get("error", ""), f"générateur : erreur du rejeu à l'envers remontée : {flaky[0]}")
 without = webtd_js.run(SCHEMA, INSERT, LDD[1:], rows=True)["results"]
 check(without[0].get("rows") == [[3]], f"générateur sans oracle.sql : base de la page : {without[0]}")
 
