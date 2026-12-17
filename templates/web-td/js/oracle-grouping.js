@@ -117,13 +117,14 @@ function emptySets(r, sel) {
   const g = sel.region("GROUP", 2);
   const parts = g ? r.splitTop(...g) : [];
   const empty = ([s, e]) => e - s === 2 && r.isOp(s, "(") && r.isOp(s + 1, ")");
-  if (!parts.some(empty) || groupItems(r, sel)) return null;
+  if (!parts.some(empty) || parts.some(([s, e]) => e <= s) || groupItems(r, sel)) return null;
   const kept = parts.filter((p) => !empty(p)).map(([s, e]) => r.src.slice(r.t[s][2], r.t[e - 1][3]));
   let depth = 0, aggregate = false, nested = false;
   const inside = [];                             // profondeurs des agrégats ouverts
   for (const [a, b] of [...sel.items, sel.region("HAVING")].filter(Boolean)) {
     for (let m = a; m < b; m++) {
-      if (r.isOp(m, "(")) depth++;
+      if (r.isOp(m, "(") && r.isWord(m + 1, "SELECT", "WITH")) m = r.matchParen(m, b) ?? b;   // ses agrégats sont à elle
+      else if (r.isOp(m, "(")) depth++;
       else if (r.isOp(m, ")")) { depth--; while (inside.length && inside[inside.length - 1] > depth) inside.pop(); }
       else if (r.t[m][0] === "id" && AGGREGATES.has(r.t[m][1].toUpperCase()) && r.isOp(m + 1, "(")) {
         if (r.isWord((r.matchParen(m + 1, b) ?? b) + 1, "OVER")) continue;

@@ -34,7 +34,7 @@ function nthFrom(rw, m) {
     depth += (rw.isOp(k, ")") ? 1 : 0) - (rw.isOp(k, "(") ? 1 : 0);
     if (depth === 0) break;
   }
-  return rw.isWord(k - 1, "NTH_VALUE");
+  return k > 0 && rw.isWord(k - 1, "NTH_VALUE");
 }
 
 // readQuery(sql ou Rewriter) → lecture :

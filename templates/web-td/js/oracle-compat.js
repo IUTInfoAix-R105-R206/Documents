@@ -4171,7 +4171,7 @@ export function oraWindowAvgDistinct(json) {
 // n-ième valeur de la fenêtre (depuis la fin si back, sans les NULL si ignore), fallback sans elle.
 export function oraWindowNth(json, n, back, ignore, fallback) {
   const values = ignore ? windowValues(json) : JSON.parse(json);
-  if (!(n >= 1)) return fallback;
+  if (!(n >= 1)) throw `ORA-01428: Argument ${n ?? "NULL"} is out of range. - le rang cherché part de 1.`;
   return (back ? values[values.length - n] : values[n - 1]) ?? (n > values.length ? fallback : null);
 }
 export function oraWindowMedian(json) {
