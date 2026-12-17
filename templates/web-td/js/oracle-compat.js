@@ -36,7 +36,7 @@ import { RESERVED, FUNCTIONS, AGGREGATES, functionError } from "./oracle-functio
 import { readQuery, ALIAS_WORDS } from "./query-reading.js";
 import { rewriteAnalytic, checkWindows } from "./oracle-analytic.js";
 import { rewriteClauseOrder, checkClauses } from "./oracle-clauses.js";
-import { rewriteRecursive, checkRecursive, oraRecursivePath, oraRecursiveCycle, oraSearchKey } from "./oracle-recursive.js";
+import { rewriteRecursive, checkRecursive, oraRecursiveCycle, oraSearchKey } from "./oracle-recursive.js";
 import { checkJoins } from "./oracle-joins.js";
 import { checkNames } from "./oracle-names.js";
 import { checkSyntax } from "./oracle-syntax.js";
@@ -3880,7 +3880,7 @@ export function oraWindowMedian(json) {
 }
 
 export const ORACLE_FUNCTIONS = {
-  ORA_YM: oraYm, ORA_RPATH: oraRecursivePath, ORA_RCYCLE: oraRecursiveCycle, ORA_SKEY: oraSearchKey,
+  ORA_YM: oraYm, ORA_RCYCLE: oraRecursiveCycle, ORA_SKEY: oraSearchKey,
   ORA_W_SUM_DISTINCT: oraWindowSumDistinct, ORA_W_AVG_DISTINCT: oraWindowAvgDistinct, ORA_W_MEDIAN: oraWindowMedian,
   ORA_ADD: oraAdd, ORA_SUB: oraSub, ORA_DIV: oraDiv, ORA_CONCAT: oraConcat,
   ORA_NVL: oraNvl, ORA_NVL2: oraNvl2, ORA_MOD: oraMod, ORA_LPAD: oraLpad,

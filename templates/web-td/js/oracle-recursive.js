@@ -277,12 +277,13 @@ function checkClauses(r, cte, clauses) {
 // WITH récursif réécrit pour SQLite : l'élément P devient ora__rN, qui porte en plus le chemin
 // de chaque ligne (ses ancêtres, ou leurs colonnes de CYCLE), son niveau, sa clé de tri de
 // SEARCH et sa marque de cycle ; P lit ora__rN. Sans CYCLE, une ligne égale à un ancêtre lève
-// ORA-32044 (ORA_RPATH) comme Oracle, au lieu de boucler ; avec CYCLE, elle est marquée et
+// ORA-32044 (ORA_RCYCLE) comme Oracle, au lieu de boucler ; avec CYCLE, elle est marquée et
 // n'est plus développée. SEARCH numérote les lignes par ROW_NUMBER sur la clé (ORA_SKEY : en
 // profondeur, clé du parent suivie des valeurs du BY ; en largeur, niveau puis valeurs).
 // Un élément non récursif garde son corps, ses clauses (ignorées par Oracle) sont retirées.
 // Non réécrit (laissé à SQLite) : * dans l'étape, ou dans l'initialisation avec SEARCH ou CYCLE,
 // étape qui a d'autres clauses que FROM et WHERE.
+const PATH_LENGTH = 400;
 function expandRecursive(sql) {
   for (const skip = new Set(); ;) {
     const r = new Rewriter(sql);
@@ -338,8 +339,28 @@ function expandRecursive(sql) {
     const cyc = cycle ? cycle.cols.map((x) => names.indexOf(x)) : null;
     // Colonne de SEARCH ou CYCLE absente de la liste : refus d'Oracle (checkClauses), rien à réécrire.
     if (cyc?.includes(-1) || search?.keys.some((k) => !names.includes(k.name))) return null;
-    const path = cyc ? `ORA_RPATH(${A}.ora__path, ${parent(cyc)}, NULL)` : `ORA_RPATH(${A}.ora__path, ${parent(all)}, ${row(step.sel, all)})`;
-    const mark = cyc ? `ORA_RCYCLE(${A}.ora__path, ${parent(cyc)}, ${row(step.sel, cyc)})` : "0";
+    // Chemin, calculé par SQLite sans fonction JS : textes JSON (json_array) de lignes, chacun
+    // suivi de char(30), que JSON échappe (aucune valeur ne le contient), réduit à ses
+    // PATH_LENGTH derniers caractères ; la traduction ne touche ni concat, ni substring, ni
+    // [instr] (instr d'Oracle deviendrait ORA_INSTR, || ORA_CONCAT : un appel JS par ligne).
+    // Un cycle plus long que le chemin gardé est arrêté par les garde-fous (lignes, temps).
+    const sep = "char(30)";
+    let path, mark = "0";
+    if (cyc) {
+      // CYCLE : colonnes de CYCLE des ancêtres et de la ligne, marquée si elle égale un ancêtre.
+      const prev = `COALESCE(${A}.ora__path, concat(${sep}, ${parent(cyc)}, ${sep}))`;
+      const own = row(step.sel, cyc);
+      path = `substring(concat(${prev}, ${own}, ${sep}), -${PATH_LENGTH})`;
+      mark = `CASE [instr](${prev}, concat(${sep}, ${own}, ${sep})) WHEN 0 THEN 0 ELSE 1 END`;
+    } else {
+      // Sans CYCLE : ancêtres de la ligne (toutes colonnes, lues sur le parent A, sans réévaluer
+      // les expressions de l'étape). Le parent égal à l'un des siens lève ORA-32044 quand il est
+      // développé : ses enfants sont ceux de cet ancêtre, la récursion ne s'arrêterait pas.
+      const prev = `COALESCE(${A}.ora__path, ${sep})`;
+      const self = parent(all);
+      path = `CASE [instr](${prev}, concat(${sep}, ${self}, ${sep})) WHEN 0 THEN ` +
+        `substring(concat(${prev}, ${self}, ${sep}), -${PATH_LENGTH}) ELSE ORA_RCYCLE(${self}) END`;
+    }
     let key = "''", start = "''";
     if (search) {
       const by = search.keys.map((k) => names.indexOf(k.name));
@@ -355,14 +376,16 @@ function expandRecursive(sql) {
     const edits = [
       [t[cte.name][2], t[cte.body - 2][3], `${inner} (${cols.join(", ")}, ora__path, ora__level, ora__key, ora__cyc)`],
       [before(anchor.sel), before(anchor.sel), `, NULL, 0, ${start}, 0`],
-      [before(step.sel), before(step.sel), `, ${path}, ${A}.ora__level + 1, ${key}, ${mark}`],
+      // Niveau lu par SEARCH BREADTH FIRST seulement (+ devient ORA_ADD : un appel JS par ligne).
+      [before(step.sel), before(step.sel), `, ${path}, ${search?.breadth ? `${A}.ora__level + 1` : "0"}, ${key}, ${mark}`],
       [t[rel.table][2], t[rel.table][3], rel.alias !== null ? inner : `${inner} ${A}`],
     ];
     const last = t[step.end - 1][3];
-    if ("WHERE" in step.sel.clauses) {
+    // Ligne marquée par CYCLE : plus développée. Sans CYCLE, aucune ligne n'est marquée.
+    if (cyc && "WHERE" in step.sel.clauses) {
       const w = t[step.sel.clauses.WHERE][3];
       edits.push([w, w, " ("], [last, last, `) AND ${A}.ora__cyc = 0`]);
-    } else {
+    } else if (cyc) {
       edits.push([last, last, ` WHERE ${A}.ora__cyc = 0`]);
     }
     const literal = (v) => (v[0] === "num" ? `'${v[1]}'` : v[1]);
@@ -377,44 +400,12 @@ function expandRecursive(sql) {
 
 // ── Exécution (fonctions appelées par SQLite) ────────────────────────────────
 
-// Chemin d'une ligne : empreintes (64 bits, 16 chiffres hexadécimaux) de ses PATH_DEPTH derniers
-// ancêtres, sans JSON à relire : le coût d'une ligne ne dépend ni de la profondeur ni de la
-// taille des valeurs. Un cycle plus long que PATH_DEPTH est arrêté par les garde-fous (lignes,
-// temps) au lieu d'ORA-32044 ; une collision d'empreintes sur 64 bits est négligeable.
-const PATH_DEPTH = 64, PRINT = 16;
-function fingerprint(json) {
-  const s = JSON.stringify(JSON.parse(json));           // 1.0 et 1 : même valeur, même empreinte
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
-}
-function inPath(path, print) {
-  for (let i = 0; i < path.length; i += PRINT) if (path.startsWith(print, i)) return true;
-  return false;
-}
-const extend = (path, parent) => ((path ?? "") + fingerprint(parent)).slice(-PATH_DEPTH * PRINT);
-
-// Chemin d'une ligne de l'étape récursive : celui de son parent, suivi du parent (ses colonnes,
-// ou celles de CYCLE). row : la ligne produite, qui ne doit égaler aucun ancêtre (ORA-32044).
-export function oraRecursivePath(path, parent, row) {
-  const seen = extend(path, parent);
-  if (row !== null && row !== undefined && inPath(seen, fingerprint(row))) {
-    throw "ORA-32044: cycle detected while executing recursive WITH query - une ligne de l'étape récursive " +
-      "est égale (sur toutes ses colonnes) à l'une des lignes dont elle descend : la récursion ne s'arrêterait " +
-      "pas. Ajoutez une condition d'arrêt, ou une clause CYCLE colonnes SET marque TO 'O' DEFAULT 'N' après le corps du WITH.";
-  }
-  return seen;
-}
-
-// Marque de cycle (1 ou 0) d'une ligne : ses colonnes de CYCLE égalent-elles celles d'un ancêtre ?
-export function oraRecursiveCycle(path, parent, row) {
-  return inPath(extend(path, parent), fingerprint(row)) ? 1 : 0;
+// Lève ORA-32044 : une ligne de l'étape récursive égale à l'un de ses ancêtres (row, inutilisé,
+// lie l'appel à la ligne : SQLite ne l'évalue pas comme une constante).
+export function oraRecursiveCycle(row) {
+  throw "ORA-32044: cycle detected while executing recursive WITH query - une ligne de l'étape récursive " +
+    "est égale (sur toutes ses colonnes) à l'une des lignes dont elle descend : la récursion ne s'arrêterait " +
+    "pas. Ajoutez une condition d'arrêt, ou une clause CYCLE colonnes SET marque TO 'O' DEFAULT 'N' après le corps du WITH.";
 }
 
 // Clé de tri de SEARCH : prefix suivi des valeurs (tableau JSON), chacune codée pour que
