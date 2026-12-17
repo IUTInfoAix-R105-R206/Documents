@@ -75,15 +75,25 @@ def code(result):
 ISO = "YYYY-MM-DD HH24:MI:SS"
 
 
+def date_format(check, nls):
+    """nls == "default" : format de date par défaut d'Oracle (DD-MON-RR) pour les instructions
+    du scénario, ISO pour les relevés de l'état (tables, dictionnaire)."""
+    if nls != "default":
+        return ""
+    return f"ALTER SESSION SET NLS_DATE_FORMAT = '{ISO if check['state'] else 'DD-MON-RR'}';\n"
+
+
+def shown(check, rows, nls):
+    """Lignes d'une instruction à comparer : au format par défaut, dates ramenées à AAAA-MM-JJ."""
+    return parity.default_dates(rows) if nls == "default" and not check["state"] else rows
+
+
 def run_oracle(engine, data, checks, nls=None):
     """Joue sous Oracle les instructions d'un scénario rejoué dans la session simulée.
     Renvoie les résultats Oracle alignés sur `checks`, None quand la sortie manque.
     nls == "default" : format de date par défaut d'Oracle (DD-MON-RR), celui que simulent
     les pages pour les conversions implicites, au lieu du format ISO de lecture."""
-    def dates(c):  # relevés de l'état en ISO ; instructions du scénario au format demandé
-        return (f"ALTER SESSION SET NLS_DATE_FORMAT = '{ISO if c['state'] else 'DD-MON-RR'}';\n"
-                if nls == "default" else "")
-    body = "".join(dates(c) + f"PROMPT @@BEGIN {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n")
+    body = "".join(date_format(c, nls) + f"PROMPT @@BEGIN {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n")
                    + f"PROMPT @@END {i}@@\n" for i, c in enumerate(checks))
     engine.cleanup_schema()
     engine._run(engine._sqlplus(), input="PURGE RECYCLEBIN;\nEXIT\n")
@@ -171,7 +181,8 @@ def main():
         oracle = run_oracle(engine, data, checks, nls)
         both = [i for i, (c, o) in enumerate(zip(checks, oracle))
                 if o is not None and "error" not in o and code(o) == code(c["result"])]
-        sets = [rows for i in both for rows in (checks[i]["result"].get("rows", []), oracle[i]["rows"])]
+        sets = [shown(checks[i], rows, nls) for i in both
+                for rows in (checks[i]["result"].get("rows", []), oracle[i]["rows"])]
         signed = webtd_js.session("signatures", days=sorted(days), sets=sets)["signatures"]
         signatures = {i: (signed[2 * k], signed[2 * k + 1]) for k, i in enumerate(both)}
         problems = run["problems"] + compare(checks, oracle, signatures)

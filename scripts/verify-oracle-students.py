@@ -105,12 +105,13 @@ def play_queries(engine, td_dir, answers):
     engine.load_schema(data_dir)
     data = parity.gwt.load_data(str(data_dir))
     sqls = [a["sql"] for a in answers]
-    raw = parity.run_oracle_batch(engine, sqls)
+    # Format de date par défaut d'Oracle (DD-MON-RR), celui que simulent les pages.
+    raw = parity.run_oracle_batch(engine, sqls, ["default"] * len(sqls))
     for sql, r in zip(sqls, raw):
         if "error" in r and r["error"].startswith("sortie sqlplus illisible"):
             raise Unreadable(f"Oracle n'a pas répondu ({r['error']}) pour « {short(sql, 80)} »")
-    ora = parity.with_page_shape(data, raw)
-    web = parity.run_web(data, sqls)
+    ora = parity.default_shape(data, raw)
+    web = parity.default_shape(data, parity.run_web(data, sqls))
     return [compare_query(s, o, w) for s, o, w in zip(sqls, ora, web)]
 
 
@@ -149,14 +150,14 @@ def run_oracle_scenarios(engine, data, runs):
     batch = [s for s, checks in enumerate(runs) if not any(RE_ALONE.match(c["sql"]) for c in checks)]
     for s, checks in enumerate(runs):
         if s not in batch:
-            out[s] = vos.run_oracle(engine, data, checks)
+            out[s] = vos.run_oracle(engine, data, checks, "default")
     parts = []
     for s in batch:
         # Réglages avant les données : chaque scénario les charge dans le même état.
         parts.append("WHENEVER SQLERROR CONTINUE\nROLLBACK;\nCLEAR BUFFER\n" + parity.SQLPLUS_SETTINGS + CLEANUP +
                      data + "\nCOMMIT;\n" + parity.SQLPLUS_SETTINGS)
         for i, c in enumerate(runs[s]):
-            parts.append(f"PROMPT @@S {s} {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n") +
+            parts.append(vos.date_format(c, "default") + f"PROMPT @@S {s} {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n") +
                          f"PROMPT @@E {s} {i}@@\n")
         parts.append("ROLLBACK;\nCLEAR BUFFER\n")
     if batch:
@@ -195,7 +196,8 @@ def play_sessions(engine, td_dir, answers, expected):
         checks = run["checks"]
         both = [i for i, (c, o) in enumerate(zip(checks, theirs))
                 if o is not None and "error" not in o and vos.code(o) == vos.code(c["result"])]
-        sets = [rows for i in both for rows in (checks[i]["result"].get("rows", []), theirs[i]["rows"])]
+        sets = [vos.shown(checks[i], rows, "default") for i in both
+                for rows in (checks[i]["result"].get("rows", []), theirs[i]["rows"])]
         signed = webtd_js.session("signatures", days=days, sets=sets)["signatures"]
         signatures = {i: (signed[2 * k], signed[2 * k + 1]) for k, i in enumerate(both)}
         compared = vos.compare(checks, theirs, signatures)

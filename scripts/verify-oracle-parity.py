@@ -212,6 +212,37 @@ def parse_csv_line(line):
     return fields
 
 
+MONTHS = {m: i + 1 for i, m in enumerate(
+    ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
+RE_DEFAULT_DATE = re.compile(r"^(\d{2})-([A-Z]{3})-(\d{2})$")
+RE_ISO_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}(:\d{2})?$")
+
+
+def default_dates(rows):
+    """Résultat joué au format de date par défaut d'Oracle (DD-MON-RR, sans heure) : chaque
+    cellule JJ-MON-AA ou AAAA-MM-JJ HH:MI[:SS] devient AAAA-MM-JJ (RR : 00-49 → 20xx). À
+    appliquer aux deux côtés d'une comparaison."""
+    def cell(v):
+        if not isinstance(v, str):
+            return v
+        m = RE_DEFAULT_DATE.match(v)
+        if m and m.group(2) in MONTHS:
+            yy = int(m.group(3))
+            return f"{2000 + yy if yy < 50 else 1900 + yy}-{MONTHS[m.group(2)]:02d}-{m.group(1)}"
+        m = RE_ISO_TIME.match(v)
+        return m.group(1) if m else v
+    return [[cell(v) for v in row] for row in rows]
+
+
+def default_shape(data, results):
+    """Résultats (Oracle ou page) d'une requête jouée au format par défaut : dates ramenées à
+    AAAA-MM-JJ (default_dates), empreintes recalculées par la forme des pages."""
+    for r in results:
+        if "error" not in r:
+            r["rows"] = default_dates(r["rows"])
+    return with_page_shape(data, results)
+
+
 def oracle_value(text, quoted):
     """Convertit un champ CSV sqlplus vers la représentation du jeu SQLite :
     texte/date (entre guillemets) → str, date à minuit → 'YYYY-MM-DD',

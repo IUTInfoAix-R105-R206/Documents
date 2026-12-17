@@ -130,7 +130,8 @@ export function dateItems(sql, schema) {
   if (!schema?.[TYPES]) return null;
   const r = new Rewriter(sql);
   const reading = r.reading();
-  let depth = 0, at = -1;
+  // 1re branche entre parenthèses ((SELECT …) UNION …) : son SELECT, le premier du texte.
+  let depth = 0, at = r.isOp(0, "(") ? r.t.findIndex((x, k) => r.isWord(k, "SELECT")) : -1;
   for (let k = 0; k < r.t.length && at < 0; k++) {
     if (r.isOp(k, "(")) depth++;
     else if (r.isOp(k, ")")) depth--;
