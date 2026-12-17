@@ -861,6 +861,8 @@ class Checker extends Rewriter {
   uncovered(a, b, keys, columns) {
     let m = a;
     while (m < b) {
+      const part = this.groupedPart(a, m, b, keys);
+      if (part !== null) { m = part; continue; }
       const [kind, text] = this.t[m];
       const up = text.toUpperCase();
       if (this.isOp(m, "(")) {
@@ -914,6 +916,42 @@ class Checker extends Rewriter {
       m++;
     }
     return null;
+  }
+
+  // Priorité de l'opérateur le moins prioritaire de [a, b[, hors parenthèses et CASE : 1 pour
+  // + - ||, 2 pour * /, 3 sans opérateur à deux opérandes.
+  weakest(a, b) {
+    let depth = 0, low = 3;
+    for (let m = a; m < b; m++) {
+      if (this.isOp(m, "(") || this.isWord(m, "CASE")) depth++;
+      else if (this.isOp(m, ")") || this.isWord(m, "END")) depth--;
+      else if (depth === 0 && m > a && this.isOp(m, "+", "-", "||", "*", "/")) low = Math.min(low, this.isOp(m, "*", "/") ? 2 : 1);
+    }
+    return low;
+  }
+
+  // Fin de l'expression du GROUP BY (keys) reprise à partir de m dans [a, b[, null sans elle :
+  // g + 1 est un opérande de g + 1 + COUNT(*), mais pas de 1 + g + 1, ni de g + 1 * 2 (Oracle
+  // compare des sous-expressions, lues de gauche à droite avec la priorité des opérateurs).
+  groupedPart(a, m, b, keys) {
+    if (!keys.size) return null;
+    const before = m > a && this.isOp(m - 1, "+", "-", "||", "*", "/");
+    let text = "", end = null;
+    for (let e = m; e < b; e++) {
+      text += this.norm(e, e + 1);
+      const bare = this.norm(m, e + 1, true);
+      if (![...keys].some((k) => k.startsWith(text) || k.startsWith(bare) || k.startsWith(bare + "."))) {
+        // « e . » : le qualificatif n'est retiré qu'une fois le nom de colonne lu.
+        if (!this.isOp(e, ".") && !this.isOp(e + 1, ".")) break;
+        continue;
+      }
+      if (e === m || (!keys.has(text) && !keys.has(bare)) || this.isOp(e + 1, ".")) continue;
+      const low = this.weakest(m, e + 1);
+      if (before && (this.isOp(m - 1, "*", "/") ? low < 3 : low < 2)) continue;
+      if (this.isOp(e + 1, "*", "/") && low < 2) continue;
+      end = e + 1;
+    }
+    return end;
   }
 
   checkBlock(k) {
@@ -978,6 +1016,15 @@ class Checker extends Rewriter {
       }
       for (const [s, e] of exprs) {
         keys.add(this.norm(s, e)).add(this.norm(s, e, true));
+        // a + b et b + a, a * b et b * a : la même expression pour Oracle.
+        const signs = [];
+        for (let m = s + 1, depth = 0; m < e; m++) {
+          depth += (this.isOp(m, "(") ? 1 : 0) - (this.isOp(m, ")") ? 1 : 0);
+          if (depth === 0 && this.isOp(m, "+", "-", "||", "*", "/")) signs.push(m);
+        }
+        if (signs.length === 1 && this.isOp(signs[0], "+", "*")) {
+          keys.add(this.norm(signs[0] + 1, e, true) + this.t[signs[0]][1] + this.norm(s, signs[0], true));
+        }
         if (e - s === 1 && ["id", "qid"].includes(this.t[s][0])) {
           columns.push([null, this.t[s][1].toUpperCase().replace(/^"|"$/g, "")]);
         } else if (e - s === 3 && this.isOp(s + 1, ".")) {
