@@ -111,6 +111,73 @@ same("table dérivée : TRIM(s) s", "SELECT id FROM (SELECT id, TRIM(s) s FROM A
 same("WITH : TRIM(s) s", "WITH q AS (SELECT id, TRIM(s) s FROM A) SELECT id FROM q WHERE s = 'x '", []);
 check("UPDATE : WHERE sur un CHAR", !run("UPDATE A SET id = 2 WHERE s = 'x '").error);
 same("UPDATE : ligne modifiée", "SELECT id FROM A", [[2]]);
+// Opérande entre parenthèses, CASE s WHEN, NULLIF, liste de valeurs, sous-requête : complétés de
+// même ; DECODE compare strictement (relevé sous Oracle 23ai).
+for (const sql of [
+  "CREATE TABLE C1 (k NUMBER, s CHAR(3), v VARCHAR2(5))",
+  "CREATE TABLE C3 (k NUMBER, z CHAR(5), w VARCHAR2(5))",
+  "INSERT INTO C1 VALUES (1, 'x', 'x')",
+  "INSERT INTO C3 VALUES (1, 'x', 'x')",
+]) {
+  const r = run(sql);
+  check(`préparation : ${sql}`, !r.error, r.error);
+}
+const count = (cond, want) => same(cond, `SELECT COUNT(*) FROM C1 WHERE ${cond}`, [[want]]);
+count("(s) = 'x '", 1);
+count("(s) = ('x')", 1);
+count("((s)) IN ('x ', 'y')", 1);
+count("(s) BETWEEN 'x' AND 'x '", 1);
+count("(s) <> 'x'", 0);
+count("(UPPER((s))) = ('X')", 1);
+count("(s) = v", 0);
+count("(s || '') = 'x'", 1);
+count("s || 'a' = 'x  a  '", 1);
+count("s || v = 'x  x '", 0);
+count("TRIM(s) = 'x '", 0);
+count("SUBSTR(s, 1) = 'x'", 0);
+count("(s, v) IN (('x', 'x'), ('y', 'y'))", 1);
+count("(s, v) IN (('x', 'x '))", 0);
+count("(s, k) NOT IN (('x', 1))", 0);
+count("(s, k) IN (SELECT z, k FROM C3)", 1);
+count("(s, k) IN (SELECT w, k FROM C3)", 0);
+count("s IN (SELECT z FROM C3)", 1);
+count("s NOT IN (SELECT z FROM C3)", 0);
+count("s IN (SELECT w FROM C3)", 0);
+count("s = (SELECT z FROM C3)", 1);
+count("s = (SELECT w FROM C3)", 0);
+count("(SELECT z FROM C3) = s", 1);
+same("ON (a.s) = (b.z)", "SELECT COUNT(*) FROM C1 a JOIN C3 b ON (a.s) = (b.z)", [[1]]);
+const value = (expr, want) => same(expr, `SELECT ${expr} r FROM C1`, [[want]]);
+value("CASE s WHEN 'x ' THEN 1 ELSE 0 END", 1);
+value("CASE s WHEN 'x' THEN 1 ELSE 0 END", 1);
+value("CASE (s) WHEN ('x ') THEN 1 ELSE 0 END", 1);
+value("CASE v WHEN 'x ' THEN 1 ELSE 0 END", 0);
+value("CASE s WHEN v THEN 1 WHEN 'x' THEN 2 ELSE 0 END", 2);
+value("CASE 'x' WHEN s THEN 1 ELSE 0 END", 1);
+value("CASE UPPER(s) WHEN 'X' THEN CASE s WHEN 'x ' THEN 1 ELSE 0 END ELSE 9 END", 1);
+value("CASE WHEN (s) = 'x' THEN 1 ELSE 0 END", 1);
+value("NULLIF(s, 'x')", null);
+value("NULLIF('x', s)", null);
+value("NULLIF(UPPER(s), 'X')", null);
+value("NULLIF(s, v)", "x  ");
+value("NULLIF(v, 'x ')", "x");
+count("(s, k) = (SELECT z, k FROM C3)", 1);
+count("(s, k) = (('x', 1))", 1);
+count("(s, v) = (SELECT z, v || ' ' FROM C3)", 0);
+count("s = (SELECT MAX(z) FROM C3)", 1);
+count("EXISTS (SELECT 1 FROM DUAL WHERE s = 'x')", 1);
+same("HAVING MAX(s) = 'x'", "SELECT k FROM C1 GROUP BY k HAVING MAX(s) = 'x'", [[1]]);
+same("'x' = MAX(s) OVER () : pas de COLLATE avant OVER", "SELECT CASE WHEN 'x  ' = MAX(s) OVER () THEN 1 ELSE 0 END r FROM C1", [[1]]);
+for (const [cond, ok, ko] of [["NULLIF(a, 'ab') IS NULL", "ab", "cd"], ["CASE a WHEN 'ab' THEN 1 ELSE 0 END IN (1)", "ab", "cd"],
+  ["CASE a WHEN 'ab' THEN 'x' END = 'y'", "cd", "ab"]]) {
+  run(`CREATE TABLE WN (a CHAR(3), CHECK (${cond}))`);
+  check(`CHECK (${cond}) : ${ok}`, !run(`INSERT INTO WN VALUES ('${ok}')`).error);
+  refused(`CHECK (${cond}) : ${ko}`, `INSERT INTO WN VALUES ('${ko}')`, "ORA-02290");
+  run("DROP TABLE WN");
+}
+value("DECODE(s, 'x', 1, 0)", 0);
+value("DECODE(s, 'x ', 1, 0)", 0);
+value("DECODE(v, 'x ', 1, 0)", 0);
 session.close();
 
 console.log(`${fail ? "\x1b[31m" : "\x1b[32m"}${pass}/${pass + fail} OK\x1b[0m - CHAR dans la session`);
