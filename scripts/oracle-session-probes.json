@@ -1785,6 +1785,7 @@
     },
     {
       "name": "Dates : conversions implicites d'une colonne DATE (texte comparé, LIKE, ||, SUBSTR, TO_DATE d'une date), lecture de TO_DATE, TO_CHAR (WW, IW, YEAR, TH, SP), NLS_DATE_LANGUAGE=FRENCH",
+      "nls": "default",
       "script": [
         "CREATE TABLE fd (k NUMBER PRIMARY KEY, v NUMBER, d DATE, h DATE, t VARCHAR2(20));",
         "INSERT INTO fd VALUES (1, 10, TO_DATE('2024-01-01 09:05:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('18:30', 'HH24:MI'), 'abc');",
@@ -1804,7 +1805,7 @@
         "SELECT k FROM fd WHERE d NOT LIKE '%JUN%';",
         "SELECT d || '!' FROM fd ORDER BY k;",
         "SELECT SUBSTR(d, 4, 3), LENGTH(d), UPPER(d), INSTR(d, 'J') FROM fd ORDER BY k;",
-        "SELECT TO_CHAR(TO_DATE(d), 'YYYY-MM-DD HH24:MI:SS') FROM fd ORDER BY k;",
+        "SELECT TO_CHAR(TO_DATE(d), 'DD/MM/YYYY HH24:MI:SS') FROM fd ORDER BY k;",
         "SELECT TO_CHAR(TO_DATE(d, 'DD/MM/YYYY'), 'YYYY-MM-DD') FROM fd ORDER BY k;",
         "SELECT TO_CHAR(TO_DATE(d, 'DD/MM/YY'), 'YYYY-MM-DD') FROM fd ORDER BY k;",
         "SELECT TO_DATE(d, 'YYYY-MM-DD') FROM fd;",
@@ -1902,6 +1903,7 @@
     },
     {
       "name": "Dates : texte affecté à une colonne DATE (VALUES à plusieurs lignes, SET), date affectée à un texte, comparaisons dans INSERT … SELECT, DELETE, CREATE TABLE … AS SELECT, le texte d'une vue et le LMD à travers une vue",
+      "nls": "default",
       "script": [
         "CREATE TABLE fz (k NUMBER, d DATE, t VARCHAR2(20));",
         "INSERT INTO fz VALUES (1, '30-JUN-85', 'a');",
@@ -1937,13 +1939,16 @@
     },
     {
       "name": "Dates : colonnes de vue (d'origine ou calculées, vue créée avant les données), liste de colonnes d'un WITH avec t.*",
+      "nls": "default",
       "script": [
         "CREATE TABLE fd (k NUMBER PRIMARY KEY, d DATE, t VARCHAR2(20));",
-        "CREATE VIEW vm AS SELECT t, MAX(d) dmax, TRUNC(d) j FROM fd GROUP BY t, d;",
+        "CREATE VIEW vm AS SELECT t, MAX(d) dmax, TRUNC(d) j, d + 1 lendemain, ADD_MONTHS(d, 1) m FROM fd GROUP BY t, d;",
+        "DESCRIBE vm",
         "INSERT INTO fd VALUES (1, DATE '2024-01-01', 'abc');",
         "INSERT INTO fd VALUES (2, DATE '1985-06-30', '30-JUN-85');",
         "SELECT t FROM vm WHERE dmax > DATE '1990-01-01';",
         "SELECT t FROM vm WHERE dmax IN (DATE '1985-06-30');",
+        "SELECT t FROM vm WHERE j = '01-JAN-24' AND lendemain > '01-JAN-24';",
         "CREATE VIEW vo AS SELECT k, d orig FROM fd;",
         "SELECT k FROM vo WHERE orig = '30-JUN-85';",
         "CREATE TABLE g (a VARCHAR2(20), b VARCHAR2(20));",

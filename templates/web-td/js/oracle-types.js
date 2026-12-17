@@ -90,32 +90,10 @@ export function numericColumns(schema) {
   return names;
 }
 
-// Conversions implicites d'une date, faites par Oracle avec le format par défaut (DD-MON-RR) et
-// que SQLite, qui range la date en texte ISO, ne fait pas. Une expression est une date si c'est
-// une colonne déclarée DATE (résolue par le FROM, resolver : un alias de table dérivée ou de
-// CTE n'est pas une date), SYSDATE, TO_DATE, ADD_MONTHS, LAST_DAY, NEXT_DAY, CAST(… AS DATE),
-// TRUNC, ROUND, MIN, MAX, NVL, COALESCE d'une date, date + ou - un nombre, ou l'une d'elles
-// entre parenthèses :
-//   - texte constant comparé à une date (=, <, BETWEEN, IN, DECODE) ou affecté
-//     à une colonne DATE (SET, VALUES) : converti en date (ORA_TEXT_DATE), donc '04-MAY-04'
-//     trouve la date et '2004-05-04' lève ORA-01861 ; colonne de texte comparée à une date :
-//     convertie de même, ligne par ligne ;
-//   - date lue comme un texte (LIKE, ||, CONCAT, SUBSTR, LENGTH, UPPER…, TO_DATE d'une date)
-//     ou affectée à une colonne de texte (SET) : ORA_TO_CHAR(date, NULL).
-// Appliquée après la traduction (noms ORA_*, littéral DATE '…' traduit en ('…')).
-const TEXT_FIRST = ["ORA_SUBSTR", "LENGTH", "UPPER", "LOWER", "ORA_UPPER", "ORA_LOWER", "ORA_INSTR", "REPLACE",
-  "ORA_LPAD", "ORA_RPAD", "ORA_INITCAP", "INITCAP", "ORA_TO_DATE"];
-const DATE_CALLS = ["ORA_SYSDATE", "ORA_TO_DATE", "ORA_ADD_MONTHS", "ORA_LAST_DAY", "NEXT_DAY", "ORA_NEXT_DAY", "ORA_CAST_DATE"];
-const DATE_OF_FIRST = ["ORA_TRUNC", "ORA_ROUND", "MIN", "MAX", "ORA_NVL", "COALESCE", "ORA_AS_DATE"];
-const DATE_ARG_FIRST = ["ORA_ADD_MONTHS", "ORA_LAST_DAY", "NEXT_DAY", "ORA_NEXT_DAY"];
-const ISO_DATE = /^'\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?'$/;
-export function rewriteDateOperands(sql, schema) {
-  const declared = schema?.[TYPES];
-  if (!declared || !Object.values(declared).some((cols) => cols.some((d) => FAMILY(d) === "DATE"))) return sql;
-  const r = new Rewriter(sql);
+// Lecture des dates d'une requête traduite : famille des colonnes, appels, et isDate(a, b) :
+// l'expression [a, b[ est-elle une date (colonne DATE, littéral, appel qui rend une date) ?
+function dateReader(r, reading, schema) {
   const t = r.t;
-  if (!t.length || r.isWord(0, "ALTER") || (r.isWord(0, "CREATE") && !r.t.some((x, m) => r.isWord(m, "VIEW")))) return sql;
-  const reading = r.reading();
   const { types, family } = resolver(r, reading, schema, { exactDate: true });
   // « ( » de chaque « ) » : lecture des opérandes vers la gauche.
   const opening = new Map();
@@ -143,6 +121,54 @@ export function rewriteDateOperands(sql, schema) {
     if (name === "ORA_ADD") return args.length === 2 && (isDate(...args[0]) || isDate(...args[1]));
     return DATE_OF_FIRST.includes(name) && args.length > 0 && isDate(...args[0]);
   };
+  return { types, family, opening, close, callName, isDate };
+}
+
+// Éléments du SELECT principal d'une requête traduite (texte d'une vue) qui sont des dates :
+// un booléen par élément, null quand un élément est * ou t.* ou sans types déclarés.
+export function dateItems(sql, schema) {
+  if (!schema?.[TYPES]) return null;
+  const r = new Rewriter(sql);
+  const reading = r.reading();
+  let depth = 0, at = -1;
+  for (let k = 0; k < r.t.length && at < 0; k++) {
+    if (r.isOp(k, "(")) depth++;
+    else if (r.isOp(k, ")")) depth--;
+    else if (depth === 0 && r.isWord(k, "SELECT")) at = k;
+  }
+  const sel = reading.selects.find((s) => s.k === at);
+  if (!sel || sel.items.some(([a, b]) => r.isOp(b - 1, "*"))) return null;
+  const { isDate } = dateReader(r, reading, schema);
+  return sel.items.map(([a, b]) => isDate(a, b));
+}
+
+// Conversions implicites d'une date, faites par Oracle avec le format par défaut (DD-MON-RR) et
+// que SQLite, qui range la date en texte ISO, ne fait pas. Une expression est une date si c'est
+// une colonne déclarée DATE (résolue par le FROM, resolver : un alias de table dérivée ou de
+// CTE n'est pas une date), SYSDATE, TO_DATE, ADD_MONTHS, LAST_DAY, NEXT_DAY, CAST(… AS DATE),
+// TRUNC, ROUND, MIN, MAX, NVL, COALESCE d'une date, date + ou - un nombre, ou l'une d'elles
+// entre parenthèses :
+//   - texte constant comparé à une date (=, <, BETWEEN, IN, DECODE) ou affecté
+//     à une colonne DATE (SET, VALUES) : converti en date (ORA_TEXT_DATE), donc '04-MAY-04'
+//     trouve la date et '2004-05-04' lève ORA-01861 ; colonne de texte comparée à une date :
+//     convertie de même, ligne par ligne ;
+//   - date lue comme un texte (LIKE, ||, CONCAT, SUBSTR, LENGTH, UPPER…, TO_DATE d'une date)
+//     ou affectée à une colonne de texte (SET) : ORA_TO_CHAR(date, NULL).
+// Appliquée après la traduction (noms ORA_*, littéral DATE '…' traduit en ('…')).
+const TEXT_FIRST = ["ORA_SUBSTR", "LENGTH", "UPPER", "LOWER", "ORA_UPPER", "ORA_LOWER", "ORA_INSTR", "REPLACE",
+  "ORA_LPAD", "ORA_RPAD", "ORA_INITCAP", "INITCAP", "ORA_TO_DATE"];
+const DATE_CALLS = ["ORA_SYSDATE", "ORA_TO_DATE", "ORA_ADD_MONTHS", "ORA_LAST_DAY", "NEXT_DAY", "ORA_NEXT_DAY", "ORA_CAST_DATE"];
+const DATE_OF_FIRST = ["ORA_TRUNC", "ORA_ROUND", "MIN", "MAX", "ORA_NVL", "COALESCE", "ORA_AS_DATE"];
+const DATE_ARG_FIRST = ["ORA_ADD_MONTHS", "ORA_LAST_DAY", "NEXT_DAY", "ORA_NEXT_DAY"];
+const ISO_DATE = /^'\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?'$/;
+export function rewriteDateOperands(sql, schema) {
+  const declared = schema?.[TYPES];
+  if (!declared || !Object.values(declared).some((cols) => cols.some((d) => FAMILY(d) === "DATE"))) return sql;
+  const r = new Rewriter(sql);
+  const t = r.t;
+  if (!t.length || r.isWord(0, "ALTER") || (r.isWord(0, "CREATE") && !r.t.some((x, m) => r.isWord(m, "VIEW")))) return sql;
+  const reading = r.reading();
+  const { types, family, opening, close, callName, isDate } = dateReader(r, reading, schema);
   // Opérande qui finit en k (colonne, appel, parenthèses) ou commence en k : [début, fin[.
   const endingAt = (k) => {
     if (k < 0) return null;

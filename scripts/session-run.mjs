@@ -68,14 +68,15 @@ function play({ data, script }, dictionary) {
     .map((r) => `données : ${r.error}`);
   session.execute("COMMIT");
   const checks = [];
-  const ask = (sql, result, label, describe = false) => checks.push({ sql, result, label, describe });
+  const ask = (sql, result, label, describe = false, state = false) =>
+    checks.push({ sql, result, label, describe, state });
   const askState = (label) => {
     for (const table of session.tables) {
       const query = `SELECT * FROM ${table.name}`;
-      ask(query, session.execute(query), `${label} → table ${table.key}`);
+      ask(query, session.execute(query), `${label} → table ${table.key}`, false, true);
     }
     for (const [name, query] of Object.entries(dictionary)) {
-      ask(query, session.execute(query), `${label} → dictionnaire, ${name}`);
+      ask(query, session.execute(query), `${label} → dictionnaire, ${name}`, false, true);
     }
   };
   askState("état initial");

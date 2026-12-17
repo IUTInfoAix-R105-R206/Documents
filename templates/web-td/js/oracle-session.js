@@ -36,7 +36,7 @@ import {
   scalarHeader, scalarMessage, schemaPrefixError, UNTYPED_COLUMN, KEYWORDS, oracleHeaders,
 } from "./oracle-compat.js";
 import { runOracle } from "./oracle-run.js";
-import { rewriteDateOperands, TYPES } from "./oracle-types.js";
+import { dateItems, rewriteDateOperands, TYPES } from "./oracle-types.js";
 import { canonCell } from "./canon.js";
 import { explainError, explainStrict, schemaOf } from "./error-explain.js";
 import { readDml } from "./oracle-dml.js";
@@ -2272,7 +2272,8 @@ export class Session {
     // Conversions implicites des dates (oracle-types.js), comme une requête de la session.
     const schema = schemaOf(this.db);
     schema[TYPES] = this.oracleTypes(schema);
-    this.sql(`CREATE VIEW ${quote(spelling)}${listing} AS ${rewriteDateOperands(translateOracle(source), schema)}`);
+    const query = rewriteDateOperands(translateOracle(source), schema);
+    this.sql(`CREATE VIEW ${quote(spelling)}${listing} AS ${query}`);
     let names;
     let rows;
     try {
@@ -2301,6 +2302,7 @@ export class Session {
     const setOp = this.setOperation(p.sub(a, b));
     const origins = this.selectOrigins(p.sub(a, b), names.length);
     const outer = this.outerTables(p.text(a, b));
+    const dates = dateItems(query, schema);
     const cols = names.map((colName, i) => {
       const value = rows.length ? rows[0][i] : null;
       const origin = bases ? [simple.table, bases[i]] : origins[i];
@@ -2308,6 +2310,8 @@ export class Session {
       // Opération ensembliste : Oracle déclare ses colonnes nullables.
       // Côté complété de NULL d'une jointure externe : colonne nullable.
       if (origin) col = { ...origin[1], notNull: !setOp && !outer.has(origin[0].key) && this.notNull(origin[0], origin[1].key) };
+      // Expression qui rend une date (MAX(d), TRUNC(d), d + 1…) : DATE, comme Oracle.
+      else if (dates?.length === names.length && dates[i]) col = { type: "DATE", size: null, precision: null, scale: null };
       // Sans colonne d'origine : type déduit de la 1re ligne (deduced : ignoré par oracleTypes).
       else if (typeof value === "string") col = { type: "VARCHAR2", size: 4000, precision: null, scale: null, deduced: true };
       else col = { type: "NUMBER", size: null, precision: null, scale: null, deduced: true };
