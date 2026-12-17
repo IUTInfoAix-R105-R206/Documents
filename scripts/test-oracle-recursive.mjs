@@ -106,6 +106,9 @@ const CASES = [
   // Cycles (ORA-32044 : ligne égale à un ancêtre, NULL égal à NULL), clauses SEARCH et CYCLE,
   // et leurs refus (graphes GR et GT).
   ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],
+  // Cycle long (60 nœuds, clés texte) : trouvé aussi, avec ou sans CYCLE.
+  ["WITH g AS (SELECT LEVEL a, MOD(LEVEL, 60) + 1 b FROM dual CONNECT BY LEVEL <= 60), p (k) AS (SELECT 'NOEUD_0001' FROM dual UNION ALL SELECT 'NOEUD_' || LPAD(g.b, 4, '0') FROM p JOIN g ON 'NOEUD_' || LPAD(g.a, 4, '0') = p.k) SELECT COUNT(*) FROM p", "ORA-32044"],
+  ["WITH g AS (SELECT LEVEL a, MOD(LEVEL, 60) + 1 b FROM dual CONNECT BY LEVEL <= 60), p (k) AS (SELECT 'NOEUD_0001' FROM dual UNION ALL SELECT 'NOEUD_' || LPAD(g.b, 4, '0') FROM p JOIN g ON 'NOEUD_' || LPAD(g.a, 4, '0') = p.k) CYCLE k SET c TO 'Y' DEFAULT 'N' SELECT COUNT(*), MAX(c) FROM p", [[61, "Y"]]],
   // Récursion profonde : chemin d'empreintes bornées, coût constant par ligne (pas de chemin JSON
   // relu à chaque niveau, qui rendait 100 000 niveaux quadratiques).
   ["WITH r (n) AS (SELECT 1 FROM dual UNION ALL SELECT n + 1 FROM r WHERE n < 50000) SELECT COUNT(*) FROM r", [[50000]]],

@@ -283,7 +283,9 @@ function checkClauses(r, cte, clauses) {
 // Un élément non récursif garde son corps, ses clauses (ignorées par Oracle) sont retirées.
 // Non réécrit (laissé à SQLite) : * dans l'étape, ou dans l'initialisation avec SEARCH ou CYCLE,
 // étape qui a d'autres clauses que FROM et WHERE.
-const PATH_LENGTH = 400;
+// Longueur gardée du chemin : large pour parcourir un graphe ou une hiérarchie (l'étape joint
+// une table, ou CYCLE), courte pour un compteur, qui peut avoir 100 000 niveaux.
+const PATH_LENGTH = 4000, COUNTER_LENGTH = 400;
 function expandRecursive(sql) {
   for (const skip = new Set(); ;) {
     const r = new Rewriter(sql);
@@ -341,16 +343,17 @@ function expandRecursive(sql) {
     if (cyc?.includes(-1) || search?.keys.some((k) => !names.includes(k.name))) return null;
     // Chemin, calculé par SQLite sans fonction JS : textes JSON (json_array) de lignes, chacun
     // suivi de char(30), que JSON échappe (aucune valeur ne le contient), réduit à ses
-    // PATH_LENGTH derniers caractères ; la traduction ne touche ni concat, ni substring, ni
+    // derniers caractères ; la traduction ne touche ni concat, ni substring, ni
     // [instr] (instr d'Oracle deviendrait ORA_INSTR, || ORA_CONCAT : un appel JS par ligne).
     // Un cycle plus long que le chemin gardé est arrêté par les garde-fous (lignes, temps).
     const sep = "char(30)";
+    const kept = cyc || step.sel.from.length > 1 ? PATH_LENGTH : COUNTER_LENGTH;
     let path, mark = "0";
     if (cyc) {
       // CYCLE : colonnes de CYCLE des ancêtres et de la ligne, marquée si elle égale un ancêtre.
       const prev = `COALESCE(${A}.ora__path, concat(${sep}, ${parent(cyc)}, ${sep}))`;
       const own = row(step.sel, cyc);
-      path = `substring(concat(${prev}, ${own}, ${sep}), -${PATH_LENGTH})`;
+      path = `substring(concat(${prev}, ${own}, ${sep}), -${kept})`;
       mark = `CASE [instr](${prev}, concat(${sep}, ${own}, ${sep})) WHEN 0 THEN 0 ELSE 1 END`;
     } else {
       // Sans CYCLE : ancêtres de la ligne (toutes colonnes, lues sur le parent A, sans réévaluer
@@ -359,7 +362,7 @@ function expandRecursive(sql) {
       const prev = `COALESCE(${A}.ora__path, ${sep})`;
       const self = parent(all);
       path = `CASE [instr](${prev}, concat(${sep}, ${self}, ${sep})) WHEN 0 THEN ` +
-        `substring(concat(${prev}, ${self}, ${sep}), -${PATH_LENGTH}) ELSE ORA_RCYCLE(${self}) END`;
+        `substring(concat(${prev}, ${self}, ${sep}), -${kept}) ELSE ORA_RCYCLE(${self}) END`;
     }
     let key = "''", start = "''";
     if (search) {
