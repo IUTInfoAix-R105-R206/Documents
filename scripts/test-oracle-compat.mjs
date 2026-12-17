@@ -387,7 +387,7 @@ const CHECKS = [
   ["CREATE VIEW \"Vue\" AS (SELECT nomPil \"Nom\" FROM Pilote); SELECT \"Nom\" FROM \"Vue\"", null],
   ["CREATE TABLE \"Copie\" AS (SELECT nomPil \"Nom\" FROM Pilote); SELECT \"Nom\" FROM \"Copie\"", null],
   ["CREATE TABLE \"Tq\" (\"Col\" INTEGER; SELECT \"Col\" FROM \"Tq\"", "ORA-"],
-  ["SELECT \"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote; SELECT 1 FROM dual", null],
+  ["SELECT \"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote; SELECT 1 FROM dual", "ORA-00907"],
   ["SELECT \"Nom\" FROM (SELECT * FROM (SELECT nomPil \"Nom\" FROM Pilote))", null],
   ["SELECT D.\"Nom\" FROM (SELECT nomPil \"Nom\" FROM Pilote) D WHERE EXISTS (SELECT 1 FROM Vol V WHERE D.\"Nom\" = 'X')", null],
   ["SELECT \"Nom\" FROM Pilote P JOIN (SELECT numPil, nomPil \"Nom\" FROM Pilote) D ON P.numPil = D.numPil", null],

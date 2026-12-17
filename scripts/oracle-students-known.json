@@ -1,47 +1,11 @@
 {
  "_comment": "Écarts connus entre Oracle et la page sur le corpus de réponses d'étudiants (scripts/oracle-students/), tolérés par scripts/verify-oracle-students.py. Clé : identifiant de la réponse (td, question, texte). famille : celle de l'audit des TD de R2.06 (décembre 2026). Chaque correction retire ses écarts de cette liste (le vérificateur signale un écart connu devenu conforme).",
  "known": {
-  "6b95b9621081": {
-   "td": "r2.06/td1",
-   "q": "q1",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
   "fc33c16cfd27": {
    "td": "r2.06/td1",
    "q": "q19",
    "famille": "F16 LMD/LDD : alias dans UPDATE SET, INSERT ALL, CTAS, types, DE",
    "ecart": "session codes"
-  },
-  "8f686f96e3ed": {
-   "td": "r2.06/td1",
-   "q": "q2",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "baa729ff5c36": {
-   "td": "r2.06/td1",
-   "q": "q3",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "535633963e65": {
-   "td": "r2.06/td1",
-   "q": "q4",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "9f87fc4b36f9": {
-   "td": "r2.06/td1",
-   "q": "q5",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "be151ddff6d6": {
-   "td": "r2.06/td1",
-   "q": "q5",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
   },
   "e9e16defcdf2": {
    "td": "r2.06/td2",
@@ -49,41 +13,11 @@
    "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
-  "085c739d6bdf": {
-   "td": "r2.06/td2",
-   "q": "q19",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "82823e2202fa": {
-   "td": "r2.06/td2",
-   "q": "q2",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "4646959626b6": {
-   "td": "r2.06/td2",
-   "q": "q21",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
   "c7c9c5f21a2a": {
    "td": "r2.06/td2",
    "q": "q21",
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "90b076fba951": {
-   "td": "r2.06/td2",
-   "q": "q32",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "31014925c770": {
-   "td": "r2.06/td2",
-   "q": "q33",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
   },
   "c34ad8e0b9f4": {
    "td": "r2.06/td2",
@@ -109,29 +43,11 @@
    "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "refusée par la page, acceptée par Oracle"
   },
-  "c538ad0c7744": {
-   "td": "r2.06/td2",
-   "q": "q4b",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "1de641ffa7ba": {
-   "td": "r2.06/td2",
-   "q": "q8",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
   "40481a7a92ca": {
    "td": "r2.06/td3",
    "q": "q10",
    "famille": "F11 ROWNUM",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "1c061783897c": {
-   "td": "r2.06/td3",
-   "q": "q13",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
   },
   "448bb07802cd": {
    "td": "r2.06/td3",
@@ -144,72 +60,6 @@
    "q": "q17",
    "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "ed52865850df": {
-   "td": "r2.06/td3",
-   "q": "q23",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "ea2c4ebc11a1": {
-   "td": "r2.06/td3",
-   "q": "q24",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "0a0ae2a6976e": {
-   "td": "r2.06/td3",
-   "q": "q26",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "1cca8c15050c": {
-   "td": "r2.06/td3",
-   "q": "q6",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "76060f5fea81": {
-   "td": "r2.06/td3",
-   "q": "q6",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "9dc195680b16": {
-   "td": "r2.06/td3",
-   "q": "q6",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "545651d2bf28": {
-   "td": "r2.06/td4",
-   "q": "q14",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "39f395306701": {
-   "td": "r2.06/td4",
-   "q": "q21",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "25b36c70379f": {
-   "td": "r2.06/td4",
-   "q": "q5",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
-  },
-  "5efca803a069": {
-   "td": "r2.06/td4",
-   "q": "q9",
-   "famille": "F13 messages bruts de SQLite (HAVING sans GROUP BY, agrégat dans",
-   "ecart": "codes"
-  },
-  "e44bb89c1ead": {
-   "td": "r2.06/td5",
-   "q": "q13",
-   "famille": "F17 autres codes d'erreur différents",
-   "ecart": "codes"
   },
   "65e2e3abe0cc": {
    "td": "r2.06/td5",
