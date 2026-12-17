@@ -1063,7 +1063,7 @@
   null,
   null,
   null,
-  null,
+  "ORA-00936: missing expression - une liste se compare à une sous-requête écrite à droite : (x, y) = (SELECT a, b …), pas l'inverse.",
   null,
   null,
   null,
