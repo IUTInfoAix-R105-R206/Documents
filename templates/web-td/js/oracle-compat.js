@@ -36,7 +36,7 @@ import { RESERVED, FUNCTIONS, AGGREGATES, functionError } from "./oracle-functio
 import { readQuery, ALIAS_WORDS } from "./query-reading.js";
 import { rewriteAnalytic, checkWindows } from "./oracle-analytic.js";
 import { rewriteClauseOrder, checkClauses } from "./oracle-clauses.js";
-import { rewriteRecursive, checkRecursive } from "./oracle-recursive.js";
+import { rewriteRecursive, checkRecursive, oraRecursivePath, oraRecursiveCycle, oraSearchKey } from "./oracle-recursive.js";
 import { checkJoins } from "./oracle-joins.js";
 import { checkNames } from "./oracle-names.js";
 import { checkSyntax } from "./oracle-syntax.js";
@@ -2537,8 +2537,17 @@ class Headers extends Checker {
         const close = this.matchParen(m + 1, this.t.length);
         if (close === null) return null;
         const body = m + 2;
-        this.ctes.set(name, list && !list.includes(null) ? () => list : () => this.query(body));
         k = close + 1;
+        // SEARCH … SET o, CYCLE … SET c TO v DEFAULT v d'un élément récursif : colonnes o, c ajoutées.
+        const recursive = this.t.slice(body, close).some(([kind, x]) => ["id", "qid"].includes(kind) && unquoteId(x) === name);
+        while (list && this.isWord(k, "SEARCH", "CYCLE")) {
+          let set = k;
+          while (set < this.t.length && !this.isWord(set, "SET")) set++;
+          if (set + 1 >= this.t.length) return null;
+          if (recursive) list = [...list, unquoteId(this.t[set + 1][1])];
+          k = this.isWord(k, "CYCLE") ? set + 6 : set + 2;
+        }
+        this.ctes.set(name, list && !list.includes(null) ? () => list : () => this.query(body));
         if (!this.isOp(k, ",")) break;
         k++;
       }
@@ -3779,6 +3788,7 @@ export function oraWindowMedian(json) {
 }
 
 export const ORACLE_FUNCTIONS = {
+  ORA_RPATH: oraRecursivePath, ORA_RCYCLE: oraRecursiveCycle, ORA_SKEY: oraSearchKey,
   ORA_W_SUM_DISTINCT: oraWindowSumDistinct, ORA_W_AVG_DISTINCT: oraWindowAvgDistinct, ORA_W_MEDIAN: oraWindowMedian,
   ORA_ADD: oraAdd, ORA_SUB: oraSub, ORA_DIV: oraDiv, ORA_CONCAT: oraConcat,
   ORA_NVL: oraNvl, ORA_NVL2: oraNvl2, ORA_MOD: oraMod, ORA_LPAD: oraLpad,

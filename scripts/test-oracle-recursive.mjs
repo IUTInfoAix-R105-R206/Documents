@@ -1,7 +1,7 @@
 // test-oracle-recursive.mjs - WITH récursif (oracle-recursive.js) par le chemin des pages
 // (runOracle) : forme exigée par Oracle (liste de colonnes, UNION ALL de deux branches, une
 // seule référence directe dans la branche récursive, ni DISTINCT ni agrégat), WITH RECURSIVE
-// refusé, branche récursive écrite avant l'initialisation. Résultat ou début du message
+// refusé, branche récursive écrite avant l'initialisation, cycles (ORA-32044), clauses SEARCH et CYCLE. Résultat ou début du message
 // d'erreur, relevés sous Oracle 23ai sur la table WT ci-dessous ; de bout en bout sous Oracle :
 // sonde « WITH récursif ».
 //   node scripts/test-oracle-recursive.mjs
@@ -18,7 +18,11 @@ const SQL = await initSqlJs({ locateFile: (f) => join(VENDOR, f) });
 
 const SETUP = `CREATE TABLE wt (k NUMBER PRIMARY KEY, g VARCHAR2(5), v NUMBER, w NUMBER);
 INSERT INTO wt VALUES (1, 'a', 10, 1), (2, 'a', 20, 2), (3, 'a', 20, 2), (4, 'b', NULL, 3),
-  (5, 'b', 5, NULL), (6, 'b', 5, 0), (7, 'c', 0, 4), (8, 'c', 0, 4)`;
+  (5, 'b', 5, NULL), (6, 'b', 5, 0), (7, 'c', 0, 4), (8, 'c', 0, 4);
+CREATE TABLE gr (src NUMBER, dst NUMBER, w VARCHAR2(5));
+INSERT INTO gr VALUES (1, 2, 'a'), (1, 3, 'b'), (2, 4, 'c'), (3, 4, 'd'), (4, 1, 'e'), (5, 6, NULL), (6, 5, NULL);
+CREATE TABLE gt (src NUMBER, dst NUMBER);
+INSERT INTO gt VALUES (1, 2), (1, 3), (2, 9), (3, 8), (2, 7)`;
 const col = (...values) => values.map((v) => [v]);
 
 // [requête, attendu : lignes (ordre comparé si ordered), ou début du message d'erreur, ordered]
@@ -94,6 +98,42 @@ const CASES = [
   [R("SELECT 1 FROM dual UNION ALL SELECT MAX(n) + 1 FROM r WHERE n < 3"), "ORA-32486: unsupported operation in recursive branch of recursive WITH clause"],
   [R("SELECT 1 FROM dual UNION ALL SELECT n + 1 FROM r WHERE n < 3 GROUP BY n"), "ORA-32486: unsupported operation in recursive branch of recursive WITH clause"],
   [R("SELECT 1 FROM dual UNION ALL SELECT n + 1 FROM r WHERE n < 3 HAVING n > 0"), "ORA-32486: unsupported operation in recursive branch of recursive WITH clause"],
+  // Cycles (ORA-32044 : ligne égale à un ancêtre, NULL égal à NULL), clauses SEARCH et CYCLE,
+  // et leurs refus (graphes GR et GT).
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n WHERE p.l < 5) SELECT COUNT(*) FROM p", [[15]]],
+  ["WITH p (n, x) AS (SELECT 5, CAST(NULL AS VARCHAR2(5)) FROM dual UNION ALL SELECT g.dst, g.w FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],
+  ["WITH p (n, w) AS (SELECT 1, 'z' FROM dual UNION ALL SELECT g.dst, g.w FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) CYCLE n SET c TO 'Y' DEFAULT 'N' SELECT n, c FROM p ORDER BY n, c", [[1,"N"],[1,"Y"],[1,"Y"],[2,"N"],[3,"N"],[4,"N"],[4,"N"]], true],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n) CYCLE n SET c TO 1 DEFAULT 0 SELECT n, l, c FROM p ORDER BY l, n", [[1,0,"0"],[2,1,"0"],[3,1,"0"],[4,2,"0"],[4,2,"0"],[1,3,"1"],[1,3,"1"]], true],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n WHERE p.l < 3) SEARCH DEPTH FIRST BY n SET o SELECT n, l, o FROM p ORDER BY o", [[1,0,1],[2,1,2],[4,2,3],[1,3,4],[3,1,5],[4,2,6],[1,3,7]], true],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n WHERE p.l < 3) SEARCH BREADTH FIRST BY n DESC SET o SELECT n, l, o FROM p ORDER BY o", [[1,0,1],[3,1,2],[2,1,3],[4,2,4],[4,2,5],[1,3,6],[1,3,7]], true],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n WHERE p.l < 3) SEARCH DEPTH FIRST BY n DESC SET o SELECT n, l, o FROM p ORDER BY o", [[1,0,1],[3,1,2],[4,2,3],[1,3,4],[2,1,5],[4,2,6],[1,3,7]], true],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n) SEARCH DEPTH FIRST BY n SET o CYCLE n SET c TO 'Y' DEFAULT 'N' SELECT n, l, o, c FROM p ORDER BY o", [[1,0,1,"N"],[2,1,2,"N"],[4,2,3,"N"],[1,3,4,"Y"],[3,1,5,"N"],[4,2,6,"N"],[1,3,7,"Y"]], true],
+  ["WITH p (n, l) AS (SELECT 2, 0 FROM dual UNION ALL SELECT 3, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n WHERE p.l < 2) SEARCH BREADTH FIRST BY n SET o SELECT n, l, o FROM p ORDER BY o", "ORA-32041"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) CYCLE n SET c TO 'YES' DEFAULT 'N' SELECT n, c FROM p", "ORA-32047"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) CYCLE n SET n TO 'Y' DEFAULT 'N' SELECT * FROM p", "ORA-32048"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) CYCLE n SET c TO 'Y' DEFAULT 'N' SELECT * FROM p ORDER BY 1, 2", [[1,"N"],[1,"Y"],[1,"Y"],[2,"N"],[3,"N"],[4,"N"],[4,"N"]], true],
+  ["WITH p (n, x) AS (SELECT 5, CAST(NULL AS VARCHAR2(5)) FROM dual UNION ALL SELECT g.dst, g.w FROM p JOIN gr g ON g.src = p.n) CYCLE x SET c TO 'Y' DEFAULT 'N' SELECT n, x, c FROM p ORDER BY 1, 3", [[5,null,"N"],[6,null,"Y"]], true],
+  ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gt g ON g.src = p.n) SEARCH BREADTH FIRST BY n SET o SELECT n, o FROM p ORDER BY o", [[1,1],[2,2],[3,3],[7,4],[8,5],[9,6]], true],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY n DESC SET o SELECT n, o FROM p ORDER BY o", [[1,1],[3,2],[8,3],[2,4],[9,5],[7,6]], true],
+  ["WITH p (n) AS (SELECT src FROM gt WHERE src > 1 UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH BREADTH FIRST BY n SET o SELECT n, o FROM p ORDER BY o", [[2,1],[2,2],[3,3],[7,4],[7,5],[8,6],[9,7],[9,8]], true],
+  ["WITH p (n) AS (SELECT src FROM gt WHERE src > 1 UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY n SET o SELECT n, o FROM p ORDER BY o", [[2,1],[7,2],[9,3],[2,4],[7,5],[9,6],[3,7],[8,8]], true],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY n SET o SELECT * FROM p", [[1,1],[2,2],[7,3],[9,4],[3,5],[8,6]]],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY x SET o SELECT * FROM p", "ORA-32489"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY n SET n SELECT * FROM p", "ORA-32046"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) CYCLE n SET c TO 'Y' DEFAULT 'N' SEARCH DEPTH FIRST BY n SET o SELECT * FROM p", "ORA-00928"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) CYCLE n SET c TO 1 DEFAULT 'N' SELECT * FROM p", [[1,"N"],[2,"N"],[3,"N"],[7,"N"],[9,"N"],[8,"N"]]],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) CYCLE x SET c TO 'Y' DEFAULT 'N' SELECT * FROM p", "ORA-32485"],
+  ["WITH p (n) AS (SELECT 1 FROM dual) CYCLE n SET c TO 'Y' DEFAULT 'N' SELECT * FROM p", [[1]]],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY n NULLS FIRST SET o SELECT n, o FROM p ORDER BY o", [[1,1],[2,2],[7,3],[9,4],[3,5],[8,6]], true],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) CYCLE n SET c TO 'YY' DEFAULT 'NN' SELECT * FROM p", "ORA-32047"],
+  ["WITH p (n) AS (SELECT 1 FROM dual) CYCLE n SET c TO 'Y' DEFAULT 'N' SELECT n, c FROM p", "ORA-00904"],
+  ["WITH p (n) AS (SELECT 1 FROM dual) SEARCH DEPTH FIRST BY n SET o SELECT n, o FROM p", "ORA-00904"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) CYCLE n SET c TO 'Y' DEFAULT NULL SELECT * FROM p", "ORA-32047"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) SEARCH DEPTH FIRST BY n SET o CYCLE n SET o TO 'Y' DEFAULT 'N' SELECT * FROM p", "ORA-32482"],
+  ["WITH p (n, m) AS (SELECT 1, 1 FROM dual UNION ALL SELECT g.dst, p.m FROM p JOIN gt g ON g.src = p.n) CYCLE n, m SET c TO 'Y' DEFAULT 'N' SELECT COUNT(*) FROM p", [[6]]],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gt g ON g.src = p.n) CYCLE n SET c TO 'Y' DEFAULT 'N', q AS (SELECT n FROM p) SELECT COUNT(*) FROM q", [[6]]],
 ];
 
 
