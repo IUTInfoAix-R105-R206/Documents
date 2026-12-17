@@ -48,15 +48,20 @@ const CASES = [
   ["SELECT x.k FROM wt x ORDER BY x.v FETCH FIRST 2 ROW WITH TIES", col(7, 8)],
   ["SELECT k FROM wt ORDER BY v DESC FETCH FIRST ROW WITH TIES", col(4)],
   ["SELECT COUNT(*) FROM (SELECT k FROM wt FETCH FIRST 2 ROWS WITH TIES)", col(2)],
-  // Non simulés : après une opération ensembliste, dans une sous-requête corrélée.
-  ["SELECT v FROM wt UNION ALL SELECT w FROM wt ORDER BY 1 DESC NULLS LAST FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
-  ["SELECT k FROM wt o WHERE k IN (SELECT i.k FROM wt i WHERE i.g = o.g ORDER BY i.v FETCH FIRST 1 ROWS WITH TIES)", NOT_SIMULATED],
+  // Après une opération ensembliste, dans une sous-requête corrélée (valeurs d'Oracle 23ai).
+  ["SELECT v FROM wt UNION ALL SELECT w FROM wt ORDER BY 1 DESC NULLS LAST FETCH FIRST 1 ROWS WITH TIES", [[20],[20]], true],
+  ["SELECT k FROM wt o WHERE k IN (SELECT i.k FROM wt i WHERE i.g = o.g ORDER BY i.v FETCH FIRST 1 ROWS WITH TIES) ORDER BY k", [[1],[5],[6],[7],[8]], true],
+  ["SELECT k, (SELECT x.k FROM wt x ORDER BY ABS(x.v - wt.v) FETCH FIRST 1 ROW WITH TIES) FROM wt WHERE k = 1", [[1,1]], true],
+  ["SELECT g FROM wt UNION SELECT 'z' FROM dual ORDER BY g DESC FETCH FIRST 2 ROWS WITH TIES", [["z"],["c"]], true],
+  ["SELECT k FROM wt o WHERE EXISTS (SELECT 1 FROM wt i WHERE i.g = o.g ORDER BY i.v DESC NULLS LAST OFFSET 1 ROW FETCH NEXT 1 ROW WITH TIES) ORDER BY k", [[1],[2],[3],[4],[5],[6],[7],[8]], true],
   ["SELECT k FROM wt ORDER BY v DESC NULLS LAST OFFSET 1 ROW FETCH FIRST 0 ROWS WITH TIES", col(3)],
+  // Non simulés : * avec ORDER BY n, après une opération ensembliste une clé qui n'est ni une
+  // position ni une colonne de la 1re branche, ORDER SIBLINGS BY.
+  ["SELECT * FROM wt UNION ALL SELECT * FROM wt ORDER BY 1 FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
   ["SELECT * FROM wt ORDER BY 3 FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
   ["SELECT g, t.* FROM wt t ORDER BY 4 FETCH FIRST 1 ROW WITH TIES", NOT_SIMULATED],
   ["SELECT * FROM wt ORDER BY v DESC NULLS LAST, 1 FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
   ["SELECT k, LEVEL FROM wt START WITH k = 1 CONNECT BY PRIOR k + 1 = k ORDER SIBLINGS BY k FETCH FIRST 2 ROWS WITH TIES", NOT_SIMULATED],
-  ["SELECT k, (SELECT x.k FROM wt x ORDER BY ABS(x.v - wt.v) FETCH FIRST 1 ROW WITH TIES) FROM wt WHERE k = 1", NOT_SIMULATED],
   // Tables et CTE nommées comme une fonction de fenêtrage (non réservées par Oracle)
   ["CREATE TABLE lead (a NUMBER, b NUMBER); INSERT INTO lead (a, b) VALUES (1, 2); SELECT * FROM lead", [[1, 2]]],
   ["CREATE VIEW lag (a) AS SELECT k FROM wt WHERE k < 3; SELECT a FROM lag", col(1, 2)],
@@ -80,7 +85,16 @@ const CASES = [
     [["a", 2], ["a", 2], ["b", 1], ["b", 1], ["c", 1]]],
   ["SELECT k, COUNT(DISTINCT v) OVER (PARTITION BY g ORDER BY k) c FROM wt", "ORA-30487"],
   ["SELECT COUNT(DISTINCT v) OVER (PARTITION BY g ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM wt", "ORA-30485"],
-  ["SELECT k, SUM(DISTINCT v) OVER (PARTITION BY g) FROM wt", NOT_SIMULATED],
+  // SUM/AVG(DISTINCT) OVER et MEDIAN OVER : valeurs relevées sous Oracle 23ai.
+  ["SELECT k, SUM(DISTINCT v) OVER (PARTITION BY g) FROM wt ORDER BY k", [[1,30],[2,30],[3,30],[4,5],[5,5],[6,5],[7,0],[8,0]], true],
+  ["SELECT k, AVG(DISTINCT v) OVER (PARTITION BY g), SUM(UNIQUE w) OVER () FROM wt ORDER BY k", [[1,15,10],[2,15,10],[3,15,10],[4,5,10],[5,5,10],[6,5,10],[7,0,10],[8,0,10]], true],
+  ["SELECT k, MEDIAN(v) OVER (PARTITION BY g), MEDIAN(w) OVER () FROM wt ORDER BY k", [[1,20,2],[2,20,2],[3,20,2],[4,5,2],[5,5,2],[6,5,2],[7,0,2],[8,0,2]], true],
+  ["SELECT g, SUM(DISTINCT SUM(v)) OVER () FROM wt GROUP BY g ORDER BY g", [["a",60],["b",60],["c",60]], true],
+  ["SELECT k, SUM(DISTINCT v) OVER (PARTITION BY g ORDER BY k) FROM wt", "ORA-30487"],
+  ["SELECT k, MEDIAN(v) OVER (ORDER BY k) FROM wt", "ORA-30487"],
+  ["SELECT k, MEDIAN(DISTINCT v) OVER () FROM wt", "ORA-30482"],
+  ["SELECT k, MEDIAN(g) OVER () FROM wt", "ORA-30495"],
+  ["SELECT k, AVG(DISTINCT v) OVER (PARTITION BY w) FROM wt WHERE g = 'b' ORDER BY k", [[4,null],[5,5],[6,5]], true],
   // Fonction analytique hors du SELECT et de l'ORDER BY
   ["SELECT k FROM wt WHERE MIN(v) OVER () < 10", "ORA-00934"],
   ["SELECT k FROM wt WHERE COUNT(*) OVER () > 1", "ORA-00934"],

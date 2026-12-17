@@ -30,6 +30,14 @@ const CASES = [
   // Colonne qui n'existe pas : ORA-00904 avant ORA-01791 (corpus R2.06 TD3 q4).
   ["do3b", "SELECT DISTINCT g FROM ft ORDER BY nom", "ORA-00904"],
   ["do3c", "SELECT DISTINCT g FROM ft ORDER BY ft.nom", "ORA-00904"],
+  // START et CONNECT comme alias : Oracle y lit les clauses START WITH et CONNECT BY.
+  ["al1", "SELECT g start FROM ft", "ORA-00970"],
+  ["al2", "SELECT g AS start FROM ft", "ORA-00970"],
+  ["al3", "SELECT g connect FROM ft", "ORA-00924"],
+  ["al4", "SELECT g AS connect FROM ft", "ORA-00924"],
+  ["al5", "SELECT g FROM ft start", "ORA-00970"],
+  ["al6", "SELECT g FROM ft x WHERE x.k IN (SELECT k FROM ft connect)", "ORA-00924"],
+  ["al7", "SELECT g \"START\" FROM ft", "ok"],
   ["do4", "SELECT DISTINCT g, v FROM ft ORDER BY v + 1", "ok"],
   ["do5", "SELECT DISTINCT g AS x FROM ft ORDER BY g", "ok"],
   ["do6", "SELECT DISTINCT f.g FROM ft f ORDER BY g", "ok"],

@@ -85,6 +85,12 @@ const CASES = [
     null, { tc: [[3, 3], [4, 4]] }],
   // DEFAULT dans INSERT ALL : Oracle 23ai perd ou décale les valeurs suivantes ; non simulé.
   ["INSERT ALL INTO tp (k, w) VALUES (k + 10, DEFAULT) SELECT k FROM tp", "non simulé : DEFAULT dans INSERT ALL", { tp: TP }],
+  // Acceptés par Oracle, hors programme : vue en ligne modifiée, MERGE.
+  ["UPDATE (SELECT v FROM tp WHERE k = 1) SET v = 0", "non simulé : LMD sur une requête entre parenthèses", { tp: TP }],
+  ["DELETE FROM (SELECT * FROM tp WHERE v > 15)", "non simulé : LMD sur une requête entre parenthèses", { tp: TP }],
+  ["DELETE (SELECT * FROM tp WHERE v > 15)", "non simulé : LMD sur une requête entre parenthèses", { tp: TP }],
+  ["INSERT INTO (SELECT k, v FROM tp) VALUES (3, 30)", "non simulé : LMD sur une requête entre parenthèses", { tp: TP }],
+  ["MERGE INTO tp t USING (SELECT 1 k FROM dual) s ON (t.k = s.k) WHEN MATCHED THEN UPDATE SET t.v = 0", "non simulé : MERGE", { tp: TP }],
   ["INSERT ALL WHEN CASE WHEN v > 10 THEN 1 ELSE 0 END = 1 THEN INTO tc VALUES (k, v) SELECT k, v FROM tp", null,
     { tc: [[2, 20]] }],
   ["INSERT ALL INTO tc (k, n) VALUES (1, 1) INTO tc VALUES (2, 2)", "ORA-00928: SELECT keyword missing"],
