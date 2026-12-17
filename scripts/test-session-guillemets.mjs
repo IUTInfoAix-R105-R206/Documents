@@ -98,6 +98,14 @@ same("WITH inutilisé", 'WITH w AS (SELECT * FROM "MiXeD") SELECT col FROM T5', 
 same("sous-requête sur \"Col\"", 'SELECT col FROM T5 WHERE col IN (SELECT "Col" FROM "MiXeD")', ["COL"]);
 refused("sous-requête corrélée sur COL", 'SELECT b FROM T5 WHERE EXISTS (SELECT 1 FROM "MiXeD" WHERE col = 1)', "non simulé");
 
+// Alias de colonne ou de table : des noms de la requête, pas des colonnes.
+same("alias \"Col\" et ORDER BY", 'SELECT t5.col AS "Col" FROM "MiXeD" m JOIN T5 ON m.b = t5.b ORDER BY "Col"', ["Col"]);
+same("alias col et ORDER BY", 'SELECT m.b col FROM "MiXeD" m, T5 ORDER BY col', ["COL"]);
+same("alias de table col", 'SELECT col.b FROM T5 col, "MiXeD" m', ["B"]);
+// Sous-requête corrélée à une table dérivée : colonnes inconnues, SQLite pourrait mal lier col.
+refused("corrélée à une table dérivée", 'SELECT t.b FROM (SELECT b, col FROM T5) t WHERE EXISTS ' +
+  '(SELECT 1 FROM "MiXeD" m WHERE m.b = t.b AND col = 1)', "non simulé");
+
 // Les noms sans guillemets ne changent pas.
 same("nom sans guillemets", "SELECT * FROM t2", ["COL"], [[7]]);
 session.close();

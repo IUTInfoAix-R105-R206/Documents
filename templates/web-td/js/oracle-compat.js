@@ -1510,11 +1510,21 @@ class Checker extends Rewriter {
       return kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text.toUpperCase();
     };
     const q = this.reading();
-    const own = (sel) => sel.from.filter((r) => r.table !== null && r.schema === null)
-      .map((r) => tables.get(nameAt(r.table))).filter(Boolean);
-    const outside = q.relations.filter((r) => r.table !== null && r.table !== undefined && !q.selectOf(r.table))
-      .map((r) => tables.get(nameAt(r.table))).filter(Boolean);
-    const columns = (level) => level.flatMap((table) => schema[table].map((c) => exact(String(c))));
+    // Portée : tables du schéma, et unknown quand une relation a des colonnes inconnues ici
+    // (table dérivée, WITH, même s'il porte le nom d'une table, relation hors du schéma).
+    const ctes = new Set(q.ctes.map((c) => nameAt(c.name)));
+    const scope = (rels) => {
+      const level = { tables: [], unknown: false };
+      for (const r of rels) {
+        const table = r.table === null || r.table === undefined ? null : nameAt(r.table);
+        if (table === null || r.schema !== null || ctes.has(table) || !tables.has(table)) level.unknown = true;
+        else level.tables.push(tables.get(table));
+      }
+      return level;
+    };
+    const own = (sel) => scope(sel.from);
+    const outside = scope(q.relations.filter((r) => !q.selectOf(r.start ?? r.at)));
+    const columns = (level) => level.tables.flatMap((table) => schema[table].map((c) => exact(String(c))));
     const clash = (a, b) => `non simulé : deux colonnes dont les noms ne diffèrent que par la casse ("${a}" et ` +
       `"${b}") dans les tables d'une même requête - renommez l'une d'elles ou passez par une vue`;
     for (const sel of q.selects) {
@@ -1527,8 +1537,15 @@ class Checker extends Rewriter {
         s = parent;
       }
       const names = levels.map(columns);
+      const unknown = levels.some((level) => level.unknown);
+      // Alias de la requête (éléments du SELECT, relations du FROM) : des noms, pas des colonnes.
+      const aliases = new Set(sel.items.map(([, , alias]) => alias).filter(Boolean).map((a) => a.replace(/"/g, "").toUpperCase()));
+      const skip = new Set(sel.from.map((r) => r.alias).filter((x) => x !== null && x !== undefined));
+      for (const [, end, alias] of sel.items) if (alias) { skip.add(end); skip.add(end + 1); }
+      const order = sel.region("ORDER");
       for (let m = sel.k + 1; m < sel.end; m++) {
-        if (q.selectOf(m) !== sel) continue;
+        if (q.selectOf(m) !== sel || skip.has(m) || this.isWord(m - 1, "AS")) continue;
+        if (order && m >= order[0] && m < order[1] && aliases.has(nameAt(m).toUpperCase())) continue;
         if (this.isWord(m, "NATURAL")) {
           const near = names[0];
           const a = near.find((x, i) => near.some((y, k) => k !== i && x !== y && x.toUpperCase() === y.toUpperCase() &&
@@ -1539,9 +1556,10 @@ class Checker extends Rewriter {
         if (!["id", "qid"].includes(this.t[m][0]) || this.isOp(m - 1, ".") || this.isOp(m + 1, ".")) continue;
         const name = nameAt(m);
         const upper = name.toUpperCase();
-        if (!mixed.has(upper) || !names.some((level) => level.includes(name))) continue;
+        if (!mixed.has(upper) || (!unknown && !names.some((level) => level.includes(name)))) continue;
         // SQLite lit le nom dans la plus proche portée qui l'a à la casse près ; Oracle, à la casse exacte.
         const level = names.find((cols) => cols.some((x) => x.toUpperCase() === upper));
+        if (!level) continue;
         const other = level.find((x) => x !== name && x.toUpperCase() === upper);
         if (other !== undefined) return clash(other, name);
       }
