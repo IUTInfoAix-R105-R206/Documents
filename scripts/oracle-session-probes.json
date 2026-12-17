@@ -1436,6 +1436,44 @@
         "SELECT g, SUM(v) FROM fa GROUP BY GROUPING SETS ((g,), ());",
         "SELECT g, SUM(v) FROM fa GROUP BY ROLLUP(g, g) ORDER BY g;"
       ]
+    },
+    {
+      "name": "Dictionnaire de données : erreurs d'Oracle sur USER_TABLES, USER_TAB_COLUMNS, USER_CONSTRAINTS, vue TAB, SELECT UNIQUE, tables internes de SQLite (ORA-00904, ORA-00918, ORA-00942)",
+      "script": [
+        "CREATE TABLE dp (k NUMBER CONSTRAINT dp_pk PRIMARY KEY, v VARCHAR2(30));",
+        "CREATE TABLE dc (k NUMBER CONSTRAINT dc_fk REFERENCES dp (k), n NUMBER(5));",
+        "CREATE VIEW dv AS SELECT k FROM dp;",
+        "COMMIT;",
+        "SELECT col_name FROM user_tab_columns WHERE table_name = 'DP';",
+        "SELECT column_name FROM user_tab_columns WHERE table_name = \"DP\";",
+        "SELECT name FROM user_tables;",
+        "SELECT constraint_name FROM user_constraints WHERE type = 'P';",
+        "SELECT constraint_name FROM user_constraints WHERE constraint_type = \"P\";",
+        "SELECT constraint_name, table_name FROM user_constraints c INNER JOIN user_tab_columns t ON c.table_name = t.table_name;",
+        "SELECT ucc.constraint_name FROM user_cons_columns ucc, user_tab_columns utc WHERE table_name = table_name;",
+        "SELECT column_name, u1.table_name FROM user_tab_columns u1 INNER JOIN user_tab_columns u2 ON u1.column_name = u2.column_name;",
+        "SELECT DISTINCT constraint_name, column_name FROM user_cons_columns NATURAL JOIN user_tab_columns;",
+        "SELECT tname, tabtype FROM tab ORDER BY tname;",
+        "SELECT tname FROM tab WHERE tabtype = 'TABLE' ORDER BY 1;",
+        "SELECT UNIQUE constraint_type FROM user_constraints ORDER BY 1;",
+        "SELECT COUNT(UNIQUE table_name) FROM user_constraints;",
+        "SELECT table_name FROM user_tables ORDER BY 1;",
+        "SELECT name FROM sqlite_master WHERE type = 'table';",
+        "SELECT * FROM sqlite_temp_master;",
+        "SELECT * FROM user_tablez;",
+        "WITH sqlite_x AS (SELECT 1 a FROM dual) SELECT a FROM sqlite_x;",
+        "WITH ora__x (a) AS (SELECT 2 FROM dual) SELECT a FROM ora__x;",
+        "CREATE TABLE tab (x NUMBER);",
+        "INSERT INTO tab VALUES (7);",
+        "SELECT x FROM tab;",
+        "SELECT table_name FROM user_tables ORDER BY 1;",
+        "DROP TABLE tab PURGE;",
+        "SELECT tname FROM tab ORDER BY 1;",
+        "CREATE VIEW tab AS SELECT v FROM dp;",
+        "SELECT COUNT(*) FROM tab;",
+        "SELECT column_name FROM user_tab_columns WHERE table_name = 'TAB';",
+        "DROP VIEW tab;"
+      ]
     }
   ]
 }
