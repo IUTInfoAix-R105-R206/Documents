@@ -1593,6 +1593,20 @@
         "SELECT COUNT(*) FROM ft HAVING COUNT(*) > 0;",
         "SELECT COUNT(*) FROM ft HAVING COUNT(*) > 5;"
       ]
+    },
+    {
+      "name": "UPPER et LOWER accentués, texte en forme de date, nombres",
+      "script": [
+        "CREATE TABLE tu (v VARCHAR2(40));",
+        "INSERT INTO tu VALUES ('2024-02-01 03:04:05 été');",
+        "INSERT INTO tu VALUES ('Noël');",
+        "COMMIT;",
+        "SELECT UPPER('élève à Noël'), LOWER('ÉLÈVE À NOËL'), UPPER(NULL), LOWER('') FROM dual;",
+        "SELECT UPPER(12), LOWER(0.10), UPPER('2024-02-01 03:04:05'), LOWER('2024-02-01') FROM dual;",
+        "SELECT COUNT(*) FROM dual WHERE UPPER('été') = 'ÉTÉ';",
+        "UPDATE tu SET v = UPPER(v);",
+        "SELECT v, LOWER(v) FROM tu ORDER BY v;"
+      ]
     }
   ]
 }
