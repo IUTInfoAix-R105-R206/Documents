@@ -98,6 +98,11 @@ const CASES = [
   [R("SELECT 1 FROM dual UNION ALL SELECT MAX(n) + 1 FROM r WHERE n < 3"), "ORA-32486: unsupported operation in recursive branch of recursive WITH clause"],
   [R("SELECT 1 FROM dual UNION ALL SELECT n + 1 FROM r WHERE n < 3 GROUP BY n"), "ORA-32486: unsupported operation in recursive branch of recursive WITH clause"],
   [R("SELECT 1 FROM dual UNION ALL SELECT n + 1 FROM r WHERE n < 3 HAVING n > 0"), "ORA-32486: unsupported operation in recursive branch of recursive WITH clause"],
+  // WITH du côté complété de NULL d'une jointure externe dans l'étape récursive : ORA-32487.
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM gt g LEFT JOIN p ON g.src = p.n WHERE p.n < 3) SELECT COUNT(*) FROM p", "ORA-32487"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p RIGHT JOIN gt g ON g.src = p.n WHERE p.n < 3) SELECT COUNT(*) FROM p", "ORA-32487"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p FULL OUTER JOIN gt g ON g.src = p.n WHERE p.n < 3) SELECT COUNT(*) FROM p", "ORA-32487"],
+  ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM gt g LEFT OUTER JOIN p q ON g.src = q.n WHERE q.n < 3) SELECT COUNT(*) FROM p", "ORA-32487"],
   // Cycles (ORA-32044 : ligne égale à un ancêtre, NULL égal à NULL), clauses SEARCH et CYCLE,
   // et leurs refus (graphes GR et GT).
   ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],

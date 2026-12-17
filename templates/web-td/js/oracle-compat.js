@@ -1475,8 +1475,24 @@ class Checker extends Rewriter {
       // Alias de colonne : « expr AS mot » ou « expr mot », mot en dernier dans l'élément.
       let a = k + 1;
       if (this.isWord(a, "DISTINCT", "UNIQUE", "ALL")) a++;
+      // START et CONNECT, non réservés, ouvrent les clauses START WITH et CONNECT BY : Oracle
+      // refuse ces alias (ORA-00970, ORA-00924).
+      const clause = (m) => (this.isWord(m, "START") && !this.isWord(m + 1, "WITH")
+        ? "ORA-00970: missing WITH keyword" : this.isWord(m, "CONNECT") && !this.isWord(m + 1, "BY")
+          ? "ORA-00924: missing BY keyword" : null);
+      const clauseHint = (m) => ` - ${word(m)} ouvre la clause ${word(m) === "START" ? "START WITH" : "CONNECT BY"} ` +
+        `d'une requête hiérarchique : Oracle ne l'accepte pas comme alias. Choisissez un autre nom, ou écrivez-le ` +
+        `entre guillemets doubles ("${word(m)}").`;
+      // Alias lu comme l'ouverture d'une clause (« id start », « FROM e connect ») par la lecture.
+      for (const m of [sel.clauses.START, sel.clauses.CONNECT]) {
+        if (m !== undefined && clause(m)) return `${clause(m)}${clauseHint(m)}`;
+      }
       for (const [s, e] of this.splitTop(a, sel.first)) {
         const m = e - 1;
+        if (e - s >= 2 && clause(m) && (this.isWord(m - 1, "AS") ||
+            (!this.isWord(m - 1, "IS", "NOT") && (t[m - 1][0] !== "op" || this.isOp(m - 1, ")"))))) {
+          return `${clause(m)}${clauseHint(m)}`;
+        }
         if (e - s < 2 || !reserved(m)) continue;
         if (this.isWord(m - 1, "AS") ||
             (!this.isWord(m - 1, "IS", "NOT") && (t[m - 1][0] !== "op" || this.isOp(m - 1, ")")))) {
@@ -1488,6 +1504,9 @@ class Checker extends Rewriter {
       for (const { table } of sel.from) {
         // TABLE(…) : collection, pas un nom de table.
         if (table !== null && reserved(table) && !this.isOp(table + 1, "(")) return `ORA-00903: invalid table name${hint(table)}`;
+      }
+      for (const { after: m } of sel.from) {
+        if (m !== null && m < frm[1] && clause(m)) return `${clause(m)}${clauseHint(m)}`;
       }
       for (const { start, after: m } of sel.from) {
         if (m === null || m >= frm[1] || !reserved(m) || this.isWord(m, "ON", "AS") ||

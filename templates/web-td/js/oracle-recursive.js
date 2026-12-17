@@ -149,6 +149,20 @@ export function checkRecursive(r) {
         "n'emploie ni DISTINCT, ni GROUP BY, ni HAVING, ni fonction d'agrégat : elle calcule les lignes d'un niveau " +
         "à partir de celles du précédent. Regroupez ou dédoublonnez dans la requête qui lit le WITH.";
     }
+    // Référence au WITH du côté complété de NULL d'une jointure externe : ORA-32487.
+    const ref = reading.relations.find((x) => x.table !== null && x.schema === null && x.table >= step.start &&
+      x.table < step.end && nameAt(r, x.table) === c.name && reading.selectOf(x.table) === sel);
+    if (ref) {
+      let before = ref.start - 1;
+      if (r.isWord(before, "JOIN")) before--;
+      if (r.isWord(before, "OUTER")) before--;
+      const next = (ref.alias !== null ? ref.alias : ref.table) + 1;
+      if ((r.isWord(ref.start - 1, "JOIN") && r.isWord(before, "LEFT", "FULL")) || r.isWord(next, "RIGHT", "FULL")) {
+        return "ORA-32487: unsupported join in recursive WITH query - dans l'étape récursive, " +
+          `${self} ne peut pas être du côté complété de NULL d'une jointure externe (à droite d'un LEFT JOIN, ` +
+          "à gauche d'un RIGHT JOIN, dans un FULL JOIN) : partez de lui (FROM " + self + " LEFT JOIN t …) ou faites une jointure interne.";
+      }
+    }
     const clauses = readClauses(r, c.close);
     const error = clauses && checkClauses(r, cte, clauses);
     if (error) return error;
