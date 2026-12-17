@@ -27,6 +27,9 @@ const CASES = [
   ["do1", "SELECT DISTINCT g FROM ft ORDER BY v", "ORA-01791"],
   ["do2", "SELECT DISTINCT UPPER(g) FROM ft ORDER BY g", "ORA-01791"],
   ["do3", "SELECT DISTINCT g FROM ft ORDER BY k DESC", "ORA-01791"],
+  // Colonne qui n'existe pas : ORA-00904 avant ORA-01791 (corpus R2.06 TD3 q4).
+  ["do3b", "SELECT DISTINCT g FROM ft ORDER BY nom", "ORA-00904"],
+  ["do3c", "SELECT DISTINCT g FROM ft ORDER BY ft.nom", "ORA-00904"],
   ["do4", "SELECT DISTINCT g, v FROM ft ORDER BY v + 1", "ok"],
   ["do5", "SELECT DISTINCT g AS x FROM ft ORDER BY g", "ok"],
   ["do6", "SELECT DISTINCT f.g FROM ft f ORDER BY g", "ok"],
