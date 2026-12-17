@@ -32,7 +32,9 @@ export function createWorkspace(SQL, { mode, dataScript }) {
   // Schéma pour la complétion, même forme que getSchema() (engine.js).
   function schema() {
     const objects = [...session.tables, ...session.views];
-    const columns = Object.fromEntries(objects.map((o) => [o.name, o.cols.map((c) => c.name ?? c.key)]));
+    // Noms écrits comme à leur création, ceux du panneau (Session.objects).
+    const columns = Object.fromEntries(objects.map((o) => [o.spelling ?? o.name,
+      o.cols.map((c) => c.spelling ?? c.name ?? c.key)]));
     const all = new Map(Object.values(columns).flat().map((c) => [c.toLowerCase(), c]));
     return { tables: Object.keys(columns), columns, allColumns: [...all.values()] };
   }

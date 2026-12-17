@@ -160,9 +160,9 @@ const HEADERS = [
   ["SELECT a IS NULL, a BETWEEN 1 AND numpil, nom COLLATE BINARY, a IS NOT NULL FROM t",
     ["AISNULL", "ABETWEEN1ANDNUMPIL", "NOMCOLLATEBINARY", "AISNOTNULL"]],
   ["SELECT NVL(a, 0) FROM t;;", ["NVL(A,0)"]],
-  // Vues : liste de colonnes, sinon en-têtes de leur requête. La session écrit tout nom entre
-  // crochets et ignore la casse des identifiants : en majuscules (Oracle garderait MiXeD).
-  ["SELECT v.*, w.* FROM V2 v, VQ w", ["X", "Y", "MIXED", "N"]],
+  // Vues : liste de colonnes, sinon en-têtes de leur requête ; un nom entre guillemets garde
+  // sa casse, comme sous Oracle.
+  ["SELECT v.*, w.* FROM V2 v, VQ w", ["X", "Y", "MiXeD", "N"]],
 ];
 {
   const session = new Session(SQL);

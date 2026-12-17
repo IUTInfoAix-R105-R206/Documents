@@ -97,9 +97,8 @@ const created = await engine.runQuery('CREATE TABLE TQ ("MiXeD" INTEGER, b INTEG
   'CREATE TABLE "TX2" (real_col INTEGER); CREATE TABLE TX (wrong_col INTEGER); ' +
   'CREATE VIEW VQ AS SELECT numVol AS "MiXeD", numVol + 1 n FROM Vol; ' +
   'SELECT TQ.*, "TX2".*, VQ.* FROM TQ, "TX2", VQ');
-// Limite connue de la session (#518 n° 11) : elle range les noms de colonnes en majuscules,
-// même entre guillemets (Oracle afficherait MiXeD).
-check("en-têtes d'Oracle : table et vue créées", created.cols ?? created.error, ["MIXED", "B", "REAL_COL", "MIXED", "N"]);
+// Comme Oracle : un nom entre guillemets garde sa casse, les autres sont en majuscules.
+check("en-têtes d'Oracle : table et vue créées", created.cols ?? created.error, ["MiXeD", "B", "REAL_COL", "MiXeD", "N"]);
 check("algèbre : en-têtes du SQL compilé", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).cols, ["numVol"]);
 check("algèbre : SQL exécuté tel quel", (await engine.runQuery('SELECT "numVol" FROM "Vol"', "algebra")).rows.length, 2);
 

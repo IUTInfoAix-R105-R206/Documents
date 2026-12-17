@@ -184,7 +184,7 @@ ws.run('CREATE VIEW Va AS SELECT "t".b FROM "Tq" "t";');
 check("guillemets : alias d'une vue non retenu", /ORA-00904: "t".*entre guillemets doubles/.test(ws.run('SELECT "t".b FROM "Tq";').pop().error ?? ""), true);
 ws.run('DROP VIEW Va;');
 ws.run('DROP TABLE "Tq";');
-check("guillemets : vue invalide, ORA-04063", /ORA-04063: view "VQ"/.test(ws.run('SELECT * FROM "Vq";').pop().error ?? ""), true);
+check("guillemets : vue invalide, ORA-04063", /ORA-04063: view "Vq"/.test(ws.run('SELECT * FROM "Vq";').pop().error ?? ""), true);
 // Un nom supprimé (DROP TABLE, DROP VIEW, ALTER TABLE … DROP COLUMN) n'est plus connu.
 check("guillemets : table supprimée, ORA-00942 sur son nom exact",
   ws.run('SELECT 1 FROM "Tq";').pop().error ?? "", 'ORA-00942: table or view "Tq" does not exist - entre guillemets doubles, ' +
