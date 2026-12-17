@@ -10,10 +10,14 @@
 //        ora__k1 …) AS ora__rk FROM (SELECT clés AS ora__k1, …, éléments FROM …) ora__t) ora__r
 //        WHERE ora__rk <= n) ROWS ONLY
 //      Avec OFFSET o : rangs ≤ o + n, moins les o lignes sautées. Sans ORDER BY, WITH TIES
-//      vaut ONLY (Oracle). Position (ORDER BY 2) ou alias du SELECT : son expression. Non
-//      simulé (WITH TIES laissé, refus expliqué par error-explain.js) : après une opération
-//      ensembliste, et dans une sous-requête qui cite une table de la requête englobante
-//      (SQLite n'admet pas de corrélation dans LIMIT).
+//      vaut ONLY (Oracle). Position (ORDER BY 2) ou alias du SELECT : son expression.
+//      Après une opération ensembliste : la copie classe l'ensemble entier (WITH ora__u
+//      (ora__c1, …) AS (…)), clés par position ou nom de colonne de la 1re branche. Dans une
+//      sous-requête qui cite une table de la requête englobante (SQLite n'admet pas de
+//      corrélation dans LIMIT) : la requête devient une table dérivée classée par RANK (et
+//      ROW_NUMBER pour OFFSET), filtrée sur le rang ; DISTINCT : classement après un SELECT
+//      DISTINCT intérieur. Non simulé (WITH TIES laissé, refus expliqué par error-explain.js) :
+//      * avec ORDER BY n, clé d'ensemble qui n'est ni position ni colonne, ORDER SIBLINGS BY.
 //   2. RATIO_TO_REPORT(e) OVER (…) → (e) / NULLIF(SUM(e) OVER (…), 0) : NULL pour une somme
 //      nulle, comme Oracle.
 //   3. COUNT(DISTINCT e) OVER (…) (ou UNIQUE) : SQLite refuse DISTINCT dans une fenêtre. Le nombre
@@ -69,11 +73,22 @@ function ties(r, sel) {
   const count = rows === f + 2 ? "1" : r.src.slice(t[f + 2][2], t[rows - 1][3]);
   const tail = { at, from: t[rows + 1][2], to: t[rows + 2][3] };
   if (!("ORDER" in sel.clauses)) return { ...tail, text: "ONLY" };
-  if (r.reading().afterSetOp(sel.k) || (sel.k > 0 && r.isWord(sel.k - 1, ...SET_OPS, "ALL")) ||
-      r.isWord(sel.clauses.ORDER + 1, "SIBLINGS") || correlated(r, sel)) {
-    return { ...tail, text: null };
-  }
   const src = (a, b) => (a < b ? r.src.slice(t[a][2], t[b - 1][3]) : "");
+  const offset = "OFFSET" in sel.clauses && sel.clauses.OFFSET < f ? src(sel.clauses.OFFSET + 1, f).replace(/\s*\bROWS?\s*$/i, "") : null;
+  // Nombre de lignes à garder : celles de rang ≤ (o +) n dans ranked (requête qui classe les lignes).
+  const limit = (ranked) => (offset === null
+    ? `(SELECT COUNT(*) FROM (${ranked}) ora__r WHERE ora__rk <= (${count}))`
+    : `(SELECT CASE WHEN COUNT(*) > (${offset}) THEN COUNT(*) - (${offset}) ELSE 0 END ` +
+      `FROM (${ranked}) ora__r WHERE ora__rk <= (${offset}) + (${count}))`);
+  if (r.isWord(sel.clauses.ORDER + 1, "SIBLINGS")) return { ...tail, text: null };
+  if (r.reading().afterSetOp(sel.k) || (sel.k > 0 && r.isWord(sel.k - 1, ...SET_OPS, "ALL"))) {
+    const ranked = compoundRanking(r, sel);
+    return ranked === null ? { ...tail, text: null } : { at, from: t[f + 2][2], to: t[rows + 2][3], text: `${limit(ranked)} ROWS ONLY` };
+  }
+  if (correlated(r, sel)) {
+    const text = correlatedTies(r, sel, count, offset);
+    return text === null ? { ...tail, text: null } : { at, from: t[sel.k][2], to: t[rows + 2][3], text };
+  }
   // Un * ou t.* de la liste : la n-ième colonne n'est plus le n-ième élément (ORDER BY n).
   const star = sel.items.some(([x, y]) => r.isOp(y - 1, "*") && (y - 1 === x || r.isOp(y - 2, ".")));
   const [oa, ob] = sel.region("ORDER", 2);
@@ -99,12 +114,85 @@ function ties(r, sel) {
   const inner = `SELECT ${distinct}${keys.map((k) => k.value).join(", ")}, ${src(a, sel.first)} ${body}`;
   const ranked = `SELECT RANK() OVER (ORDER BY ${keys.map((k) => k.order).join(", ")}) AS ora__rk ` +
     `FROM (${inner}) ora__t`;
-  const offset = "OFFSET" in sel.clauses && sel.clauses.OFFSET < f ? src(sel.clauses.OFFSET + 1, f).replace(/\s*\bROWS?\s*$/i, "") : null;
-  const limit = offset === null
-    ? `(SELECT COUNT(*) FROM (${ranked}) ora__r WHERE ora__rk <= (${count}))`
-    : `(SELECT CASE WHEN COUNT(*) > (${offset}) THEN COUNT(*) - (${offset}) ELSE 0 END ` +
-      `FROM (${ranked}) ora__r WHERE ora__rk <= (${offset}) + (${count}))`;
-  return { at, from: t[f + 2][2], to: t[rows + 2][3], text: `${limit} ROWS ONLY`, };
+  return { at, from: t[f + 2][2], to: t[rows + 2][3], text: `${limit(ranked)} ROWS ONLY` };
+}
+
+// Sous-requête corrélée (SQLite n'en admet pas dans LIMIT) : la requête sel devient une table
+// dérivée qui classe ses lignes (RANK, et ROW_NUMBER pour OFFSET), filtrée sur le rang.
+// Colonnes : alias ou nom de colonne de chaque élément, ora__cN sinon. null (non simulé) avec
+// DISTINCT ou un * dans la liste.
+function correlatedTies(r, sel, count, offset) {
+  const t = r.t;
+  const src = (a, b) => (a < b ? r.src.slice(t[a][2], t[b - 1][3]) : "");
+  if (sel.items.length === 0 || sel.items.some(([x, y]) => r.isOp(y - 1, "*"))) return null;
+  const distinct = r.isWord(sel.k + 1, "DISTINCT", "UNIQUE");
+  const same = (a, b) => src(...a).replace(/\s+/g, "").toUpperCase() === src(...b).replace(/\s+/g, "").toUpperCase();
+  const column = ([x, y, alias]) => {
+    if (alias !== null && alias !== undefined) return `"${alias}"`;
+    return ["id", "qid"].includes(t[y - 1][0]) && (y - 1 === x || r.isOp(y - 2, ".")) ? `"${t[y - 1][0] === "qid" ? t[y - 1][1].slice(1, -1) : t[y - 1][1].toUpperCase()}"` : null;
+  };
+  // Clés : expression de l'élément désigné (position, alias) ; avec DISTINCT, colonne ora__cN
+  // de l'élément (Oracle exige que la clé soit dans la liste : ORA-01791).
+  const keys = [];
+  for (const [x, y] of r.splitTop(...sel.region("ORDER", 2))) {
+    let e = y;
+    if (r.isWord(e - 2, "NULLS") && r.isWord(e - 1, "FIRST", "LAST")) e -= 2;
+    if (r.isWord(e - 1, "ASC", "DESC")) e -= 1;
+    let i = e !== x + 1 ? -1 : t[x][0] === "num" ? Number(t[x][1]) - 1
+      : ["id", "qid"].includes(t[x][0]) ? sel.items.findIndex(([, , alias]) => alias !== null &&
+        alias === (t[x][0] === "qid" ? t[x][1].slice(1, -1) : t[x][1].toUpperCase())) : -1;
+    if (i < 0 && distinct) i = sel.items.findIndex((item) => same(item, [x, e]));
+    if (distinct && !(i >= 0 && i < sel.items.length)) return null;
+    const item = sel.items[i];
+    keys.push(`${distinct ? `ora__c${i + 1}` : item ? `(${src(item[0], item[1])})` : src(x, e)}${e < y ? " " + src(e, y) : ""}`);
+  }
+  const order = keys.join(", ");
+  const inner = sel.items.map((item, i) => `${src(item[0], item[1])} AS ora__c${i + 1}`).join(", ");
+  const outer = sel.items.map((item, i) => `ora__c${i + 1}${column(item) ? " AS " + column(item) : ""}`).join(", ");
+  const body = src(sel.first, sel.clauses.ORDER);
+  const rn = offset === null ? "" : `, ROW_NUMBER() OVER (ORDER BY ${order}) AS ora__rn`;
+  const ranks = `RANK() OVER (ORDER BY ${order}) AS ora__rk${rn}`;
+  const ranked = distinct
+    ? `SELECT ora__d.*, ${ranks} FROM (SELECT DISTINCT ${inner} ${body}) ora__d`
+    : `SELECT ${inner}, ${ranks} ${body}`;
+  const where = offset === null ? `ora__rk <= (${count})` : `ora__rk <= (${offset}) + (${count}) AND ora__rn > (${offset})`;
+  return `SELECT ${outer} FROM (${ranked}) ora__w WHERE ${where} ORDER BY ora__rk`;
+}
+
+// Opération ensembliste dont sel est la dernière branche : requête qui classe ses lignes,
+// sur une copie nommée ora__u (ora__c1, …) ; null si une clé de l'ORDER BY n'est ni une
+// position ni le nom d'une colonne de la 1re branche, ou si celle-ci a un * (nombre de colonnes).
+function compoundRanking(r, sel) {
+  const t = r.t;
+  const reading = r.reading();
+  const src = (a, b) => (a < b ? r.src.slice(t[a][2], t[b - 1][3]) : "");
+  const B = reading.blockOf(sel.k);
+  const block = reading.blocks[B];
+  let start = -1;
+  for (let m = block.kind === "top" ? block.open : block.open + 1; m < sel.k && start < 0; m++) {
+    if (reading.blockOf(m) !== B) continue;
+    if (r.isWord(m, "SELECT") || (r.isOp(m, "(") && reading.blocks.some((x) => x.open === m && x.kind === "branch"))) start = m;
+  }
+  if (start < 0) return null;
+  const first = reading.selects.find((s) => s.k >= start);
+  if (!first || first.items.some(([x, y]) => r.isOp(y - 1, "*"))) return null;
+  const name = (k) => (t[k][0] === "qid" ? t[k][1].slice(1, -1) : t[k][1].toUpperCase());
+  const columnOf = ([x, y, alias]) => (alias !== null && alias !== undefined ? alias
+    : ["id", "qid"].includes(t[y - 1][0]) && (y - 1 === x || r.isOp(y - 2, ".")) ? name(y - 1) : null);
+  const names = first.items.map(columnOf);
+  const keys = [];
+  for (const [x, y] of r.splitTop(...sel.region("ORDER", 2))) {
+    let e = y;
+    if (r.isWord(e - 2, "NULLS") && r.isWord(e - 1, "FIRST", "LAST")) e -= 2;
+    if (r.isWord(e - 1, "ASC", "DESC")) e -= 1;
+    if (e !== x + 1) return null;
+    const i = t[x][0] === "num" ? Number(t[x][1]) - 1 : ["id", "qid"].includes(t[x][0]) ? names.indexOf(name(x)) : -1;
+    if (!(i >= 0 && i < names.length)) return null;
+    keys.push(`ora__c${i + 1}${e < y ? " " + src(e, y) : ""}`);
+  }
+  const cols = names.map((_, i) => `ora__c${i + 1}`).join(", ");
+  return `WITH ora__u (${cols}) AS (${src(start, sel.clauses.ORDER)}) ` +
+    `SELECT RANK() OVER (ORDER BY ${keys.join(", ")}) AS ora__rk FROM ora__u`;
 }
 
 // La requête sel cite-t-elle (nom.colonne) une relation de la requête qui l'englobe, sans en

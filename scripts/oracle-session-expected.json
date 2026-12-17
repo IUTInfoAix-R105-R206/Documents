@@ -4477,7 +4477,7 @@
   "fabe5cd87d4fa7ea",
   "e3172d27c73d5871"
  ],
- "sonde analytiques et WITH TIES : RATIO_TO_REPORT, agrégats DISTINCT en fenêtre, fonctions analytiques mal placées": [
+ "sonde analytiques et WITH TIES : RATIO_TO_REPORT, agrégats DISTINCT en fenêtre, MEDIAN OVER, WITH TIES après UNION et corrélé, fonctions analytiques mal placées": [
   "953dbd2bb6ad3f1e",
   "87dcbd0df5bad4b1",
   "4662f71f09fc4542",
@@ -4554,6 +4554,20 @@
   "9eb58ea3321b88e2",
   "2aed3cc35b7faa6c",
   "f6a781e52d766b8a",
+  "888ad8317a7d1d43",
+  "3195e995ae2d1777",
+  "ff8fbb27e12c54cc",
+  "eb1a71d8689b6aa7",
+  "e743c310f5bcb9af",
+  "2526d0639ec47f3e",
+  "e3f6907aff3a48e5",
+  "251f28874c8a643d",
+  "c85c509c32e9bd52",
+  "91d945afe5418ada",
+  "de0c7dac136b8f05",
+  "7d1f374ae348489a",
+  "8c943756c98b42fc",
+  "aace3d7c814e445d",
   "dded902464fede0b",
   "db32a9e9c63dbd7d"
  ],

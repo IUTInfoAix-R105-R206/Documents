@@ -48,15 +48,20 @@ const CASES = [
   ["SELECT x.k FROM wt x ORDER BY x.v FETCH FIRST 2 ROW WITH TIES", col(7, 8)],
   ["SELECT k FROM wt ORDER BY v DESC FETCH FIRST ROW WITH TIES", col(4)],
   ["SELECT COUNT(*) FROM (SELECT k FROM wt FETCH FIRST 2 ROWS WITH TIES)", col(2)],
-  // Non simulés : après une opération ensembliste, dans une sous-requête corrélée.
-  ["SELECT v FROM wt UNION ALL SELECT w FROM wt ORDER BY 1 DESC NULLS LAST FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
-  ["SELECT k FROM wt o WHERE k IN (SELECT i.k FROM wt i WHERE i.g = o.g ORDER BY i.v FETCH FIRST 1 ROWS WITH TIES)", NOT_SIMULATED],
+  // Après une opération ensembliste, dans une sous-requête corrélée (valeurs d'Oracle 23ai).
+  ["SELECT v FROM wt UNION ALL SELECT w FROM wt ORDER BY 1 DESC NULLS LAST FETCH FIRST 1 ROWS WITH TIES", [[20],[20]], true],
+  ["SELECT k FROM wt o WHERE k IN (SELECT i.k FROM wt i WHERE i.g = o.g ORDER BY i.v FETCH FIRST 1 ROWS WITH TIES) ORDER BY k", [[1],[5],[6],[7],[8]], true],
+  ["SELECT k, (SELECT x.k FROM wt x ORDER BY ABS(x.v - wt.v) FETCH FIRST 1 ROW WITH TIES) FROM wt WHERE k = 1", [[1,1]], true],
+  ["SELECT g FROM wt UNION SELECT 'z' FROM dual ORDER BY g DESC FETCH FIRST 2 ROWS WITH TIES", [["z"],["c"]], true],
+  ["SELECT k FROM wt o WHERE EXISTS (SELECT 1 FROM wt i WHERE i.g = o.g ORDER BY i.v DESC NULLS LAST OFFSET 1 ROW FETCH NEXT 1 ROW WITH TIES) ORDER BY k", [[1],[2],[3],[4],[5],[6],[7],[8]], true],
   ["SELECT k FROM wt ORDER BY v DESC NULLS LAST OFFSET 1 ROW FETCH FIRST 0 ROWS WITH TIES", col(3)],
+  // Non simulés : * avec ORDER BY n, après une opération ensembliste une clé qui n'est ni une
+  // position ni une colonne de la 1re branche, ORDER SIBLINGS BY.
+  ["SELECT * FROM wt UNION ALL SELECT * FROM wt ORDER BY 1 FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
   ["SELECT * FROM wt ORDER BY 3 FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
   ["SELECT g, t.* FROM wt t ORDER BY 4 FETCH FIRST 1 ROW WITH TIES", NOT_SIMULATED],
   ["SELECT * FROM wt ORDER BY v DESC NULLS LAST, 1 FETCH FIRST 1 ROWS WITH TIES", NOT_SIMULATED],
   ["SELECT k, LEVEL FROM wt START WITH k = 1 CONNECT BY PRIOR k + 1 = k ORDER SIBLINGS BY k FETCH FIRST 2 ROWS WITH TIES", NOT_SIMULATED],
-  ["SELECT k, (SELECT x.k FROM wt x ORDER BY ABS(x.v - wt.v) FETCH FIRST 1 ROW WITH TIES) FROM wt WHERE k = 1", NOT_SIMULATED],
   // Tables et CTE nommées comme une fonction de fenêtrage (non réservées par Oracle)
   ["CREATE TABLE lead (a NUMBER, b NUMBER); INSERT INTO lead (a, b) VALUES (1, 2); SELECT * FROM lead", [[1, 2]]],
   ["CREATE VIEW lag (a) AS SELECT k FROM wt WHERE k < 3; SELECT a FROM lag", col(1, 2)],

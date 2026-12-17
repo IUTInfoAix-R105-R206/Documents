@@ -263,9 +263,10 @@ export const HIERARCHY_NOT_SIMULATED = "Cette forme de requête hiérarchique n'
   "CONNECT_BY_ISCYCLE) : sinon, utilisez une requête récursive WITH.";
 
 // FETCH … WITH TIES laissé par la traduction (oracle-analytic.js) : SQLite bute sur FETCH.
-const TIES_NOT_SIMULATED = "FETCH … WITH TIES n'est pas simulé ici (simulé : une requête SELECT, " +
-  "ou une sous-requête qui ne cite pas la requête qui l'englobe, avec ORDER BY) : exécutez cette " +
-  "requête sous Oracle, ou comparez à la valeur de la n-ième ligne (… >= ALL (SELECT …), MAX).";
+const TIES_NOT_SIMULATED = "FETCH … WITH TIES n'est pas simulé ici pour cette requête (non simulé : un * " +
+  "avec un tri par position, après UNION, INTERSECT ou MINUS un tri qui n'est ni une position ni une colonne " +
+  "de la 1re requête, ORDER SIBLINGS BY) : exécutez cette requête sous Oracle, ou comparez à la valeur de la " +
+  "n-ième ligne (… >= ALL (SELECT …), MAX).";
 const RECURSIVE_WINDOW = "Une fonction analytique (… OVER (…)) dans l'étape récursive d'un WITH n'est pas " +
   "simulée ici : exécutez cette requête sous Oracle, ou appliquez la fonction dans la requête qui lit le WITH.";
 

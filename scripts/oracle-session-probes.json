@@ -735,7 +735,7 @@
     ]
   },
   {
-    "name": "analytiques et WITH TIES : RATIO_TO_REPORT, agrégats DISTINCT en fenêtre, fonctions analytiques mal placées",
+    "name": "analytiques et WITH TIES : RATIO_TO_REPORT, agrégats DISTINCT en fenêtre, MEDIAN OVER, WITH TIES après UNION et corrélé, fonctions analytiques mal placées",
     "script": [
       "CREATE TABLE wt (k NUMBER PRIMARY KEY, g VARCHAR2(5), v NUMBER, w NUMBER);",
       "INSERT INTO wt VALUES (1, 'a', 10, 1);",
@@ -812,6 +812,20 @@
       "SELECT a FROM lag;",
       "WITH rank (a) AS (SELECT k FROM wt WHERE k = 1) SELECT a FROM rank;",
       "UPDATE wt SET v = SUM(v) OVER ();",
+      "SELECT v FROM wt UNION ALL SELECT w FROM wt ORDER BY 1 DESC NULLS LAST FETCH FIRST 1 ROWS WITH TIES;",
+      "SELECT k FROM wt o WHERE k IN (SELECT i.k FROM wt i WHERE i.g = o.g ORDER BY i.v FETCH FIRST 1 ROWS WITH TIES) ORDER BY k;",
+      "SELECT k, (SELECT x.k FROM wt x ORDER BY ABS(x.v - wt.v) FETCH FIRST 1 ROW WITH TIES) FROM wt WHERE k = 1;",
+      "SELECT g FROM wt UNION SELECT 'z' FROM dual ORDER BY g DESC FETCH FIRST 2 ROWS WITH TIES;",
+      "SELECT k FROM wt o WHERE EXISTS (SELECT 1 FROM wt i WHERE i.g = o.g ORDER BY i.v DESC NULLS LAST OFFSET 1 ROW FETCH NEXT 1 ROW WITH TIES) ORDER BY k;",
+      "SELECT k, SUM(DISTINCT v) OVER (PARTITION BY g) FROM wt ORDER BY k;",
+      "SELECT k, AVG(DISTINCT v) OVER (PARTITION BY g), SUM(UNIQUE w) OVER () FROM wt ORDER BY k;",
+      "SELECT k, MEDIAN(v) OVER (PARTITION BY g), MEDIAN(w) OVER () FROM wt ORDER BY k;",
+      "SELECT g, SUM(DISTINCT SUM(v)) OVER () FROM wt GROUP BY g ORDER BY g;",
+      "SELECT k, SUM(DISTINCT v) OVER (PARTITION BY g ORDER BY k) FROM wt;",
+      "SELECT k, MEDIAN(v) OVER (ORDER BY k) FROM wt;",
+      "SELECT k, MEDIAN(DISTINCT v) OVER () FROM wt;",
+      "SELECT k, MEDIAN(g) OVER () FROM wt;",
+      "SELECT k, AVG(DISTINCT v) OVER (PARTITION BY w) FROM wt WHERE g = 'b' ORDER BY k;",
       "ROLLBACK;"
     ]
   },
