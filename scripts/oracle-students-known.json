@@ -91,12 +91,6 @@
    "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "codes"
   },
-  "019aff155749": {
-   "td": "r2.06/td2",
-   "q": "q34",
-   "famille": "F18 autres",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "eb34ba8c77f2": {
    "td": "r2.06/td2",
    "q": "q3a",
@@ -145,23 +139,11 @@
    "famille": "F9 types des opérateurs ensemblistes et comparaisons (ORA-01790",
    "ecart": "acceptée par la page, refusée par Oracle"
   },
-  "8b8d4059c00b": {
-   "td": "r2.06/td3",
-   "q": "q15",
-   "famille": "F18 autres",
-   "ecart": "acceptée par la page, refusée par Oracle"
-  },
   "bc22eca01569": {
    "td": "r2.06/td3",
    "q": "q17",
    "famille": "F10 jointure sans ON, ==, (+)",
    "ecart": "refusée par la page, acceptée par Oracle"
-  },
-  "c42956c8c4df": {
-   "td": "r2.06/td3",
-   "q": "q18",
-   "famille": "F18 autres",
-   "ecart": "acceptée par la page, refusée par Oracle"
   },
   "ed52865850df": {
    "td": "r2.06/td3",
