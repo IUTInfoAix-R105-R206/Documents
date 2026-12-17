@@ -196,6 +196,35 @@ export class Rewriter {
     return `...${/[\w$#]/.test(text[text.length - 31]) ? tail.replace(/^[\w$#]*\s*/, "") : tail}`;
   }
 
+  // Littéral INTERVAL 'v' UNITÉ [(p)] [TO UNITÉ [(p)]] en k (avant j) : { nxt, out }, null s'il ne
+  // se lit pas. Jours à secondes : nombre de jours ; années et mois : ORA_YM(mois), qu'ORA_ADD et
+  // ORA_SUB ajoutent à une date comme Oracle (jour inexistant : ORA-01839).
+  interval(k, j) {
+    const precision = (m) => (this.isOp(m, "(") && this.t[m + 1]?.[0] === "num" && this.isOp(m + 2, ")") ? m + 3 : m);
+    const units = ["YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND"];
+    let m = k + 2;
+    if (m >= j || !this.isWord(m, ...units)) return null;
+    const first = units.indexOf(this.t[m][1].toUpperCase());
+    m = precision(m + 1);
+    let last = first;
+    if (this.isWord(m, "TO") && m + 1 < j && this.isWord(m + 1, ...units)) {
+      last = units.indexOf(this.t[m + 1][1].toUpperCase());
+      m = precision(m + 2);
+    }
+    if (last < first || (first < 2) !== (last < 2)) return null;
+    const raw = this.t[k + 1][1].slice(1, -1).replace(/''/g, "'").trim();
+    const sign = raw.startsWith("-") ? -1 : 1;
+    const parts = raw.replace(/^[+-]/, "").split(first < 2 ? "-" : /[\s:]+/);
+    if (parts.length !== last - first + 1 || !parts.every((x) => /^\d+(\.\d+)?$/.test(x))) return null;
+    if (first < 2) {
+      const months = parts.reduce((s, x, i) => s + Number(x) * (first + i === 0 ? 12 : 1), 0);
+      return { nxt: m, out: `ORA_YM(${sign * months})` };
+    }
+    const seconds = [86400, 3600, 60, 1];
+    const total = parts.reduce((s, x, i) => s + Number(x) * seconds[first - 2 + i], 0);
+    return { nxt: m, out: `(${sign * total / 86400})` };
+  }
+
   // Erreur de syntaxe d'Oracle 23ai sur le jeton k (ORA-03047/03048/03049).
   notValid(k) {
     const [kind, text] = this.t[k];
@@ -384,6 +413,11 @@ export class Rewriter {
         const m = this.matchCase(k, j);
         if (m === null) return null;
         nxt = m + 1; out = this.group(k, m);
+      } else if (up === "TIMESTAMP" && k + 1 < j && this.t[k + 1][0] === "str" && timestampLiteral(this.t[k + 1][1]) !== null) {
+        // Littéral TIMESTAMP '…' : texte ISO, minuit réduit à la date (forme des DATE stockées).
+        nxt = k + 2; out = `(${timestampLiteral(this.t[k + 1][1])})`;
+      } else if (up === "INTERVAL" && k + 1 < j && this.t[k + 1][0] === "str" && this.interval(k, j) !== null) {
+        ({ nxt, out } = this.interval(k, j));
       } else if (KEYWORDS.has(up)) {
         return null;
       } else if (up === "DATE" && k + 1 < j && this.t[k + 1][0] === "str") {
@@ -2776,6 +2810,17 @@ export function oraSingle(n) {
 // message d'erreur SQL (« ORA-01476: divisor is equal to zero »).
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}):(\d{2}))?$/;
+
+// Texte SQL ISO d'un littéral TIMESTAMP '…' ('AAAA-MM-JJ HH:MI:SS', fraction de seconde
+// retirée, minuit réduit à la date), null s'il ne se lit pas.
+function timestampLiteral(quoted) {
+  const m = /^'(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.\d+)?)?)?'$/.exec(quoted.trim());
+  if (!m) return null;
+  const p = (x) => String(Number(x ?? 0)).padStart(2, "0");
+  const day = `${m[1]}-${p(m[2])}-${p(m[3])}`;
+  const time = `${p(m[4])}:${p(m[5])}:${p(m[6])}`;
+  return `'${time === "00:00:00" ? day : `${day} ${time}`}'`;
+}
 const NUM_RE = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
 const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
   "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
@@ -2949,8 +2994,34 @@ function shift(dt, days) {
   return makeDate(d, total - d * 86400);
 }
 
+// Intervalle d'années et de mois (INTERVAL '1' MONTH) : valeur marquée, lue par ORA_ADD et ORA_SUB.
+const YM = "\u0001YM";
+export function oraYm(n) {
+  return n === null ? null : `${YM}${n}`;
+}
+const ymOf = (v) => (typeof v === "string" && v.startsWith(YM) ? Number(v.slice(YM.length)) : null);
+
+// Date + n mois d'un intervalle : le même jour du mois d'arrivée, qui doit exister (ORA-01839).
+function plusMonths(dt, n) {
+  const [y, mo, d] = parts(dt);
+  const total = y * 12 + mo - 1 + n;
+  const ny = idiv(total, 12), nm = total - idiv(total, 12) * 12 + 1;
+  if (ny < 1 || ny > 9999) throw ERR_YEAR;
+  if (d > monthLen(ny, nm)) {
+    throw "ORA-01839: date not valid for month specified - ajouter un INTERVAL de mois garde le jour : il " +
+      `n'existe pas en ${String(nm).padStart(2, "0")}/${ny}. ADD_MONTHS, lui, ramène au dernier jour du mois.`;
+  }
+  return makeDate(daysFromCivil(ny, nm, d), dt[1]);
+}
+
 export function oraAdd(a, b) {
   if (a === null || b === null) return null;
+  const ya = ymOf(a), yb = ymOf(b);
+  if (ya !== null || yb !== null) {
+    const dt = asDate(ya !== null ? b : a);
+    if (dt === null) throw "Intervalle d'années ou de mois ajouté à autre chose qu'une date : la page ne le simule pas";
+    return plusMonths(dt, ya ?? yb);
+  }
   const da = asDate(a), db = asDate(b);
   if (da !== null && db !== null) throw "ORA-00975: date + date not allowed";
   if (da !== null) return shift(da, num(b));
@@ -2960,6 +3031,8 @@ export function oraAdd(a, b) {
 
 export function oraSub(a, b) {
   if (a === null || b === null) return null;
+  if (ymOf(b) !== null && asDate(a) !== null) return plusMonths(asDate(a), -ymOf(b));
+  if (ymOf(a) !== null || ymOf(b) !== null) throw "Intervalle d'années ou de mois : la page ne simule que date ± intervalle";
   const da = asDate(a), db = asDate(b);
   if (da !== null && db !== null) return ((da[0] * 86400 + da[1]) - (db[0] * 86400 + db[1])) / 86400;
   if (da !== null) return shift(da, -num(b));
@@ -3788,7 +3861,7 @@ export function oraWindowMedian(json) {
 }
 
 export const ORACLE_FUNCTIONS = {
-  ORA_RPATH: oraRecursivePath, ORA_RCYCLE: oraRecursiveCycle, ORA_SKEY: oraSearchKey,
+  ORA_YM: oraYm, ORA_RPATH: oraRecursivePath, ORA_RCYCLE: oraRecursiveCycle, ORA_SKEY: oraSearchKey,
   ORA_W_SUM_DISTINCT: oraWindowSumDistinct, ORA_W_AVG_DISTINCT: oraWindowAvgDistinct, ORA_W_MEDIAN: oraWindowMedian,
   ORA_ADD: oraAdd, ORA_SUB: oraSub, ORA_DIV: oraDiv, ORA_CONCAT: oraConcat,
   ORA_NVL: oraNvl, ORA_NVL2: oraNvl2, ORA_MOD: oraMod, ORA_LPAD: oraLpad,
