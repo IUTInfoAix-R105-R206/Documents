@@ -106,6 +106,10 @@ const CASES = [
   // Cycles (ORA-32044 : ligne égale à un ancêtre, NULL égal à NULL), clauses SEARCH et CYCLE,
   // et leurs refus (graphes GR et GT).
   ["WITH p (n) AS (SELECT 1 FROM dual UNION ALL SELECT g.dst FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],
+  // Récursion profonde : chemin d'empreintes bornées, coût constant par ligne (pas de chemin JSON
+  // relu à chaque niveau, qui rendait 100 000 niveaux quadratiques).
+  ["WITH r (n) AS (SELECT 1 FROM dual UNION ALL SELECT n + 1 FROM r WHERE n < 50000) SELECT COUNT(*) FROM r", [[50000]]],
+  ["WITH r (n, s) AS (SELECT 1, 'x' FROM dual UNION ALL SELECT n + 1, s || 'abcdefghij' FROM r WHERE n < 2000) SELECT COUNT(*), MAX(LENGTH(s)) FROM r", [[2000, 19991]]],
   ["WITH p (n, l) AS (SELECT 1, 0 FROM dual UNION ALL SELECT g.dst, p.l + 1 FROM p JOIN gr g ON g.src = p.n WHERE p.l < 5) SELECT COUNT(*) FROM p", [[15]]],
   ["WITH p (n, x) AS (SELECT 5, CAST(NULL AS VARCHAR2(5)) FROM dual UNION ALL SELECT g.dst, g.w FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],
   ["WITH p (n, w) AS (SELECT 1, 'z' FROM dual UNION ALL SELECT g.dst, g.w FROM p JOIN gr g ON g.src = p.n) SELECT COUNT(*) FROM p", "ORA-32044"],

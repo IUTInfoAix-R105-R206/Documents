@@ -354,7 +354,7 @@ function expandRecursive(sql) {
     const before = (sel) => t[sel.first - 1][3];          // fin du dernier élément du SELECT
     const edits = [
       [t[cte.name][2], t[cte.body - 2][3], `${inner} (${cols.join(", ")}, ora__path, ora__level, ora__key, ora__cyc)`],
-      [before(anchor.sel), before(anchor.sel), `, '[]', 0, ${start}, 0`],
+      [before(anchor.sel), before(anchor.sel), `, NULL, 0, ${start}, 0`],
       [before(step.sel), before(step.sel), `, ${path}, ${A}.ora__level + 1, ${key}, ${mark}`],
       [t[rel.table][2], t[rel.table][3], rel.alias !== null ? inner : `${inner} ${A}`],
     ];
@@ -377,28 +377,44 @@ function expandRecursive(sql) {
 
 // ── Exécution (fonctions appelées par SQLite) ────────────────────────────────
 
-const sameRow = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Chemin d'une ligne : empreintes (64 bits, 16 chiffres hexadécimaux) de ses PATH_DEPTH derniers
+// ancêtres, sans JSON à relire : le coût d'une ligne ne dépend ni de la profondeur ni de la
+// taille des valeurs. Un cycle plus long que PATH_DEPTH est arrêté par les garde-fous (lignes,
+// temps) au lieu d'ORA-32044 ; une collision d'empreintes sur 64 bits est négligeable.
+const PATH_DEPTH = 64, PRINT = 16;
+function fingerprint(json) {
+  const s = JSON.stringify(JSON.parse(json));           // 1.0 et 1 : même valeur, même empreinte
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
+function inPath(path, print) {
+  for (let i = 0; i < path.length; i += PRINT) if (path.startsWith(print, i)) return true;
+  return false;
+}
+const extend = (path, parent) => ((path ?? "") + fingerprint(parent)).slice(-PATH_DEPTH * PRINT);
 
 // Chemin d'une ligne de l'étape récursive : celui de son parent, suivi du parent (ses colonnes,
 // ou celles de CYCLE). row : la ligne produite, qui ne doit égaler aucun ancêtre (ORA-32044).
 export function oraRecursivePath(path, parent, row) {
-  const seen = JSON.parse(path);
-  seen.push(JSON.parse(parent));
-  if (row !== null && row !== undefined) {
-    const values = JSON.parse(row);
-    if (seen.some((x) => sameRow(x, values))) {
-      throw "ORA-32044: cycle detected while executing recursive WITH query - une ligne de l'étape récursive " +
-        "est égale (sur toutes ses colonnes) à l'une des lignes dont elle descend : la récursion ne s'arrêterait " +
-        "pas. Ajoutez une condition d'arrêt, ou une clause CYCLE colonnes SET marque TO 'O' DEFAULT 'N' après le corps du WITH.";
-    }
+  const seen = extend(path, parent);
+  if (row !== null && row !== undefined && inPath(seen, fingerprint(row))) {
+    throw "ORA-32044: cycle detected while executing recursive WITH query - une ligne de l'étape récursive " +
+      "est égale (sur toutes ses colonnes) à l'une des lignes dont elle descend : la récursion ne s'arrêterait " +
+      "pas. Ajoutez une condition d'arrêt, ou une clause CYCLE colonnes SET marque TO 'O' DEFAULT 'N' après le corps du WITH.";
   }
-  return JSON.stringify(seen);
+  return seen;
 }
 
 // Marque de cycle (1 ou 0) d'une ligne : ses colonnes de CYCLE égalent-elles celles d'un ancêtre ?
 export function oraRecursiveCycle(path, parent, row) {
-  const values = JSON.parse(row);
-  return [...JSON.parse(path), JSON.parse(parent)].some((x) => sameRow(x, values)) ? 1 : 0;
+  return inPath(extend(path, parent), fingerprint(row)) ? 1 : 0;
 }
 
 // Clé de tri de SEARCH : prefix suivi des valeurs (tableau JSON), chacune codée pour que
