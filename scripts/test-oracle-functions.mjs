@@ -108,12 +108,16 @@ for (const sql of [
 check("appel après ON dans une jointure", String(checkOracle("SELECT 1 FROM T JOIN U ON IFNULL(T.a, 0) = U.a")).startsWith("ORA-00904"));
 // Relecture #101 : formes d'Oracle plus larges que la forme simulée, vraies fonctions Oracle
 // hors catalogue, constructions rares qui ne sont pas des appels.
-for (const sql of ["SELECT TO_NUMBER('12.5', '999.99') FROM T",
-  "SELECT TO_CHAR(a, '999', 'NLS_NUMERIC_CHARACTERS=,.') FROM T",
-  "SELECT TO_DATE('01/02/2024', 'DD/MM/YYYY', 'NLS_DATE_LANGUAGE=FRENCH') FROM T"]) {
+for (const sql of ["SELECT TO_NUMBER('12.5', '999.99') FROM T"]) {
   const e = String(checkOracle(sql));
   check(`forme d'Oracle non simulée : ${sql}`, e.includes("forme d'Oracle que cette page ne simule pas") && !e.startsWith("ORA-009"));
 }
+// TO_CHAR et TO_DATE à trois arguments (NLS_DATE_LANGUAGE) : simulés ; quatre : ORA-00939.
+for (const sql of ["SELECT TO_CHAR(a, 'Month', 'NLS_DATE_LANGUAGE=FRENCH') FROM T",
+  "SELECT TO_DATE('01/02/2024', 'DD/MM/YYYY', 'NLS_DATE_LANGUAGE=FRENCH') FROM T"]) {
+  check(`forme à trois arguments simulée : ${sql}`, checkOracle(sql) === null);
+}
+check("TO_CHAR à 4 arguments : ORA-00939", String(checkOracle("SELECT TO_CHAR(a, 'DD', 'x', 'y') FROM T")).startsWith("ORA-00939"));
 check("TO_NUMBER à 4 arguments : ORA-00939", String(checkOracle("SELECT TO_NUMBER('1', '9', 'x', 'y') FROM T")).startsWith("ORA-00939"));
 for (const name of ["BITAND(6, 3)", "NUMTODSINTERVAL(1, 'DAY')", "REMAINDER(7, 3)", "NANVL(1, 2)",
   "LENGTHB('a')", "TO_NCHAR(1)", "DUMP(1)", "ANY_VALUE(a)", "APPROX_COUNT_DISTINCT(a)", "JSON_VALUE(a, '$.x')"]) {

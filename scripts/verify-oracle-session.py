@@ -72,14 +72,33 @@ def code(result):
     return m.group(1) if m else result["error"]
 
 
-def run_oracle(engine, data, checks):
+ISO = "YYYY-MM-DD HH24:MI:SS"
+
+
+def date_format(check, nls):
+    """nls == "default" : format de date par défaut d'Oracle (DD-MON-RR) pour les instructions
+    du scénario, ISO pour les relevés de l'état (tables, dictionnaire)."""
+    if nls != "default":
+        return ""
+    return f"ALTER SESSION SET NLS_DATE_FORMAT = '{ISO if check['state'] else 'DD-MON-RR'}';\n"
+
+
+def shown(check, rows, nls):
+    """Lignes d'une instruction à comparer : au format par défaut, dates ramenées à AAAA-MM-JJ."""
+    return parity.default_dates(rows) if nls == "default" and not check["state"] else rows
+
+
+def run_oracle(engine, data, checks, nls=None):
     """Joue sous Oracle les instructions d'un scénario rejoué dans la session simulée.
-    Renvoie les résultats Oracle alignés sur `checks`, None quand la sortie manque."""
-    body = "".join(f"PROMPT @@BEGIN {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n")
+    Renvoie les résultats Oracle alignés sur `checks`, None quand la sortie manque.
+    nls == "default" : format de date par défaut d'Oracle (DD-MON-RR), celui que simulent
+    les pages pour les conversions implicites, au lieu du format ISO de lecture."""
+    body = "".join(date_format(c, nls) + f"PROMPT @@BEGIN {i}@@\n{c['sql']}" + ("\n" if c["describe"] else "\n/\n")
                    + f"PROMPT @@END {i}@@\n" for i, c in enumerate(checks))
     engine.cleanup_schema()
     engine._run(engine._sqlplus(), input="PURGE RECYCLEBIN;\nEXIT\n")
-    text = (f"{data}\nCOMMIT;\n" if data else "") + parity.SQLPLUS_SETTINGS + body + "ROLLBACK;\nEXIT\n"
+    text = ((f"{data}\nCOMMIT;\n" if data else "") + parity.SQLPLUS_SETTINGS
+            + body + "ROLLBACK;\nEXIT\n")
     cmd = ["env", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8"] + engine._sqlplus()
     output = engine._run(cmd, input=text).stdout
     blocks = {int(m.group(1)): m.group(2) for m in parity.RE_BLOCK.finditer(output)}
@@ -114,7 +133,7 @@ def scenarios():
     for path in corrections:
         data = path.parent / "data" / "oracle.sql"
         yield (f"corrigé {path.parent.parent.name}/{path.parent.name}",
-               data.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"))
+               data.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"), None)
     for path in corrections:
         data = (path.parent / "data" / "oracle.sql").read_text(encoding="utf-8")
         parsed = td_correction.parse_sql(path)
@@ -130,19 +149,19 @@ def scenarios():
             for i, script in enumerate(e["variants"]):
                 label = f" v{i + 1}" if len(e["variants"]) > 1 else ""
                 if e["mode"] == "state":
-                    yield f"{name}{label}", data, start + script + probes
+                    yield f"{name}{label}", data, start + script + probes, None
                     continue
                 # Réponse entière (résultat noté), puis, en mode « views », l'état noté :
                 # les seules instructions de vue (graded), suivies des sondes.
-                yield f"{name}{label}", data, start + script
+                yield f"{name}{label}", data, start + script, None
                 if e["mode"] == "views":
-                    yield f"{name}{label} (vues notées)", data, start + e["graded"][i] + probes
+                    yield f"{name}{label} (vues notées)", data, start + e["graded"][i] + probes, None
     probes = json.loads((SCRIPT_DIR / "oracle-session-probes.json").read_text(encoding="utf-8"))
     for probe in probes["scenarios"]:
         data = ""
         if probe.get("data"):
             data = (PROJECT_DIR / "docs/shared/data" / probe["data"] / "oracle.sql").read_text(encoding="utf-8")
-        yield f"sonde {probe['name']}", data, "\n".join(probe["script"])
+        yield f"sonde {probe['name']}", data, "\n".join(probe["script"]), probe.get("nls")
 
 
 def main():
@@ -153,16 +172,17 @@ def main():
     days = {str(today + datetime.timedelta(days=n)) for n in (-1, 0, 1)}
     engine = parity.test_sql.OracleEngine()
 
-    chosen = [(name, data, script) for name, data, script in scenarios() if args.only in name]
+    chosen = [s for s in scenarios() if args.only in s[0]]
     plays = webtd_js.session("play", dictionary=DICTIONARY,
-                             scenarios=[{"data": data, "script": script} for _, data, script in chosen])["plays"]
+                             scenarios=[{"data": data, "script": script} for _, data, script, _ in chosen])["plays"]
     played = compared = failed = 0
-    for (name, data, _), run in zip(chosen, plays):
+    for (name, data, _, nls), run in zip(chosen, plays):
         checks = run["checks"]
-        oracle = run_oracle(engine, data, checks)
+        oracle = run_oracle(engine, data, checks, nls)
         both = [i for i, (c, o) in enumerate(zip(checks, oracle))
                 if o is not None and "error" not in o and code(o) == code(c["result"])]
-        sets = [rows for i in both for rows in (checks[i]["result"].get("rows", []), oracle[i]["rows"])]
+        sets = [shown(checks[i], rows, nls) for i in both
+                for rows in (checks[i]["result"].get("rows", []), oracle[i]["rows"])]
         signed = webtd_js.session("signatures", days=sorted(days), sets=sets)["signatures"]
         signatures = {i: (signed[2 * k], signed[2 * k + 1]) for k, i in enumerate(both)}
         problems = run["problems"] + compare(checks, oracle, signatures)

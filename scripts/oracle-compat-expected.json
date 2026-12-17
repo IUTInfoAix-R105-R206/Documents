@@ -28,7 +28,7 @@
   "SELECT COUNT(*) FROM t WHERE ORA_SUBSTR(nom, 1, 1) = 'A' AND ORA_NVL(cat, 'X') <> 'Y'",
   "SELECT ORA_ROUND(x, NULL), ORA_ROUND(x, 2), ORA_ROUND(AVG(s), 2), ORA_ROUND(x, 0), ORA_ROUND(x, 0), ORA_TO_NUMBER(x)",
   "SELECT ORA_TO_CHAR(x, NULL), ORA_RPAD(ORA_TO_CHAR(x, NULL), 3, ' '), ORA_CAST_DATE(d), CAST(x AS TIMESTAMP), ORA_TO_NUMBER(ORA_ADD(a, 1))",
-  "SELECT h FROM Vol WHERE ORA_AS_DATE(h) >= ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') > ORA_AS_DATE(V.h) AND ORA_AS_DATE(h) < ORA_SYSDATE() AND ORA_AS_DATE(d) = '2004-01-01'",
+  "SELECT h FROM Vol WHERE ORA_AS_DATE(h) >= ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') > ORA_AS_DATE(V.h) AND ORA_AS_DATE(h) < ORA_SYSDATE() AND ORA_AS_DATE(d) = ('2004-01-01')",
   "SELECT h FROM Vol WHERE ORA_AS_DATE(h) NOT BETWEEN ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') OR ORA_AS_DATE(ORA_ADD(h, 1)) = ORA_TO_DATE('18', 'HH24')",
   "SELECT h FROM Vol WHERE 5 < ORA_AS_NUM(ORA_SUB(ORA_TO_DATE(a, NULL), ORA_TO_DATE(b, NULL))) AND ORA_AS_NUM(ORA_SUB(ORA_SYSDATE(), d)) > 3 AND ORA_TO_DATE(h, 'HH24:MI') >= ORA_TO_DATE('18', 'HH24')",
   "UPDATE t SET d = ORA_TO_DATE('18', 'HH24'), e = ORA_SYSDATE() WHERE ORA_AS_DATE(d) = ORA_TO_DATE('19', 'HH24'); SELECT 1 FROM t WHERE ORA_AS_DATE(d) = ORA_SYSDATE()",
@@ -38,7 +38,7 @@
   "UPDATE t SET h = '18:00' WHERE h = ORA_HOUR_TEXT('19:00', h) AND (SELECT MAX(h) FROM t) = ORA_HOUR_TEXT('20:00', (SELECT MAX(h) FROM t)) AND h IN ('18', '19') AND ORA_HOUR_TEXT('18', '18') = ORA_HOUR_TEXT('18', '18')",
   "SELECT h FROM Vol WHERE ORA_DATE_TEXT(h) LIKE '%18:%' OR ORA_DATE_TEXT(V.h) NOT LIKE '18%' AND ORA_DATE_TEXT(ORA_UPPER(nom)) LIKE 'A%' OR ORA_NOT_DATE(h, '18:30') IN ('18:30', '19h') AND ORA_NOT_DATE(h, '18:00') NOT IN ('18:00')",
   "SELECT h FROM Vol WHERE n IN ('18', '19') AND n IN (18, 19) AND h IN (SELECT h FROM t WHERE ORA_DATE_TEXT(h) LIKE 'x') AND v IN ('PARIS', '18:00')",
-  "SELECT ORA_SYSDATE(), ORA_SUB(ORA_SYSDATE(), 1), '2004-06-01', NULL , ORA_CONCAT(ORA_CONCAT(nom, NULL), prenom), ORA_CONCAT('O''NEIL', NULL) FROM DUAL",
+  "SELECT ORA_SYSDATE(), ORA_SUB(ORA_SYSDATE(), 1), ('2004-06-01'), NULL , ORA_CONCAT(ORA_CONCAT(nom, NULL), prenom), ORA_CONCAT('O''NEIL', NULL) FROM DUAL",
   "SELECT ORA_CONCAT(ORA_CONCAT(a, b), c), ORA_CONCAT((ORA_CONCAT(a, b)), c), ORA_CONCAT(a, (ORA_ADD(b, 1))) FROM t WHERE x = NULL OR y <> NULL",
   "SELECT numPil FROM Pilote EXCEPT SELECT numPil FROM Vol",
   "SELECT a FROM t EXCEPT SELECT a FROM u ORDER BY 1 NULLS LAST",
@@ -671,7 +671,7 @@
    "ok": "2004-04-05"
   },
   {
-   "err": "ORA-01843: not a valid month"
+   "err": "ORA-01861: literal does not match format string"
   },
   {
    "err": "ORA-01847: day of month must be between 1 and last day of month"
@@ -698,7 +698,7 @@
    "err": "ORA-01841: (full) year must be between -4713 and +9999, and not be 0"
   },
   {
-   "err": "TO_DATE : l'élément de format J n'est pas simulé"
+   "err": "ORA-01840: input value not long enough for date format"
   },
   {
    "ok": null
@@ -842,7 +842,7 @@
    "ok": "2004-04-05"
   },
   {
-   "err": "ORA-01843: not a valid month"
+   "err": "ORA-01861: literal does not match format string"
   },
   {
    "ok": null
