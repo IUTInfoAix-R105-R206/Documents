@@ -74,6 +74,11 @@ const CASES = [
   ["SELECT k + 1 FROM fa UNION SELECT w FROM fb ORDER BY w", N('"W"')],
   ["SELECT k FROM fa UNION SELECT w FROM fb ORDER BY \"K\"", col(1, 2, 3, 7, 8), true],
   ["SELECT k FROM fa UNION SELECT w FROM fb ORDER BY w NULLS FIRST", N('"W"')],
+  ["SELECT k FROM fa UNION SELECT w FROM fb ORDER BY NULL", O],
+  ["SELECT k FROM fa UNION SELECT w FROM fb ORDER BY SYSDATE", O],
+  ["SELECT k FROM fa UNION SELECT w FROM fb ORDER BY (k)", col(1, 2, 3, 7, 8), true],
+  // Chaque WITH a sa portée : T désigne celui du bloc le plus proche.
+  ["WITH T AS (SELECT k FROM fa) SELECT T.k FROM T WHERE T.k IN (WITH T AS (SELECT * FROM fa JOIN fb ON fa.k = fb.k) SELECT T.v FROM T)", []],
   // Liste comparée à une sous-requête : une ligne au plus, sinon ORA-01427 (lignes lues).
   ["SELECT k FROM fa WHERE (k, v) = (SELECT k, w FROM fb)", S],
   ["SELECT k FROM fa WHERE (k, v) <> (SELECT k, w FROM fb)", S],
@@ -82,6 +87,8 @@ const CASES = [
   ["SELECT k FROM fa WHERE (k, v) = (SELECT k, w FROM fb WHERE k = 9)", []],
   ["SELECT k FROM fa WHERE 1 = 0 AND (k, v) = (SELECT k, w FROM fb)", []],
   ["SELECT k FROM fa WHERE (k, v) = (SELECT k, v FROM fa WHERE k = 1)", col(1)],
+  ["DELETE FROM fa WHERE (k, g) = (SELECT k, g FROM fb WHERE k = 9)", []],
+  ["UPDATE fa SET v = 0 WHERE (k, g) = (SELECT k, g FROM fb)", S],
 ];
 
 const near = (a, b) => (a === null || b === null ? a === b : typeof a === "number" && typeof b === "number"

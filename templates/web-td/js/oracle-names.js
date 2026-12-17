@@ -13,6 +13,8 @@
 // Tests : scripts/test-oracle-names.mjs ; sous Oracle, sonde « Noms de colonnes ».
 
 const SET_OPS = ["UNION", "INTERSECT", "MINUS", "EXCEPT"];
+const PSEUDO = new Set(["NULL", "SYSDATE", "SYSTIMESTAMP", "CURRENT_DATE", "CURRENT_TIMESTAMP", "USER", "UID",
+  "LEVEL", "ROWNUM", "TRUE", "FALSE"]);
 const isName = (r, k) => ["id", "qid"].includes(r.t[k]?.[0]);
 
 // Nom d'un identifiant tel qu'Oracle le range.
@@ -29,7 +31,19 @@ export function checkNames(r, schema) {
   const tables = schema
     ? Object.fromEntries(Object.entries(schema).map(([n, c]) => [n.toUpperCase(), c.map((x) => x.toUpperCase())]))
     : {};
-  const ctes = new Map(reading.ctes.map((c) => [nameAt(r, c.name), c]));
+  // Élément du WITH que désigne le nom n à la position p : celui du bloc englobant le plus proche
+  // qui le déclare (chaque WITH a sa portée), ou null.
+  const cteAt = (n, p) => {
+    const ancestors = new Set();
+    for (let b = reading.blockOf(p); b >= 0; b = reading.blocks[b].parent) ancestors.add(b);
+    let best = null;
+    for (const c of reading.ctes) {
+      if (nameAt(r, c.name) !== n || c.body === p - 1) continue;
+      const b = reading.blockOf(c.name);
+      if (ancestors.has(b) && (best === null || b > reading.blockOf(best.name))) best = c;
+    }
+    return best;
+  };
   const selectAt = (k) => reading.selects.find((s) => s.k === k) ?? null;
   // Requête SELECT (1re branche) d'un corps qui commence en k (SELECT, ou WITH … SELECT : inconnu).
   const bodySelect = (k) => (r.isWord(k, "SELECT") ? selectAt(k) : null);
@@ -43,7 +57,7 @@ export function checkNames(r, schema) {
     }
     if (item.table === null || item.schema !== null) return null;
     const name = nameAt(r, item.table);
-    const cte = ctes.get(name);
+    const cte = cteAt(name, item.table);
     if (cte) {
       if (cte.columns.length) return cte.columns.map((m) => nameAt(r, m));
       const sel = bodySelect(cte.body + 1);
@@ -113,9 +127,9 @@ export function checkNames(r, schema) {
         if (item.open !== null) {
           inner = bodySelect(item.open + 1);
           what = "la table dérivée";
-        } else if (item.table !== null && item.schema === null && ctes.has(nameAt(r, item.table)) &&
-                   !ctes.get(nameAt(r, item.table)).columns.length) {
-          inner = bodySelect(ctes.get(nameAt(r, item.table)).body + 1);
+        } else if (item.table !== null && item.schema === null && cteAt(nameAt(r, item.table), item.table) &&
+                   !cteAt(nameAt(r, item.table), item.table).columns.length) {
+          inner = bodySelect(cteAt(nameAt(r, item.table), item.table).body + 1);
           what = "la requête du WITH";
         }
         if (!inner) continue;
@@ -198,11 +212,14 @@ export function checkNames(r, schema) {
       for (let [s, e] of r.splitTop(order[0], order[1])) {
         if (r.isWord(e - 1, "FIRST", "LAST") && r.isWord(e - 2, "NULLS")) e -= 2;
         if (r.isWord(e - 1, "ASC", "DESC")) e--;
+        // (k) : la colonne k (Oracle l'admet).
+        while (r.isOp(s, "(") && r.matchParen(s, e) === e - 1 && e - s > 2) { s++; e--; }
         if (e - s === 1 && t[s][0] === "num") continue;
         const known = names ? names.filter((x) => x !== null).map((x) => x.toLowerCase()).join(", ") : "";
         const hint = `après ${op === "EXCEPT" ? "MINUS" : op}, ORDER BY ne connaît que les colonnes de la première requête` +
           `${known ? ` (${known})` : ""}, par leur nom ou leur numéro (ORDER BY 1)`;
-        if (e - s === 1 && isName(r, s)) {
+        // NULL, SYSDATE… : des expressions, pas des noms de colonnes.
+        if (e - s === 1 && isName(r, s) && !(t[s][0] === "id" && PSEUDO.has(t[s][1].toUpperCase()))) {
           const c = nameAt(r, s);
           if (!names || names.includes(c)) continue;
           return `ORA-00904: "${c}": invalid identifier - ${hint}.`;

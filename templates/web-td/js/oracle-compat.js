@@ -1999,9 +1999,11 @@ function rewriteDropPrefixed(sql) {
 // ignorée), le nom prend un suffixe (ora-01427_ #N…) pour ne masquer aucun CTE de l'étudiant.
 // Une sous-requête de plusieurs colonnes, ou comparée à une liste (a, b) (virgule au premier
 // niveau, pas un appel de fonction), n'est pas enveloppée : SET (a, b) = (SELECT a, b …) ; dans
-// une condition (WHERE, HAVING, ON), (a, b) = | <> | != (SELECT a, b …) devient
-//   (a, b) = (WITH [ora-01427 #N] AS (<sous-requête>) SELECT * FROM [ora-01427 #N] WHERE ORA_SINGLE(…))
-// et lève aussi ORA-01427 au-delà d'une ligne.
+// une condition (WHERE, HAVING, ON), (a, b) = | <> | != (<sous-requête>) devient
+//   ((a, b) = (<sous-requête>) AND ORA_SINGLE((SELECT COUNT(*) FROM (<sous-requête>))))
+// (même valeur de vérité, NULL compris) et lève aussi ORA-01427 au-delà d'une ligne ; SQLite
+// refuse une sous-requête enveloppée (WITH, FROM) dans la comparaison du WHERE d'un UPDATE ou
+// d'un DELETE. Une sous-requête qui en contient une autre n'est pas contrôlée.
 // Une sous-requête qui ne renvoie qu'une ligne par construction (un seul agrégat, sans
 // GROUP BY ni opérateur ensembliste) n'est pas enveloppée.
 
@@ -2122,10 +2124,15 @@ class Scalar extends Rewriter {
         this.tuple(close + 2, this.matchParen(close + 2, t.length));
       if (tupleBefore || tupleAfter) {
         if (!["WHERE", "HAVING", "ON"].includes(top.clause) || this.singleRow(k + 1, close)) continue;
-        n++;
-        const cte = `[${tag} #${n}]`;
-        inserts.push([t[k][3], `WITH ${cte} AS (`]);
-        inserts.push([t[close][2], `) SELECT * FROM ${cte} WHERE ORA_SINGLE((SELECT COUNT(*) FROM ${cte}))`]);
+        let nested = false;
+        for (let m = k + 1; m < close && !nested; m++) nested = this.isOp(m, "(") && ["SELECT", "WITH"].includes(this.word(m + 1));
+        const start = tupleBefore ? this.openOf(k - 2) : k;
+        const end = tupleBefore ? close : this.matchParen(close + 2, t.length);
+        if (nested || start === null || end === null ||
+            (this.word(end + 1) === "AND" && this.word(end + 2) === "ORA_SINGLE")) continue;   // déjà contrôlée
+        const sub = this.src.slice(t[k][2], t[close][3]);
+        inserts.push([t[start][2], "("]);
+        inserts.push([t[end][3], ` AND ORA_SINGLE((SELECT COUNT(*) FROM ${sub})))`]);
         continue;
       }
       if (this.columns(k + 1, close) > 1) continue;

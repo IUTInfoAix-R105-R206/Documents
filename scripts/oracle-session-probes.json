@@ -1366,13 +1366,19 @@
         "SELECT k + 1 FROM fa UNION SELECT w FROM fb ORDER BY w;",
         "SELECT k FROM fa UNION SELECT w FROM fb ORDER BY \"K\";",
         "SELECT k FROM fa UNION SELECT w FROM fb ORDER BY w NULLS FIRST;",
+        "SELECT k FROM fa UNION SELECT w FROM fb ORDER BY NULL;",
+        "SELECT k FROM fa UNION SELECT w FROM fb ORDER BY SYSDATE;",
+        "SELECT k FROM fa UNION SELECT w FROM fb ORDER BY (k);",
+        "WITH T AS (SELECT k FROM fa) SELECT T.k FROM T WHERE T.k IN (WITH T AS (SELECT * FROM fa JOIN fb ON fa.k = fb.k) SELECT T.v FROM T);",
         "SELECT k FROM fa WHERE (k, v) = (SELECT k, w FROM fb);",
         "SELECT k FROM fa WHERE (k, v) <> (SELECT k, w FROM fb);",
         "SELECT k FROM fa WHERE (k, g) = (SELECT k, g FROM fb WHERE fb.k >= fa.k);",
         "SELECT k FROM fa WHERE (k, v) = (SELECT k, w FROM fb WHERE k = 1);",
         "SELECT k FROM fa WHERE (k, v) = (SELECT k, w FROM fb WHERE k = 9);",
         "SELECT k FROM fa WHERE 1 = 0 AND (k, v) = (SELECT k, w FROM fb);",
-        "SELECT k FROM fa WHERE (k, v) = (SELECT k, v FROM fa WHERE k = 1);"
+        "SELECT k FROM fa WHERE (k, v) = (SELECT k, v FROM fa WHERE k = 1);",
+        "DELETE FROM fa WHERE (k, g) = (SELECT k, g FROM fb WHERE k = 9);",
+        "UPDATE fa SET v = 0 WHERE (k, g) = (SELECT k, g FROM fb);"
       ]
     }
   ]
