@@ -994,8 +994,8 @@ export class Session {
       sql.slice(at(close), at(end)) + added.map(([, b]) => `, (${b.default})`).join("") + sql.slice(at(end));
   }
 
-  // LMD à travers une vue : DEFAULT refusé ; vue de jointure (joinView), réécrite sur la table
-  // visée. undefined : table, vue simple (déclencheurs) ou forme non simulée (message d'explain).
+  // LMD à travers une vue : DEFAULT refusé ; autre vue (readView), réécrite sur la
+  // table visée. undefined : table, vue simple (déclencheurs) ou forme non lue (message d'explain).
   viewDml(statement, sql) {
     const p = new Parser(sql);
     const t = p.t;
@@ -1053,7 +1053,14 @@ export class Session {
     const sorted = selecting && shape?.clauses.ORDER !== undefined && !view.locked;
     const noSelect = "ORA-01732: data manipulation operation not legal on this view - Oracle refuse INSERT … SELECT à travers une vue " +
       "ORDER BY (INSERT … VALUES y est permis) : insérez dans la table elle-même.";
-    if (view.base) return sorted ? refuse(noSelect) : undefined;
+    if (view.base) {
+      if (sorted) return refuse(noSelect);
+      // Les déclencheurs retrouvent la ligne par ses valeurs : sans la clé primaire dans la vue, une
+      // ligne déjà modifiée pourrait passer pour une autre.
+      const pk = find(this.tables, view.baseTable)?.cons.find((c) => c.type === "P");
+      const base = view.base.map((c) => (c.key ?? c).toUpperCase());
+      if (verb !== "UPDATE" || view.readOnly || pk?.cols.every((k) => base.includes(k))) return undefined;
+    }
     const internal = t.find(([kind, x]) => ["id", "qid"].includes(kind) && /^"?ora__/i.test(x));
     if (internal) fail(this.explain(`no such column: ${internal[1]}`, statement, verb, view.name));
     const index = (m) => {
@@ -1066,7 +1073,10 @@ export class Session {
       return [index(b - 1)];
     };
     const ident = (name) => `"${name}"`;
-    if (verb !== "INSERT" && t.some((_, m) => p.isWord(m, "RETURNING"))) return undefined;
+    if (verb !== "INSERT" && t.some((_, m) => p.isWord(m, "RETURNING"))) {
+      if (view.base || view.readOnly) return undefined;
+      fail(`${NOT_SIMULATED}RETURNING à travers cette vue : modifiez la table qu'elle lit.`);
+    }
     // Colonnes visées, et la suite de l'instruction : VALUES ou SELECT, SET, WHERE.
     let cols = view.cols.map((_, i) => i), end = null;
     if (verb === "INSERT") {
@@ -2740,8 +2750,10 @@ export class Session {
     }
     const bases = simple && simple.cols.length === names.length ? simple.cols : null;
     const setOp = this.setOperation(p.sub(a, b));
-    // Jointure lue par joinView : elle sait de quelle table vient la colonne commune de USING.
-    const read = simple ? null : this.joinView(p.text(a, b));
+    // Lecture de la vue : d'où vient chaque colonne, donc son type et son NOT NULL.
+    const lecture = simple ? null : this.readView(p.text(a, b), heads.map((h) => h.toUpperCase()));
+    const read = lecture?.closed ? null : lecture;
+    const types = lecture?.types?.length === names.length ? lecture.types : [];
     // FULL JOIN : selectOrigins en type la colonne commune. Vue de plusieurs tables dans le FROM : lui aussi.
     const joined = read?.flat && !read.full.size ? read : null;
     const origins = joined?.origins.length === names.length
@@ -2756,7 +2768,8 @@ export class Session {
       // Opération ensembliste : Oracle déclare ses colonnes nullables.
       // Côté complété de NULL d'une jointure externe : colonne nullable.
       const padded = joined?.origins[i] ? joined.nullable.has(joined.origins[i][0]) : outer.has(origin?.[0].key);
-      if (origin) col = { ...origin[1], notNull: !setOp && !padded && this.notNull(origin[0], origin[1].key) };
+      if (types[i]) col = { ...types[i].col, notNull: types[i].notNull };
+      else if (origin) col = { ...origin[1], notNull: !setOp && !padded && this.notNull(origin[0], origin[1].key) };
       // Expression qui rend une date (MAX(d), TRUNC(d), d + 1…) : DATE, comme Oracle.
       else if (dates?.length === names.length && dates[i]) col = { type: "DATE", size: null, precision: null, scale: null };
       // Sans colonne d'origine : type déduit de la 1re ligne (deduced : ignoré par oracleTypes).
@@ -2822,25 +2835,25 @@ export class Session {
   // BY : INSERT seul), sealed (lit une seule relation, elle-même regroupée), groupKeys (rangs des
   // colonnes de la vue qui en sont les clés de regroupement), ordered, distinct (DISTINCT sur une vue : INSERT seul), flat (ses relations sont des
   // tables, ou des vues d'une table), rows (la requête, suivie du rowid de chaque feuille) }.
-  // { closed, offset } : requête dont Oracle ne modifie rien (agrégat, fenêtre, DISTINCT, opération
+  // types ({ col, notNull } de chaque colonne qui en reprend une autre, null pour une expression).
+  // { closed, offset, types } : requête dont Oracle ne modifie rien (agrégat, fenêtre, DISTINCT, opération
   // ensembliste, FETCH, CONNECT BY ; offset : OFFSET sans FETCH). null si la forme n'est pas lue.
   // keys : colonnes de la vue, pour * avec USING ou NATURAL ; ctes : requêtes WITH visibles.
   readView(text, keys = null, ctes = new Map()) {
     const p = new Parser(bareQuery(text));
     const main = p.isWord(0, "WITH") ? this.withQueries(p, ctes = new Map(ctes)) : 0;
     if (main === null || !p.isWord(main, "SELECT")) return null;
-    if (this.setOperation(p.sub(main, p.t.length))) return { closed: true };
     const sel = p.selectAt(main);
     if (!sel || !sel.from.length) return null;
-    if (["FETCH", "OFFSET", "CONNECT", "START"].some((c) => sel.clauses[c] !== undefined)) {
-      return { closed: true, offset: sel.clauses.OFFSET !== undefined && sel.clauses.FETCH === undefined };
-    }
+    const union = this.setOperation(p.sub(main, p.t.length));
     const grouped = sel.clauses.GROUP !== undefined;
-    if (this.aggregated(p, sel, grouped)) return { closed: true };
+    let closed = union || this.aggregated(p, sel, grouped) || ["FETCH", "OFFSET", "CONNECT", "START"].some((c) => sel.clauses[c] !== undefined);
+    const offset = !union && sel.clauses.OFFSET !== undefined && sel.clauses.FETCH === undefined;
     const distinct = p.isWord(main + 1, "DISTINCT", "UNIQUE") && !this.distinctKept(p, sel, ctes);
     const key = (m) => unquote(p.t[m][1]).toUpperCase();
     const column = (o, col) => o.cols.find((c) => c.key === col);
     const has = (o, col) => column(o, col) !== undefined;
+    const unread = () => (closed ? { closed, offset, types: null } : null);
     const relations = [], tables = [], nullable = new Set(), apart = new Map(), edges = [];
     const merged = new Map();                      // colonne de USING ou NATURAL → rang de sa table
     const sides = new Set();                       // rangs des feuilles d'un FULL JOIN
@@ -2851,7 +2864,7 @@ export class Session {
     };
     for (const [i, item] of sel.from.entries()) {
       const relation = this.viewRelation(p, item, i, ctes);
-      if (!relation) return null;
+      if (!relation) return unread();
       relation.at = tables.length;                 // rang de sa première feuille
       for (const c of relation.cols) if (c.leaf !== null) c.leaf += relation.at;
       edges.push(...relation.edges.map(([a, x, b, y]) => [a + relation.at, x, b + relation.at, y]));
@@ -2881,6 +2894,7 @@ export class Session {
         for (const o of relations) o.leaves.forEach((_, n) => sides.add(o.at + n));
         relations.forEach(pad);
       }
+      for (const o of relations) if (full || (o === relation ? left : right)) o.padded = true;
       if (left) pad(relation);
       if (right) relations.slice(0, i).forEach(pad);
       const using = [item.after, item.after + 1].find((m) => p.isWord(m, "USING"));
@@ -2945,24 +2959,25 @@ export class Session {
         link(left[0], left[1], right[0], right[1]);
       }
     }
-    const origins = [], items = [], read = [];     // items : la liste du SELECT, * développé
+    const origins = [], items = [], read = [], types = [];   // items : la liste du SELECT, * développé
     const add = (found, text) => {
       const virtual = !found || (found[2] && computed.has(found[1]));
       const col = virtual ? null : column(relations[found[0]], found[1]);
       origins.push(!col || col.leaf === null ? null : [col.leaf, col.col, col.base]);
       read.push(found);
+      types.push(!virtual && col.info ? { ...col.info, notNull: col.info.notNull && !relations[found[0]].padded && !union } : null);
       items.push(text);
     };
     for (const [a, b] of sel.items) {
       if (p.isOp(b - 1, "*") && (b - a === 1 || p.isOp(b - 2, "."))) {
         if (merged.size) {
-          if (!keys || b - a !== 1 || sel.items.length > 1) return null;
+          if (!keys || b - a !== 1 || sel.items.length > 1) return unread();
           // Colonnes de *, dans l'ordre d'Oracle ; null si deux portent le même nom.
           const names = joinStarColumns(p.src, this.catalogColumns())?.map((c) => c.name.toUpperCase());
-          if (!names || names.length !== keys.length || new Set(names).size < names.length) return null;
+          if (!names || names.length !== keys.length || new Set(names).size < names.length) return unread();
           for (const k of names) {
             const owner = merged.get(k) ?? relations.findIndex((o) => has(o, k));
-            if (owner < 0) return null;
+            if (owner < 0) return unread();
             add([owner, k, merged.has(k)], quote(k));
           }
           continue;
@@ -2978,8 +2993,9 @@ export class Session {
       // DISTINCT sur une vue qui garde la clé primaire : INSERT accepté ; UPDATE et DELETE, selon
       // l'instruction (« non simulé »), comme une vue qui la lit.
       const pk = tables.length === 1 && tables[0].table?.cons.find((c) => c.type === "P");
-      if (!pk || !pk.cols.every((k) => origins.some((o) => o?.[1]?.key === k))) return { closed: true };
+      if (!pk || !pk.cols.every((k) => origins.some((o) => o?.[1]?.key === k))) closed = true;
     }
+    if (closed) return { closed, offset, types: union ? this.unionTypes(p, main, keys, ctes) ?? types : types };
     const preserved = this.preservedBy(tables, edges, nullable, apart);
     const selecting = this.preservedBy(tables, edges, nullable, new Map([...apart].filter(([, whole]) => whole)));
     const [only] = relations;
@@ -3005,15 +3021,34 @@ export class Session {
     }
     from += p.text(at, p.t.length);
     const rows = `${p.text(0, main)} SELECT ${[...items, ...relations.flatMap((o) => o.rowids)].join(", ")} ${from}`;
-    return { tables, preserved: sealed ? only.preserved : preserved, selecting: sealed ? only.preserved : selecting, nullable, full: sides, apart, edges, origins,
+    return { tables, preserved: sealed ? only.preserved : preserved, selecting: sealed ? only.preserved : selecting, nullable, full: sides, apart, edges, origins, types,
       grouped, sealed, groupKeys, ordered: sel.clauses.ORDER !== undefined,
       distinct, flat: main === 0 && !distinct && relations.every((o) => o.plain || (o.leaves.length === 1 && o.leaves[0].table)), rows };
   }
 
-  // readView, null pour une requête dont Oracle ne modifie rien.
-  joinView(text, keys = null) {
-    const read = this.readView(text, keys);
-    return read?.closed ? null : read;
+  // Types des colonnes d'une opération ensembliste, relevés sous Oracle : un nombre ne garde que la
+  // précision commune à toutes les branches, un texte prend la plus grande taille (CHAR si toutes
+  // ont le même). null si une branche n'est pas lue.
+  unionTypes(p, main, keys, ctes) {
+    const cuts = [main];
+    for (let m = main, depth = 0; m < p.t.length; m++) {
+      if (p.isOp(m, "(")) depth++;
+      else if (p.isOp(m, ")")) depth--;
+      else if (depth === 0 && p.isWord(m, "UNION", "INTERSECT", "MINUS", "EXCEPT")) cuts.push(p.isWord(m + 1, "ALL") ? m + 2 : m + 1);
+    }
+    const ends = cuts.slice(1).map((m) => (p.isWord(m - 1, "ALL") ? m - 2 : m - 1));
+    const branches = cuts.map((a, i) => this.readView(p.text(a, ends[i] ?? p.t.length), keys, ctes)?.types);
+    if (branches.some((b) => b?.length !== branches[0]?.length || !b)) return null;
+    return branches[0].map((first, i) => {
+      const cols = branches.map((b) => b[i]?.col);
+      const text = (c) => /CHAR/.test(c.type);
+      if (!first || cols.some((c) => !c || text(c) !== text(first.col))) return first;
+      const same = cols.every((c) => c.type === first.col.type && c.size === first.col.size && c.precision === first.col.precision && c.scale === first.col.scale);
+      if (same) return { col: first.col, notNull: false };
+      if (first.col.type === "NUMBER") return { col: { ...first.col, precision: null, scale: null }, notNull: false };
+      if (first.col.size === null || cols.some((c) => c.size === null)) return first;
+      return { col: { ...first.col, type: "VARCHAR2", size: Math.max(...cols.map((c) => c.size)) }, notNull: false };
+    });
   }
 
   // Requêtes WITH d'une vue, lues dans ctes (nom → { body, keys, ctes } : chacune voit les
@@ -3066,7 +3101,7 @@ export class Session {
   // jointure d'une telle vue), blocked (lue par une telle vue de jointure), readOnly, why }, table
   // null et keys pour une feuille opaque, dont Oracle ne modifie aucune colonne : triée,
   // dédoublonnée, agrégée, regroupée dans une jointure…), cols ([{ key, leaf (rang dans leaves,
-  // null pour une expression), col (colonne de base), base (son nom, pour les égalités) }]),
+  // null pour une expression), col (colonne de base), base (son nom, pour les égalités), info (voir types) }]),
   // rowids, source (requête d'une vue ou d'une sous-requête, null si laissée telle quelle) }, et les
   // nullable, full, apart, edges, preserved, grouped, sealed de sa requête. null si elle n'est pas lue.
   viewRelation(p, item, rank, ctes) {
@@ -3080,7 +3115,7 @@ export class Session {
     const table = open || cte ? null : find(this.tables, written);
     if (table) {
       return { ...none, name, text, plain: true, leaves: [{ table, checks: [], fixed: [], blocked: false, readOnly: false }],
-        cols: table.cols.map((col) => ({ key: col.key, leaf: 0, col, base: col.key })), rowids: [`${text}.rowid`], source: null };
+        cols: table.cols.map((col) => ({ key: col.key, leaf: 0, col, base: col.key, info: { col, notNull: this.notNull(table, col.key) } })), rowids: [`${text}.rowid`], source: null };
     }
     const view = open || cte ? null : find(this.views, written);
     if (!open && !view && !cte) return null;
@@ -3090,6 +3125,7 @@ export class Session {
     if (!keys) return null;
     const inner = this.readView(body, keys, visible);
     if (!inner || inner.distinct) return null;
+    const info = (i) => (view ? { col: view.cols[i], notNull: view.cols[i].notNull } : inner.types?.[i] ?? null);
     // Une relation triée, fermée, ou regroupée dans une jointure (ses clés : celles du regroupement).
     const many = p.reading().selectOf(item.start)?.from.length !== 1;
     const regrouped = !inner.closed && (inner.grouped || inner.sealed);
@@ -3099,7 +3135,7 @@ export class Session {
       const groupKeys = !inner.closed && !inner.ordered ? inner.groupKeys?.map((i) => keys[i]) ?? null : null;
       return { ...none, name, text, plain: false, leaves: [{ table: null, keys: groupKeys, why, checks: [], fixed: [], blocked: false,
         readOnly: Boolean(view?.readOnly) || Boolean(inner.tables?.some((o) => o.readOnly)) }],
-      cols: keys.map((k) => ({ key: k, leaf: 0, col: null, base: k })), rowids: ["NULL"], source: null };
+      cols: keys.map((k, i) => ({ key: k, leaf: 0, col: null, base: k, info: info(i) })), rowids: ["NULL"], source: null };
     }
     if (inner.origins.length !== keys.length) return null;
     const rowids = inner.tables.map((_, j) => `ora__rid${j}`);
@@ -3116,7 +3152,7 @@ export class Session {
       name, text, plain: false, leaves, source: `WITH ora__w${rank} (${[...keys.map(quote), ...rowids].join(", ")}) AS (${inner.rows}) SELECT * FROM ora__w${rank}`,
       cols: keys.map((k, i) => {
         const [leaf, col, base] = inner.origins[i] ?? [null, null, k];
-        return { key: k, leaf, col, base };
+        return { key: k, leaf, col, base, info: info(i) };
       }),
       rowids: rowids.map((r) => `${text}.${r}`), nullable: [...inner.nullable], full: [...inner.full], apart: [...inner.apart], edges: inner.edges,
       preserved: inner.preserved, grouped: inner.grouped, sealed: inner.sealed, groupKeys: inner.groupKeys?.map((i) => keys[i]) ?? null,
