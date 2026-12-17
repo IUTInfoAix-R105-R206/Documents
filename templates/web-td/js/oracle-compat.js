@@ -40,7 +40,7 @@ import { rewriteRecursive, checkRecursive } from "./oracle-recursive.js";
 import { checkJoins } from "./oracle-joins.js";
 import { checkNames } from "./oracle-names.js";
 import { checkSyntax } from "./oracle-syntax.js";
-import { checkTypes, rewriteCommaJoins, oraNumText } from "./oracle-types.js";
+import { checkTypes, rewriteCommaJoins, rewriteNestedJoins, oraNumText } from "./oracle-types.js";
 import { emptyGrouping, flattenGrouping, rewriteGrouping } from "./oracle-grouping.js";
 
 // Catalogue des fonctions (oracle-functions.js), relu ici par les modules qui importent ce fichier.
@@ -2211,7 +2211,7 @@ export function rewriteOracleSyntax(sql) {
 
 export function translateOracle(sql) {
   return rewriteOracleSyntax(rewriteNestedAggregates(rewriteHierarchical(rewriteQuantifiers(
-    rewriteScalarSubqueries(rewriteQueryMembers(rewriteDropPrefixed(rewriteAnalytic(rewriteRecursive(rewriteGrouping(rewriteClauseOrder(rewriteCommaJoins(quoteAliasWords(sql)))))))))))));
+    rewriteScalarSubqueries(rewriteQueryMembers(rewriteDropPrefixed(rewriteAnalytic(rewriteRecursive(rewriteGrouping(rewriteClauseOrder(rewriteCommaJoins(rewriteNestedJoins(quoteAliasWords(sql))))))))))))));
 }
 
 // Alias de colonne ou de table et noms de WITH qu'Oracle admet mais qui sont des mots-clés de

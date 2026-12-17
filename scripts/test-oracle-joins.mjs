@@ -71,6 +71,23 @@ const CASES = [
   ["SELECT wt3.y FROM wt3 NATURAL JOIN wt2 NATURAL JOIN wt", col(7)],
   ["SELECT wt3.y FROM wt NATURAL JOIN wt2 NATURAL JOIN wt3", col(7)],
   ["SELECT wt2.x FROM wt NATURAL JOIN wt2 NATURAL JOIN wt3", col(100)],
+  // Jointure entre parenthèses : mêmes règles dans le groupe (ON du groupe avant USING permis).
+  ["SELECT wt.k FROM wt JOIN (wt2 JOIN wt3 USING (k)) ON wt.k = wt2.k", U],
+  ["SELECT wt3.y FROM wt JOIN (wt2 JOIN wt3 USING (k)) ON wt.g = wt2.g ORDER BY 1", [[7],[7],[7],[8],[8],[8]], true],
+  ["SELECT wt2.k FROM wt JOIN (wt2 JOIN wt3 USING (k)) ON wt.g = wt2.g", U],
+  ["SELECT wt.k, x FROM wt JOIN (wt2 JOIN wt3 USING (k)) ON wt.g = wt2.g ORDER BY 1, 2", [[1,100],[2,100],[3,100],[4,200],[5,200],[6,200]], true],
+  ["SELECT wt.k, z.y FROM wt JOIN (wt2 JOIN wt3 ON wt2.k = wt3.k JOIN wt3 z USING (y)) ON wt.k = wt2.k ORDER BY 1", U],
+  ["SELECT wt.k, y FROM wt JOIN (wt2 JOIN wt3 ON wt2.k = wt3.k JOIN wt3 z USING (y)) ON wt.k = wt2.k ORDER BY 1", [[1,7],[2,8]], true],
+  ["SELECT wt.k FROM wt JOIN (wt2 JOIN wt3 ON wt2.k = wt3.k JOIN wt3 z USING (y)) ON wt.k = wt3.k ORDER BY 1", [[1],[2]], true],
+  ["SELECT wt.k, x FROM wt JOIN (wt2 NATURAL JOIN wt3) ON wt.g = wt2.g ORDER BY 1, 2", [[1,100],[2,100],[3,100],[4,200],[5,200],[6,200]], true],
+  ["SELECT wt3.k FROM wt JOIN (wt2 NATURAL JOIN wt3) ON wt.g = wt2.g", N],
+  ["SELECT a.k FROM wt a JOIN (wt b JOIN (wt2 c JOIN wt3 d USING (k)) ON b.k = c.k) ON a.k = b.k", U],
+  ["SELECT a.k FROM wt a JOIN (wt b JOIN (wt2 c JOIN wt3 d USING (k)) ON b.k = k) ON a.k = b.k ORDER BY 1", "ORA-00918"],
+  // a JOIN b JOIN c ON x ON y : chaque condition ferme la jointure ouverte la plus récente.
+  ["SELECT wt.k, wt3.y FROM wt JOIN wt2 JOIN wt3 ON wt2.k = wt3.k ON wt.k = wt2.k ORDER BY 1", [[1,7],[2,8]], true],
+  ["SELECT wt.k, wt3.y FROM wt LEFT OUTER JOIN wt2 JOIN wt3 ON wt2.k = wt3.k ON wt.k = wt2.k ORDER BY 1", [[1,7],[2,8],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]], true],
+  ["SELECT wt.k, y FROM wt JOIN wt2 JOIN wt3 USING (k) ON wt.k = wt2.k ORDER BY 1", U],
+  ["SELECT COUNT(*) FROM wt3, wt JOIN wt2 JOIN wt3 z ON wt2.k = z.k ON wt.k = wt2.k", [[4]]],
 ];
 
 
