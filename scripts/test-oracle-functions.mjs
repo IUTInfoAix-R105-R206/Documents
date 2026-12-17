@@ -102,7 +102,7 @@ for (const sql of [
   "SELECT a, b, SUM(a) FROM T GROUP BY CUBE (a, b)",
   "SELECT a, b, SUM(a) FROM T GROUP BY GROUPING SETS ((a), (b))",
   "WITH r (n) AS (SELECT 1 FROM T) SELECT n FROM r",
-  "SELECT INTERVAL '1' DAY(2) FROM T",
+  "SELECT d + INTERVAL '1' DAY(2) FROM T",
   "CREATE TABLE V (d INTERVAL DAY(2) TO SECOND(6), id NUMBER GENERATED ALWAYS AS IDENTITY (START WITH 1))",
 ]) check(`pas un appel : ${sql}`, checkOracle(sql) === null);
 check("appel après ON dans une jointure", String(checkOracle("SELECT 1 FROM T JOIN U ON IFNULL(T.a, 0) = U.a")).startsWith("ORA-00904"));
