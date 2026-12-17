@@ -27,6 +27,9 @@ for (const sql of [
   "SELECT SUM(a) OVER (PARTITION BY b ORDER BY c ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t",
   "INSERT ALL WHEN a > 1 THEN INTO t VALUES (a) SELECT a FROM u",
   "CREATE TABLE t (a NUMBER PRIMARY KEY, b NUMBER REFERENCES u, PRIMARY KEY (a), CONSTRAINT k FOREIGN KEY (b) REFERENCES u (a) NOT DEFERRABLE)",
+  "CREATE TABLE t (a NUMBER UNIQUE REFERENCES u (a), b NUMBER NOT NULL UNIQUE REFERENCES u DEFERRABLE)",
+  "CREATE TABLE t (a NUMBER, CONSTRAINT int PRIMARY KEY (a))",
+  "SELECT EXTRACT(YEAR FROM CASE WHEN a = 1 THEN b END) FROM t",
   "ALTER TABLE t ADD CONSTRAINT k PRIMARY KEY (a)",
   "ALTER TABLE t DROP PRIMARY KEY",
   "ALTER TABLE t DROP CONSTRAINT k",
@@ -39,6 +42,7 @@ for (const [sql, out] of [
   ["SELECT CASE WHEN when > 1 THEN case ELSE -limit END FROM t", 'SELECT CASE WHEN "WHEN" > 1 THEN "CASE" ELSE -"LIMIT" END FROM t'],
   ["UPDATE t SET limit = 1, cast = 2 WHERE limit IN (1, 2)", 'UPDATE t SET "LIMIT" = 1, "CAST" = 2 WHERE "LIMIT" IN (1, 2)'],
   ["INSERT INTO t (limit, primary) VALUES (1, 2)", 'INSERT INTO t ("LIMIT", "PRIMARY") VALUES (1, 2)'],
+  ["SELECT c.a FROM case c JOIN case ON 1 = 1", 'SELECT c.a FROM "CASE" c JOIN "CASE" ON 1 = 1'],
   ["SELECT * FROM t JOIN u ON t.limit = u.join", 'SELECT * FROM t JOIN u ON t."LIMIT" = u."JOIN"'],
 ]) assert.equal(quoteNames(sql, ALL).sql, out);
 
@@ -60,6 +64,9 @@ assert.deepEqual(s.objects().find((o) => o.name === "q").cols, ["id", "limit", "
 assert.match(run("SELECT limit FROM r").error, /^ORA-00904: "LIMIT": invalid identifier(?!.*apostrophes)/);
 assert.match(run("SELECT id FROM q WHERE limit 1").error, /^ORA-03047: number '1'.*FETCH FIRST n ROWS ONLY/);
 assert.match(run("UPDATE q SET limit = 5 WHERE id = 1 LIMIT 1").error, /^ORA-03049.*SET limit = 5/);
+assert.match(run("SELECT limit, id FROM q LIMIT 5").error, /^ORA-03047[^"]*$/);
+assert.equal(run("SELECT text FROM user_views").rows[0][0], "SELECT u AS k, limit FROM q WHERE limit > 0");
+assert.doesNotMatch(run("CREATE TABLE c AS SELECT limit FROM r").error, /apostrophes/);
 // Clé référencée modifiée à travers une vue, sous un autre nom : ligne fille (ORA-02292).
 assert.match(run("UPDATE v SET k = 9").error, /^ORA-02292: .*R \(U\)/);
 

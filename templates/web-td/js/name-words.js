@@ -12,22 +12,24 @@
 // CURRENT_DATE et CURRENT_TIMESTAMP n'y sont pas : sous Oracle aussi, la fonction l'emporte.
 
 import { Rewriter } from "./oracle-compat.js";
+import { RESERVED } from "./oracle-functions.js";
 import { ALIAS_WORDS } from "./query-reading.js";
 
 const WORDS = new Set([...ALIAS_WORDS, "AUTOINCREMENT", "CASE", "CAST", "COMMIT", "CONSTRAINT", "CURRENT_TIME",
   "DEFERRABLE", "FOREIGN", "JOIN", "NOTHING", "PRIMARY", "RAISE", "REFERENCES", "TRANSACTION", "USING", "WHEN"]);
 
 // Ce qui précède un nom de colonne (ou toute expression), un nom de table.
-const BEFORE_COLUMN = ["SELECT", "DISTINCT", "UNIQUE", "ALL", "WHERE", "AND", "OR", "NOT", "ON", "HAVING", "BY",
+const BEFORE_COLUMN = ["SELECT", "DISTINCT", "ALL", "WHERE", "AND", "OR", "NOT", "ON", "HAVING", "BY",
   "SET", "BETWEEN", "LIKE", "IN", "CASE", "WHEN", "THEN", "ELSE", "PRIOR", "CONNECT_BY_ROOT", "START", "WITH", "AS"];
 const BEFORE_TABLE = ["FROM", "JOIN", "INTO", "UPDATE", "DELETE", "TABLE", "VIEW", "EXISTS", "REFERENCES"];
 const BEFORE_DDL = ["ADD", "MODIFY", "COLUMN", "TO"];
 const TYPE_WORDS = ["NUMBER", "VARCHAR2", "VARCHAR", "NVARCHAR2", "CHAR", "NCHAR", "CHARACTER", "DATE", "TIMESTAMP",
   "INTEGER", "INT", "SMALLINT", "FLOAT", "REAL", "DOUBLE", "DECIMAL", "NUMERIC", "DEC", "CLOB", "BLOB", "LONG",
   "RAW", "BOOLEAN", "BINARY_FLOAT", "BINARY_DOUBLE"];
+const CONSTRAINT_WORDS = ["PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "REFERENCES", "NOT"];
 // Ce qui suit un opérande complet : « case » est alors une colonne, pas l'expression CASE … END.
 const AFTER_OPERAND = ["FROM", "WHERE", "AND", "OR", "IS", "IN", "NOT", "LIKE", "BETWEEN", "ORDER", "GROUP", "HAVING",
-  "ASC", "DESC", "NULLS", "UNION", "MINUS", "INTERSECT", "EXCEPT", "THEN", "ELSE", "END", "AS", "FETCH", "OFFSET"];
+  "ASC", "DESC", "NULLS", "ROWS", "RANGE", "GROUPS", "UNION", "MINUS", "INTERSECT", "EXCEPT", "THEN", "ELSE", "END", "AS", "FETCH", "OFFSET"];
 
 export function quoteNames(statement, names) {
   const r = new Rewriter(statement);
@@ -55,20 +57,32 @@ export function quoteNames(statement, names) {
 function isName(r, m, w, ddl) {
   const { t } = r;
   const next = (...list) => r.isWord(m + 1, ...list);
+  const ends = m + 1 >= t.length;
   if (r.isOp(m - 1, ".")) return true;
-  const table = r.isWord(m - 1, ...BEFORE_TABLE);
-  const declared = next(...TYPE_WORDS);
-  if (ddl && table && r.isWord(m - 1, "TABLE", "VIEW")) return false;   // déjà lu tel quel (écriture gardée)
-  if (declared && ddl) return ["PRIMARY", "FOREIGN", "CONSTRAINT", "REFERENCES"].includes(w);   // idem
-  if (!table && !(ddl && r.isWord(m - 1, ...BEFORE_DDL)) && !r.isWord(m - 1, ...BEFORE_COLUMN) &&
+  if (!ends && !["id", "qid", "op"].includes(t[m + 1][0])) return false;   // LIMIT 1, ESCAPE '!'
+  if (r.isWord(m - 1, ...BEFORE_TABLE)) {
+    if (ddl && r.isWord(m - 1, "TABLE", "VIEW")) return false;   // déjà lu tel quel (écriture gardée)
+    // FROM CAST(…), FROM CASE WHEN : dans EXTRACT ou TRIM ; JOIN USING (…) : table oubliée.
+    return !(r.isWord(m - 1, "FROM", "JOIN") && (r.isOp(m + 1, "(") || (w === "CASE" && next("WHEN"))));
+  }
+  if (ddl && next(...TYPE_WORDS)) {   // déclaration de colonne : lue telle quelle, sauf ces mots
+    if (w === "CONSTRAINT") return !(r.isWord(m + 2, ...CONSTRAINT_WORDS) && !RESERVED.has(t[m + 1][1].toUpperCase()));
+    return ["PRIMARY", "FOREIGN", "REFERENCES"].includes(w) &&
+      (r.isOp(m - 1, "(") || r.isOp(m - 1, ",") || r.isWord(m - 1, ...BEFORE_DDL));
+  }
+  // SELECT UNIQUE x, COUNT(UNIQUE x) ; mais a NUMBER UNIQUE REFERENCES t.
+  const operand = r.isWord(m - 1, ...BEFORE_COLUMN) ||
+    (r.isWord(m - 1, "UNIQUE") && (r.isWord(m - 2, "SELECT") || r.isOp(m - 2, "(")));
+  if (!operand && !(ddl && r.isWord(m - 1, ...BEFORE_DDL)) &&
       !(t[m - 1][0] === "op" && !r.isOp(m - 1, ")") && !r.isOp(m - 1, ";"))) return false;
-  if (m + 1 < t.length && !["id", "qid", "op"].includes(t[m + 1][0])) return false;   // LIMIT 1, ESCAPE '!'
-  if (r.isOp(m + 1, "(") && !table) return false;                                     // CAST(…), USING (…)
+  if (r.isOp(m + 1, "(")) return false;                          // CAST(…), USING (…)
   switch (w) {
-    case "CASE": return m + 1 >= t.length || t[m + 1][0] === "op" || next(...AFTER_OPERAND);
+    case "CASE":   // colonne : suivie d'un opérateur, d'une clause, ou d'un alias
+      return ends || t[m + 1][0] === "op" || next(...AFTER_OPERAND) ||
+        (!next("WHEN") && (r.isWord(m + 2, "FROM") || r.isOp(m + 2, ",")));
     case "WHEN": return !r.isWord(m - 1, "CASE", "ALL");
     case "PRIMARY": case "FOREIGN": return !next("KEY");
-    case "CONSTRAINT": return !ddl || m + 1 >= t.length || t[m + 1][0] === "op";
+    case "CONSTRAINT": return !ddl || operand || ends || t[m + 1][0] === "op" || next(...AFTER_OPERAND);
     case "COMMIT": return !(r.isWord(m - 1, "ON") && next("DELETE", "PRESERVE"));
     case "DEFERRABLE": return !r.isWord(m - 1, "NOT");
     case "TRANSACTION": return !next("READ", "ISOLATION", "NAME");
@@ -82,6 +96,10 @@ function isName(r, m, w, ddl) {
 // upper : en majuscules, comme un en-tête d'Oracle.
 export function withoutQuotes(text, words, upper = false) {
   let out = text;
-  for (const [w, written] of words) out = out.replaceAll(`"${w}"`, () => (upper ? w : written));
+  for (const [w, written] of words) {
+    out = out.replaceAll(`"${w}"`, () => (upper ? w : written));
+    // Extrait d'un message coupé au milieu du mot : '...MIT", x FROM t'.
+    out = out.replace(/(\.\.\.)(\w*)"/, (all, dots, part) => (w.endsWith(part) ? dots + written.slice(w.length - part.length) : all));
+  }
   return out;
 }

@@ -2844,6 +2844,42 @@
         "DROP TABLE q5;",
         "DROP TABLE limit;"
       ]
+    },
+    {
+      "name": "Noms réservés par SQLite : contraintes de colonne, table CASE, vue et CREATE TABLE AS",
+      "script": [
+        "CREATE TABLE p (id NUMBER PRIMARY KEY);",
+        "CREATE TABLE x (a NUMBER UNIQUE REFERENCES p(id));",
+        "CREATE TABLE x2 (a NUMBER NOT NULL UNIQUE REFERENCES p(id) DEFERRABLE);",
+        "ALTER TABLE p ADD (z NUMBER UNIQUE REFERENCES p(id));",
+        "CREATE TABLE x3 (a NUMBER, b NUMBER, CONSTRAINT int PRIMARY KEY (a));",
+        "CREATE TABLE case (id NUMBER PRIMARY KEY, a NUMBER);",
+        "INSERT INTO case VALUES (1, 2);",
+        "UPDATE case SET a = 3;",
+        "SELECT c.a, d.id FROM case c JOIN case d ON c.id = d.id;",
+        "SELECT * FROM case x;",
+        "CREATE TABLE z (id NUMBER, case NUMBER, constraint NUMBER, limit NUMBER, using NUMBER);",
+        "INSERT INTO z VALUES (1, 5, 6, 7, 8);",
+        "SELECT case a, id FROM z;",
+        "SELECT CASE WHEN case = 5 THEN case END r FROM z;",
+        "SELECT SUM(case) OVER (ORDER BY case ROWS UNBOUNDED PRECEDING) s FROM z;",
+        "CREATE VIEW vz AS SELECT constraint, limit, using FROM z WHERE limit > 1;",
+        "SELECT text FROM user_views WHERE view_name = 'VZ';",
+        "SELECT constraint FROM vz;",
+        "CREATE TABLE cz AS SELECT constraint, id FROM z;",
+        "ALTER TABLE cz ADD CHECK (constraint > 0);",
+        "SELECT EXTRACT(YEAR FROM CASE WHEN 1 = 1 THEN DATE '2020-01-01' END) y FROM DUAL;",
+        "SELECT limit, using FROM z LIMIT 5;",
+        "CREATE TABLE cc AS SELECT id, LIMIT FROM p;",
+        "DROP VIEW vz;",
+        "DROP TABLE cz;",
+        "DROP TABLE z;",
+        "DROP TABLE case;",
+        "DROP TABLE x;",
+        "DROP TABLE x2;",
+        "DROP TABLE x3;",
+        "DROP TABLE p;"
+      ]
     }
   ]
 }

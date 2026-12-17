@@ -1369,7 +1369,7 @@ export class Session {
     if (invalid) return invalid;
     // "LIMIT" écrit par la page (quoteNames) : l'explication ne reproche pas de guillemets à l'étudiant.
     const text = statement ?? this.statement ?? null;
-    const missing = /^no such column: (?:.*\.)?(\w+)$/.exec(message)?.[1].toUpperCase();
+    const missing = /^no such column: (?:.*\.)?"?(\w+)"?(?: - should .*)?$/.exec(message)?.[1].toUpperCase();
     return explainError(text && this.quotedWords?.has(missing) ? withoutQuotes(text, this.quotedWords) : text,
       message, () => schemaOf(this.db));
   }
@@ -2110,7 +2110,7 @@ export class Session {
     const kinds = elements.length ? elements[0].columnKinds(elements.map((q) => [q.k, q.end])) : [];
     if (kinds.includes("empty")) fail("ORA-00931: missing identifier");
     if (kinds.includes("typed")) fail("ORA-01773: may not specify column datatypes in this CREATE TABLE");
-    const r = this.asOracle(query, () => query);
+    const r = this.asOracle(query, () => query, (message) => this.explain(message, query));
     const q = p.sub(a, b);
     const items = this.selectItems(q);
     const named = elements.filter((_, i) => kinds[i] !== "constraint");
@@ -2669,7 +2669,7 @@ export class Session {
     });
     const optionKey = check || readOnly ? option ?? this.systemName() : null;
     const view = {
-      key: name.toUpperCase(), name, spelling, text: body, cols, virtual: !bases && origins.includes(null),
+      key: name.toUpperCase(), name, spelling, text: body, shown: withoutQuotes(body, this.quotedWords ?? new Map()), cols, virtual: !bases && origins.includes(null),
       locked: !(simple && bases) && this.locked(p.sub(a, b)),
       check, readOnly, option: optionKey,
       base: simple && bases ? bases : null,     // colonnes de la table, dans l'ordre de la vue
@@ -3115,7 +3115,7 @@ export class Session {
           col.precision, col.scale, required ? "N" : "Y", i + 1, null, null]);
       });
       if (!isTable) {
-        rows.User_Views.push([key, obj.text]);
+        rows.User_Views.push([key, obj.shown ?? obj.text]);
         if (obj.option) {
           rows.User_Constraints.push([obj.option, obj.check ? "V" : "O", key, null,
             null, "ENABLED", "NOT DEFERRABLE", "IMMEDIATE"]);
