@@ -321,7 +321,7 @@
  },
  "Session - INSERT INTO Resa VALUES (2, 1, 'pas une date')": {
   "sql": "INSERT INTO Resa VALUES (2, 1, 'pas une date')",
-  "error": "ORA-01861: literal does not match format string - la colonne JOUR est de type DATE : écrivez TO_DATE('texte', 'format') ou DATE 'AAAA-MM-JJ'"
+  "error": "ORA-01858: a non-numeric character was found where a numeric was expected - la colonne JOUR est de type DATE : Oracle convertit « pas une date » avec le format par défaut DD-MON-RR ('04-MAY-04') ; écrivez plutôt DATE 'AAAA-MM-JJ' ou TO_DATE('…', 'format')"
  },
  "Session - DELETE FROM Client WHERE idC = 1": {
   "sql": "DELETE FROM Client WHERE idC = 1",
