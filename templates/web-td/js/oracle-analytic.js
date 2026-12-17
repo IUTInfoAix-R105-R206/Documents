@@ -20,8 +20,11 @@
 //      de valeurs distinctes de la partition est rang dense croissant + rang dense décroissant
 //      - 1, moins 1 si la partition contient NULL (NULL y compte comme une valeur) ;
 //      MIN/MAX(DISTINCT e) OVER = MIN/MAX(e) OVER. Oracle refuse ORDER BY dans ces fenêtres
-//      (ORA-30487) : elles sont laissées, error-explain.js explique le refus de SQLite, comme
-//      pour SUM/AVG(DISTINCT …) OVER, non simulés.
+//      (ORA-30487, checkWindows).
+//   4. SUM/AVG(DISTINCT e) OVER (…) et MEDIAN(e) OVER (…) : SQLite n'admet en fenêtre que ses
+//      propres agrégats ; json_group_array(e) OVER (…) recueille les valeurs de la fenêtre et
+//      ORA_W_SUM_DISTINCT, ORA_W_AVG_DISTINCT, ORA_W_MEDIAN (oracle-compat.js) les calculent.
+//      MEDIAN refuse DISTINCT (ORA-30482) et ORDER BY (ORA-30487).
 // checkWindows (contrôle strict, appelé par checkOracle) refuse comme Oracle une fonction de
 // fenêtrage sans OVER (ORA-30484), une fenêtre sans ORDER BY pour un classement, LAG, LEAD ou
 // un cadre ROWS/RANGE (ORA-30485), un ORDER BY dans la fenêtre d'un agrégat DISTINCT ou de
@@ -143,7 +146,7 @@ function windowCall(r) {
   const t = r.t;
   const src = (a, b) => (a < b ? r.src.slice(t[a][2], t[b - 1][3]) : "");
   for (let k = 0; k + 1 < t.length; k++) {
-    const fn = r.isWord(k, "RATIO_TO_REPORT", "COUNT", "MIN", "MAX") && r.isOp(k + 1, "(") &&
+    const fn = r.isWord(k, "RATIO_TO_REPORT", "COUNT", "MIN", "MAX", "SUM", "AVG", "MEDIAN") && r.isOp(k + 1, "(") &&
       (k === 0 || !r.isOp(k - 1, ".")) ? t[k][1].toUpperCase() : null;
     if (!fn) continue;
     const close = r.matchParen(k + 1, t.length);
@@ -157,8 +160,17 @@ function windowCall(r) {
       const e = src(k + 2, close);
       return { from: t[k][2], to: t[end][3], text: `((${e}) / NULLIF(SUM(${e}) OVER (${spec}), 0))` };
     }
+    // MEDIAN(e) OVER (…), SUM/AVG(DISTINCT e) OVER (…) : valeurs de la fenêtre recueillies par
+    // json_group_array (agrégat de SQLite admis en fenêtre), calcul en JavaScript.
+    if (fn === "MEDIAN") {
+      if (distinct || k + 2 >= close) continue;
+      return { from: t[k][2], to: t[end][3], text: `ORA_W_MEDIAN(json_group_array(${src(k + 2, close)}) OVER (${spec}))` };
+    }
     if (!distinct || k + 3 >= close) continue;
     const e = src(k + 3, close);
+    if (fn === "SUM" || fn === "AVG") {
+      return { from: t[k][2], to: t[end][3], text: `ORA_W_${fn}_DISTINCT(json_group_array(${e}) OVER (${spec}))` };
+    }
     if (fn !== "COUNT") return { from: t[k + 2][2], to: t[k + 3][2], text: "" };
     const part = spec.trim() ? `${spec} ` : "";
     return {
@@ -217,8 +229,12 @@ export function checkWindows(r) {
       return false;
     };
     const order = top(false, "ORDER");
-    if (order && (name === "RATIO_TO_REPORT" || r.isWord(k + 2, "DISTINCT", "UNIQUE"))) {
-      const what = name === "RATIO_TO_REPORT" ? "RATIO_TO_REPORT" : `${name}(DISTINCT …)`;
+    if (name === "MEDIAN" && r.isWord(k + 2, "DISTINCT", "UNIQUE")) {
+      return "ORA-30482: DISTINCT option not allowed for this function - MEDIAN porte sur toutes les " +
+        "valeurs de la fenêtre : retirez DISTINCT.";
+    }
+    if (order && (name === "RATIO_TO_REPORT" || name === "MEDIAN" || r.isWord(k + 2, "DISTINCT", "UNIQUE"))) {
+      const what = name === "RATIO_TO_REPORT" || name === "MEDIAN" ? name : `${name}(DISTINCT …)`;
       return `ORA-30487: ORDER BY not allowed here - la fenêtre de ${what} porte sur toute la ` +
         "partition : elle ne s'ordonne pas, écrivez OVER (PARTITION BY …) ou OVER ().";
     }

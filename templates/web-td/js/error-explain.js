@@ -511,8 +511,8 @@ function misusedWindow(q) {
   return null;
 }
 
-// Agrégat DISTINCT dans une fenêtre que la traduction n'a pas réécrit (SUM, AVG… : seuls COUNT,
-// MIN et MAX le sont, voir oracle-analytic.js).
+// Agrégat DISTINCT dans une fenêtre que la traduction n'a pas réécrit (STDDEV, VARIANCE… : COUNT,
+// MIN, MAX, SUM et AVG le sont, voir oracle-analytic.js).
 function distinctWindow(q) {
   for (let k = 0; k + 2 < q.t.length; k++) {
     if (!q.isOp(k + 1, "(") || !["DISTINCT", "UNIQUE"].includes(q.word(k + 2))) continue;

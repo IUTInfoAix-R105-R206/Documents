@@ -3753,7 +3753,33 @@ export const ORACLE_SETUP_SQL = "CREATE TABLE IF NOT EXISTS DUAL (DUMMY VARCHAR(
   "INSERT INTO DUAL (DUMMY) SELECT 'X' WHERE NOT EXISTS (SELECT * FROM DUAL);\n";
 
 // sql.js déduit l'arité de function.length : chaque fonction déclare ses paramètres.
+// Fenêtres que SQLite ne calcule pas (oracle-analytic.js) : json, tableau JSON des valeurs de
+// la fenêtre (json_group_array). NULL ignoré ; résultat arrondi à 15 chiffres significatifs,
+// comme le calcul décimal d'Oracle sur des sommes de décimaux (0,1 + 0,2 = 0,3).
+const windowValues = (json) => JSON.parse(json).filter((v) => v !== null);
+const significant = (x) => (x === null ? null : Number(x.toPrecision(15)));
+export function oraWindowSumDistinct(json) {
+  const values = [...new Set(windowValues(json).map(Number))];
+  return values.length ? significant(values.reduce((a, b) => a + b, 0)) : null;
+}
+export function oraWindowAvgDistinct(json) {
+  const values = [...new Set(windowValues(json).map(Number))];
+  return values.length ? significant(values.reduce((a, b) => a + b, 0) / values.length) : null;
+}
+export function oraWindowMedian(json) {
+  const raw = windowValues(json);
+  if (raw.some((v) => typeof v !== "number")) {
+    throw "ORA-30495: The argument should be of numeric or date/datetime type. - MEDIAN calcule la valeur " +
+      "du milieu de nombres : la page ne la calcule pas sur du texte ou des dates.";
+  }
+  const values = raw.sort((a, b) => a - b);
+  if (!values.length) return null;
+  const mid = values.length >> 1;
+  return significant(values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2);
+}
+
 export const ORACLE_FUNCTIONS = {
+  ORA_W_SUM_DISTINCT: oraWindowSumDistinct, ORA_W_AVG_DISTINCT: oraWindowAvgDistinct, ORA_W_MEDIAN: oraWindowMedian,
   ORA_ADD: oraAdd, ORA_SUB: oraSub, ORA_DIV: oraDiv, ORA_CONCAT: oraConcat,
   ORA_NVL: oraNvl, ORA_NVL2: oraNvl2, ORA_MOD: oraMod, ORA_LPAD: oraLpad,
   ORA_RPAD: oraRpad, ORA_INITCAP: oraInitcap, ORA_UPPER: oraUpper, ORA_LOWER: oraLower, ORA_SUBSTR: oraSubstr,
