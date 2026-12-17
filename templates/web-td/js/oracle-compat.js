@@ -1042,7 +1042,11 @@ class Checker extends Rewriter {
     const nameOf = (rel) => (rel.alias !== null ? bare(rel.alias) : rel.table !== null ? bare(rel.table) : null);
     const grouped = new Set(columns.map(([, n]) => n));
     for (const [s, e] of group ? this.splitTop(...group) : []) {
-      for (let m = s; m < e; m++) if (["id", "qid"].includes(t[m][0])) grouped.add(bare(m));
+      // GROUP BY alias (Oracle 23ai) : les colonnes de l'élément qu'il nomme.
+      const item = e - s === 1 && sel.items.find(([, , a]) => a && a.replace(/^"|"$/g, "").toUpperCase() === bare(s));
+      for (const [x, y] of item ? [[s, e], item] : [[s, e]]) {
+        for (let m = x; m < y; m++) if (["id", "qid"].includes(t[m][0])) grouped.add(bare(m));
+      }
     }
     const schema = new Map(Object.entries(this.schema?.() ?? {}).map(([n, cols]) => [n.toUpperCase(), new Set(cols.map((c) => c.toUpperCase()))]));
     const ctes = new Set(reading.ctes.map((c) => bare(c.name)));
@@ -1057,6 +1061,8 @@ class Checker extends Rewriter {
           continue;
         }
         if (!["id", "qid"].includes(t[m][0]) || named.has(m) || this.isOp(m - 1, ".")) continue;
+        // EXTRACT(YEAR FROM …), INTERVAL '2' DAY TO SECOND : des unités, pas des colonnes.
+        if ((this.isOp(m - 1, "(") && this.isWord(m - 2, "EXTRACT")) || t[m - 1][0] === "str" || this.isWord(m - 1, "TO")) continue;
         const qualified = this.isOp(m + 1, ".") && ["id", "qid"].includes(t[m + 2]?.[0]) && !this.isOp(m + 3, "(", ".");
         if (!qualified && (this.isOp(m + 1, "(", ".") || (t[m][0] === "id" && KEYWORDS.has(t[m][1].toUpperCase())))) continue;
         const column = bare(qualified ? m + 2 : m);

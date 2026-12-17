@@ -799,7 +799,7 @@ function explain(sql, message, schema) {
     if (window) return window;
   }
   if (/near "FETCH": syntax error/i.test(message) && /\bWITH\s+TIES\b/i.test(code)) return TIES_NOT_SIMULATED;
-  if (/near "FETCH": syntax error|near "PERCENT"/i.test(message) && /\bPERCENT\s+ROWS?\b/i.test(code)) return PERCENT_NOT_SIMULATED;
+  if (/near "FETCH": syntax error|near "PERCENT"/i.test(message) && /\bPERCENT\s+ROWS?\s+(ONLY|WITH)\b/i.test(code)) return PERCENT_NOT_SIMULATED;
   if (/cannot use window functions in recursive queries/i.test(message)) return RECURSIVE_WINDOW;
   if ((m = /wrong number of arguments to function (\w+)\(\)/i.exec(message))) return wrongArguments(q, m[1]);
   if ((m = /no such function: (\w+)/i.exec(message))) return noFunction(q, m[1], sql);

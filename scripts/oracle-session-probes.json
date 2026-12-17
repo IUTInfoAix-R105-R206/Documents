@@ -2251,7 +2251,18 @@
         "SELECT chef + 1 FROM e4 e GROUP BY e.chef + 1 HAVING COUNT(*) > 1 ORDER BY 1;",
         "SELECT EXTRACT(YEAR FROM d), COUNT(*) FROM e4 e WHERE d IS NOT NULL GROUP BY EXTRACT(YEAR FROM e.d);",
         "SELECT EXTRACT(YEAR FROM e.d), COUNT(*) FROM e4 e WHERE d IS NOT NULL GROUP BY EXTRACT(YEAR FROM d);",
-        "SELECT UPPER(e.nom) FROM e4 e GROUP BY UPPER(nom) ORDER BY UPPER(e.nom);"
+        "SELECT UPPER(e.nom) FROM e4 e GROUP BY UPPER(nom) ORDER BY UPPER(e.nom);",
+        "CREATE TABLE y4 (id NUMBER, year NUMBER, day NUMBER, dep NUMBER, d DATE);",
+        "CREATE TABLE z4 (id NUMBER, dt DATE);",
+        "INSERT INTO y4 VALUES (1, 2020, 3, 1, DATE '2024-01-10');",
+        "INSERT INTO y4 VALUES (2, 2021, 4, 2, DATE '2024-02-10');",
+        "INSERT INTO z4 VALUES (1, DATE '2024-01-05');",
+        "SELECT id, (SELECT COUNT(*) FROM z4 WHERE EXTRACT(YEAR FROM dt) > 2000) n FROM y4 GROUP BY id ORDER BY id;",
+        "SELECT id, (SELECT COUNT(*) FROM z4 WHERE dt + INTERVAL '2' DAY > DATE '2024-01-01') n FROM y4 GROUP BY id ORDER BY id;",
+        "SELECT id, (SELECT COUNT(*) FROM z4 WHERE z4.id = year) n FROM y4 GROUP BY id ORDER BY id;",
+        "SELECT dep AS k, (SELECT COUNT(*) FROM z4 WHERE z4.id = e.dep) n FROM y4 e GROUP BY k ORDER BY 1;",
+        "SELECT dep AS k, (SELECT COUNT(*) FROM z4 WHERE z4.id = e.year) n FROM y4 e GROUP BY k ORDER BY 1;",
+        "SELECT dep + 1 AS k, COUNT(*) FROM y4 e GROUP BY k HAVING COUNT(*) > (SELECT COUNT(*) FROM z4 WHERE z4.id = e.dep + 1) ORDER BY 1;"
       ]
     }
   ]

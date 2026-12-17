@@ -69,7 +69,7 @@ function percent(r, sel) {
   for (let depth = 0; p < sel.end && !(depth === 0 && r.isWord(p, "ROW", "ROWS", "PERCENT")); p++) {
     depth += (r.isOp(p, "(") ? 1 : 0) - (r.isOp(p, ")") ? 1 : 0);
   }
-  if (p === f + 2 || !r.isWord(p, "PERCENT") || !r.isWord(p + 1, "ROW", "ROWS")) return null;
+  if (p === f + 2 || !r.isWord(p, "PERCENT") || !r.isWord(p + 1, "ROW", "ROWS") || !r.isWord(p + 2, "ONLY", "WITH")) return null;
   const at = t[f][2];
   const compound = r.reading().afterSetOp(sel.k) || (sel.k > 0 && r.isWord(sel.k - 1, ...SET_OPS, "ALL"));
   const start = compound ? compoundStart(r, sel) : sel.k;

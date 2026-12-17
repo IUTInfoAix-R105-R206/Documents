@@ -732,6 +732,8 @@ export function checkTypes(r, schema) {
   const { types, ctes, relation, owner, family: familyOf } = resolver(r, reading, schema);
   // Type d'une expression [a, b[ : { family, text } ou null (inconnu, ou NULL).
   const typeOf = (a, b) => {
+    // Unité d'un INTERVAL '2' DAY [TO SECOND], pas une colonne DAY.
+    if (a > 0 && (t[a - 1][0] === "str" || (r.isWord(a - 1, "TO") && r.isWord(a, "MONTH", "HOUR", "MINUTE", "SECOND")))) return null;
     if (b - a === 1) {
       const [kind, text] = t[a];
       if (kind === "num") return { family: "NUMBER", text };
