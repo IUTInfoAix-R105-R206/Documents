@@ -1491,6 +1491,74 @@ class Checker extends Rewriter {
     return null;
   }
 
+  // Nom écrit sans guillemets (ou en majuscules entre guillemets) alors que l'objet ou la colonne
+  // a été créé entre guillemets en casse mixte ("Col" : col, COL et "COL" désignent un autre nom,
+  // ORA-00942 ou ORA-00904 sous Oracle). Prudent : rien n'est refusé quand la requête définit
+  // ce nom (alias, WITH) ou quand le schéma a une table, une vue ou une colonne qui le porte.
+  caseOnlyNames() {
+    if (!this.known?.size) return null;
+    const mixed = new Map();
+    for (const text of this.known) mixed.set(text.slice(1, -1).toUpperCase(), text);
+    const n = this.t.length;
+    const oracle = (m) => {
+      const [kind, text] = this.t[m];
+      if (kind === "id") return KEYWORDS.has(text.toUpperCase()) ? null : text.toUpperCase();
+      if (kind === "qid" && text.startsWith('"') && text.length > 2) {
+        const inner = text.slice(1, -1);
+        return inner === inner.toUpperCase() ? inner : null;
+      }
+      return null;
+    };
+    const candidates = [];
+    for (let m = 0; m < n; m++) {
+      if (this.dropped.has(m) || this.isOp(m + 1, "(")) continue;
+      const name = oracle(m);
+      if (name !== null && mixed.has(name)) candidates.push(m);
+    }
+    if (!candidates.length) return null;
+    const q = this.reading();
+    const defined = new Set();
+    // Nom d'Oracle du jeton m : exact entre guillemets, en majuscules sinon.
+    const up = (m) => {
+      if (m === null || m === undefined || !this.t[m]) return null;
+      const [kind, text] = this.t[m];
+      return kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text.toUpperCase();
+    };
+    for (const sel of q.selects) {
+      for (const [, , alias] of sel.items) if (alias) defined.add(alias.toUpperCase());
+      for (const rel of sel.from) if (rel.alias !== null) defined.add(up(rel.alias));
+    }
+    for (const rel of q.relations) if (rel.alias !== null && rel.alias !== undefined) defined.add(up(rel.alias));
+    for (const cte of q.ctes) {
+      defined.add(up(cte.name));
+      for (const c of cte.columns ?? []) defined.add(up(c));
+    }
+    const schema = this.schema ? this.schema() : {};
+    const tables = new Set(q.relations.filter((r) => r.table !== null && r.table !== undefined).map((r) => r.table));
+    // Colonnes des relations nommées par l'instruction, si le schéma les connaît toutes ;
+    // sinon (table dérivée, relation inconnue) celles de tout le schéma.
+    const used = [...tables].map((m) => up(m));
+    const tableNames = new Set(Object.keys(schema).map((x) => (this.known.has(`"${x}"`) ? x : x.toUpperCase())));
+    const own = used.length && used.every((x) => x !== null && tableNames.has(x));
+    // Noms du schéma (SQLite : écrits comme à leur création) ; un nom absent de known a été créé
+    // sans guillemets (ou en majuscules entre guillemets) : son nom d'Oracle est en majuscules.
+    const oracleOf = (x) => (this.known.has(`"${x}"`) ? x : x.toUpperCase());
+    const present = new Set(Object.keys(schema).map(oracleOf));
+    for (const [table, cols] of Object.entries(schema)) {
+      if (!own || used.includes(oracleOf(table))) for (const c of cols) present.add(oracleOf(String(c)));
+    }
+    for (const m of candidates) {
+      const name = oracle(m);
+      if (defined.has(name) || present.has(name)) continue;
+      const hint = ` - ${mixed.get(name)} a été créé entre guillemets : ce nom s'écrit toujours entre ` +
+        "guillemets doubles, avec la même casse";
+      if (tables.has(m)) return `ORA-00942: table or view ${name} does not exist${hint}`;
+      if (this.isOp(m + 1, ".")) continue;   // qualificatif : table, vue ou alias
+      return `ORA-00904: "${name}": invalid identifier${hint}`;
+    }
+    return null;
+  }
+
   runChecks() {
     const foreign = checkSyntax(this) ?? this.foreignOperators() ?? checkClauses(this) ?? checkRecursive(this);
     if (foreign) return foreign;
@@ -1524,6 +1592,8 @@ class Checker extends Rewriter {
       return `ORA-00904: ${this.t[unknown[0]][1]}: invalid identifier - entre guillemets doubles, un identifiant ` +
         "respecte la casse ; les chaînes s'écrivent entre apostrophes ('…')";
     }
+    const caseOnly = this.caseOnlyNames();
+    if (caseOnly) return caseOnly;
     const call = this.functionCalls() ?? checkWindows(this);
     if (call) return call;
     const values = this.valuesColumn();
