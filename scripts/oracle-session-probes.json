@@ -1672,6 +1672,67 @@
         "DROP TABLE \"MiXeD\";",
         "DROP TABLE T2;"
       ]
+    },
+    {
+      "name": "vues de jointure : tables préservées par la clé (ORA-01779, 01776, 01733, 01752) ; clé étrangère de type différent (ORA-02267)",
+      "script": [
+        "CREATE TABLE pm (code VARCHAR2(7) PRIMARY KEY, libelle VARCHAR2(30), resp NUMBER);",
+        "CREATE TABLE pe (code VARCHAR2(7) REFERENCES pm, numProf NUMBER, numEt NUMBER, PRIMARY KEY (code, numProf, numEt));",
+        "CREATE TABLE px (code VARCHAR2(7) PRIMARY KEY, info VARCHAR2(10));",
+        "INSERT INTO pm VALUES ('A', 'a', 1);",
+        "INSERT INTO pe VALUES ('A', 1, 10);",
+        "COMMIT;",
+        "CREATE VIEW v1 AS SELECT M.code, M.libelle, M.resp FROM pm M INNER JOIN pe E ON M.code = E.code AND M.resp = E.numProf WITH CHECK OPTION;",
+        "INSERT INTO v1 (code, libelle, resp) VALUES ('B', 'b', 2);",
+        "INSERT INTO v1 VALUES ('B', 'b', 2);",
+        "CREATE VIEW v3 AS SELECT E.code, E.numProf, E.numEt, M.libelle FROM pm M INNER JOIN pe E ON M.code = E.code;",
+        "INSERT INTO v3 (code, numProf, numEt, libelle) VALUES ('A', 3, 30, 'z');",
+        "UPDATE v3 SET numEt = 92, libelle = 's' WHERE numEt = 999;",
+        "UPDATE v3 v SET v.numEt = 92, (v.libelle) = (SELECT 's' FROM DUAL) WHERE numEt = 999;",
+        "CREATE VIEW v4 AS SELECT E.code, E.numProf, E.numEt, M.libelle FROM pm M INNER JOIN pe E ON M.code = E.code WITH CHECK OPTION;",
+        "INSERT INTO v4 (code, numProf, numEt) VALUES ('A', 4, 40);",
+        "CREATE VIEW v6 AS SELECT E.code, E.numProf FROM pm M INNER JOIN pe E ON M.resp = E.numProf;",
+        "INSERT INTO v6 (code, numProf) VALUES ('A', 6);",
+        "DELETE FROM v6 WHERE code = 'Z';",
+        "CREATE VIEW v7 AS SELECT M.code, M.libelle FROM pm M LEFT OUTER JOIN pe E ON M.code = E.code;",
+        "INSERT INTO v7 (code, libelle) VALUES ('C', 'c');",
+        "CREATE VIEW w1 AS SELECT E.code, E.numProf, E.numEt FROM pm M LEFT OUTER JOIN pe E ON M.code = E.code;",
+        "INSERT INTO w1 (code, numProf, numEt) VALUES ('A', 7, 70);",
+        "DELETE FROM w1 WHERE code = 'Z';",
+        "CREATE VIEW w3 AS SELECT M.code, M.libelle, X.info FROM pm M INNER JOIN px X ON M.code = X.code;",
+        "INSERT INTO w3 (code, libelle, info) VALUES ('Q', 'q', 'i');",
+        "CREATE VIEW w6 AS SELECT M.code, M.libelle FROM pm M, pe E WHERE M.code = E.code OR M.resp = E.numProf;",
+        "INSERT INTO w6 VALUES ('R', 'r');",
+        "DELETE FROM w6;",
+        "CREATE VIEW w7 AS SELECT M.code, M.libelle FROM pm M, pe E WHERE E.numProf BETWEEN 1 AND 3 AND M.code = E.code;",
+        "INSERT INTO w7 VALUES ('R', 'r');",
+        "SELECT * FROM pm;",
+        "SELECT * FROM pe;",
+        "CREATE TABLE ff (n NUMBER, CONSTRAINT fk_ff FOREIGN KEY (n) REFERENCES pm(libelle));",
+        "CREATE TABLE ff (n VARCHAR2(30), CONSTRAINT fk_ff FOREIGN KEY (n) REFERENCES pm(libelle));",
+        "CREATE TABLE ff (n NUMBER REFERENCES pm(code));",
+        "CREATE TABLE ff (n NUMBER REFERENCES pe(numEt));"
+      ]
+    },
+    {
+      "name": "vues de jointure (suite) : catalogue restauré après un LDD refusé, conditions entre parenthèses, FETCH ; * avec USING dans une opération ensembliste",
+      "script": [
+        "CREATE TABLE pm (code VARCHAR2(7) PRIMARY KEY, libelle VARCHAR2(30), resp NUMBER);",
+        "CREATE TABLE pe (code VARCHAR2(7) REFERENCES pm, numProf NUMBER, numEt NUMBER, PRIMARY KEY (code, numProf, numEt));",
+        "CREATE VIEW v AS SELECT M.code, M.libelle, E.numEt FROM pm M JOIN pe E ON M.code = E.code;",
+        "CREATE TABLE pm (x NUMBER);",
+        "INSERT INTO v (libelle) VALUES ('a');",
+        "CREATE VIEW a1 AS SELECT E.code, E.numProf, M.libelle FROM pm M INNER JOIN pe E ON (M.code = E.code);",
+        "CREATE VIEW a3 AS SELECT E.code, E.numProf, M.libelle FROM pm M, pe E WHERE (M.code = E.code AND (E.numProf > 1));",
+        "INSERT INTO a3 (libelle) VALUES ('Z');",
+        "CREATE VIEW a4 AS SELECT M.code, M.libelle FROM pm M JOIN pe E ON M.code = E.code FETCH FIRST 2 ROWS ONLY;",
+        "INSERT INTO a4 (code) VALUES ('Z');",
+        "CREATE TABLE A (x NUMBER, y VARCHAR2(5));",
+        "CREATE TABLE B (y VARCHAR2(5), x NUMBER);",
+        "CREATE TABLE D (u VARCHAR2(5), x NUMBER);",
+        "SELECT * FROM B JOIN D USING (x) UNION SELECT * FROM A JOIN D USING (x);",
+        "SELECT * FROM A, D UNION SELECT * FROM D, A;"
+      ]
     }
   ]
 }

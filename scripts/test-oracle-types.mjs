@@ -43,6 +43,11 @@ const CASES = [
   ["SELECT COUNT(*) FROM tn UNION SELECT s FROM tn", T],
   ["SELECT SYSDATE FROM dual UNION SELECT 'x' FROM dual", T],
   ["SELECT k, s FROM tn UNION ALL SELECT k FROM tn", C],
+  // * et t.* développés dans l'ordre des colonnes (TD3 Q15 : Etudiant UNION Professeur).
+  ["SELECT * FROM te UNION SELECT s, k FROM te", T],
+  ["SELECT t.* FROM te t UNION SELECT k, k FROM tj", T],
+  ["SELECT * FROM te UNION SELECT k, s FROM tn", [[1, "un"], [2, "2"]]],
+  ["SELECT * FROM tj UNION SELECT * FROM te", C],
   ["SELECT * FROM tn UNION SELECT * FROM te", C],
   ["SELECT k FROM tn UNION SELECT k FROM tn UNION SELECT k, s FROM tn", C],
   ["SELECT c FROM tn UNION SELECT s FROM tn", col("2", "abc", "un", "xyz")],
