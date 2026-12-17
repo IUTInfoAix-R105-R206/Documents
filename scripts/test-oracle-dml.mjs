@@ -83,8 +83,12 @@ const CASES = [
     { tc: [[2, 2]] }],
   ["INSERT ALL WHEN 1 = 0 THEN INTO tc VALUES (1, 1) ELSE INTO tc VALUES (3, 3) INTO tc VALUES (4, 4) SELECT * FROM dual",
     null, { tc: [[3, 3], [4, 4]] }],
-  // DEFAULT dans INSERT ALL : Oracle 23ai perd ou décale les valeurs suivantes ; non simulé.
-  ["INSERT ALL INTO tp (k, w) VALUES (k + 10, DEFAULT) SELECT k FROM tp", "non simulé : DEFAULT dans INSERT ALL", { tp: TP }],
+  // DEFAULT dans INSERT ALL : pour une colonne sans valeur par défaut, Oracle 23ai décale les
+  // valeurs suivantes ; non simulé.
+  ["INSERT ALL INTO tp (k, w) VALUES (k + 10, DEFAULT) SELECT k FROM tp", null, { tp: [...TP, [11, null, "ND"], [12, null, "ND"]] }],
+  ["INSERT ALL INTO tp (w, k) VALUES (DEFAULT, k + 10) SELECT k FROM tp WHERE k = 1", null, { tp: [...TP, [11, null, "ND"]] }],
+  ["INSERT ALL INTO tp (v, k) VALUES (DEFAULT, k + 10) SELECT k FROM tp", "non simulé : DEFAULT dans INSERT ALL", { tp: TP }],
+  ["UPDATE tp SET w = DEFAULT, v = DEFAULT WHERE k = 1", null, { tp: [[1, null, "ND"], TP[1]] }],
   // Acceptés par Oracle, hors programme : vue en ligne modifiée, MERGE.
   ["UPDATE (SELECT v FROM tp WHERE k = 1) SET v = 0", "non simulé : LMD sur une requête entre parenthèses", { tp: TP }],
   ["DELETE FROM (SELECT * FROM tp WHERE v > 15)", "non simulé : LMD sur une requête entre parenthèses", { tp: TP }],
