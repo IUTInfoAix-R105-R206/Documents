@@ -1495,35 +1495,55 @@ class Checker extends Rewriter {
   // a été créé entre guillemets en casse mixte ("Col" : col, COL et "COL" désignent un autre nom,
   // ORA-00942 ou ORA-00904 sous Oracle). Prudent : rien n'est refusé quand la requête définit
   // ce nom (alias, WITH) ou quand le schéma a une table, une vue ou une colonne qui le porte.
+  // Deux colonnes qui ne diffèrent que par la casse ("Nom" et NOM), visibles d'une même requête
+  // SELECT : SQLite, qui ignore la casse, les confond pour un nom non qualifié (ambiguïté, ou
+  // liaison à la mauvaise table dans une sous-requête corrélée) et dans une jointure naturelle.
+  // Portée de chaque requête : les tables de son FROM, et pour une sous-requête (pas une table
+  // dérivée ni un WITH) celles des requêtes qui l'englobent, ou la cible d'un UPDATE/DELETE.
   caseClash(mixed) {
     if (!this.schema) return null;
     const schema = this.schema();
     const exact = (x) => (this.known.has(`"${x}"`) ? x : x.toUpperCase());
     const tables = new Map(Object.keys(schema).map((x) => [exact(x), x]));
-    const used = new Set();
-    for (const rel of this.reading().relations) {
-      if (rel.table === null || rel.table === undefined) continue;
-      const [kind, text] = this.t[rel.table];
-      const name = kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text.toUpperCase();
-      if (tables.has(name)) used.add(tables.get(name));
-    }
-    // SQLite ne s'y trompe que pour un nom non qualifié de cette colonne (ambiguïté) ou une
-    // jointure naturelle ; t.col et m."Col" se lisent bien.
-    const natural = this.t.some((_, m) => this.isWord(m, "NATURAL"));
-    const bare = (upper) => this.t.some(([kind, text], m) => ["id", "qid"].includes(kind) &&
-      !(m > 0 && this.isOp(m - 1, ".")) && !this.isOp(m + 1, ".") &&
-      (kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text).toUpperCase() === upper);
-    const seen = new Map();
-    for (const table of used) {
-      for (const c of schema[table]) {
-        const name = exact(String(c));
-        const upper = name.toUpperCase();
-        const other = seen.get(upper);
-        if (other !== undefined && other !== name && mixed.has(upper) && (natural || bare(upper))) {
-          return `non simulé : deux colonnes dont les noms ne diffèrent que par la casse ("${other}" et ` +
-            `"${name}") dans les tables d'une même requête - renommez l'une d'elles ou passez par une vue`;
+    const nameAt = (m) => {
+      const [kind, text] = this.t[m];
+      return kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text.toUpperCase();
+    };
+    const q = this.reading();
+    const own = (sel) => sel.from.filter((r) => r.table !== null && r.schema === null)
+      .map((r) => tables.get(nameAt(r.table))).filter(Boolean);
+    const outside = q.relations.filter((r) => r.table !== null && r.table !== undefined && !q.selectOf(r.table))
+      .map((r) => tables.get(nameAt(r.table))).filter(Boolean);
+    const columns = (level) => level.flatMap((table) => schema[table].map((c) => exact(String(c))));
+    const clash = (a, b) => `non simulé : deux colonnes dont les noms ne diffèrent que par la casse ("${a}" et ` +
+      `"${b}") dans les tables d'une même requête - renommez l'une d'elles ou passez par une vue`;
+    for (const sel of q.selects) {
+      // Portées, de la plus proche à la plus lointaine.
+      const levels = [own(sel)];
+      for (let s = sel; q.blocks[q.blockOf(s.k)]?.kind === "sub";) {
+        const parent = q.selectOf(s.k);
+        if (!parent) { levels.push(outside); break; }
+        levels.push(own(parent));
+        s = parent;
+      }
+      const names = levels.map(columns);
+      for (let m = sel.k + 1; m < sel.end; m++) {
+        if (q.selectOf(m) !== sel) continue;
+        if (this.isWord(m, "NATURAL")) {
+          const near = names[0];
+          const a = near.find((x, i) => near.some((y, k) => k !== i && x !== y && x.toUpperCase() === y.toUpperCase() &&
+            mixed.has(x.toUpperCase())));
+          if (a) return clash(a, near.find((y) => y !== a && y.toUpperCase() === a.toUpperCase()));
+          continue;
         }
-        seen.set(upper, name);
+        if (!["id", "qid"].includes(this.t[m][0]) || this.isOp(m - 1, ".") || this.isOp(m + 1, ".")) continue;
+        const name = nameAt(m);
+        const upper = name.toUpperCase();
+        if (!mixed.has(upper) || !names.some((level) => level.includes(name))) continue;
+        // SQLite lit le nom dans la plus proche portée qui l'a à la casse près ; Oracle, à la casse exacte.
+        const level = names.find((cols) => cols.some((x) => x.toUpperCase() === upper));
+        const other = level.find((x) => x !== name && x.toUpperCase() === upper);
+        if (other !== undefined) return clash(other, name);
       }
     }
     return null;

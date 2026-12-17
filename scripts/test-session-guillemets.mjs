@@ -90,6 +90,14 @@ refused("colonnes Col et COL dans une même requête", 'SELECT col FROM "MiXeD",
 same("colonnes Col et COL qualifiées", 'SELECT t5.col, m."Col" FROM T5, "MiXeD" m', ["COL", "Col"]);
 refused("jointure naturelle sur Col et COL", 'SELECT * FROM "MiXeD" NATURAL JOIN T5', "non simulé");
 
+// Portée de chaque requête : sous-requête, UNION, table dérivée, WITH ne croisent pas "Col" et COL.
+same("sous-requête non corrélée", 'SELECT col FROM T5 WHERE b IN (SELECT b FROM "MiXeD")', ["COL"]);
+same("UNION", 'SELECT col FROM T5 UNION SELECT "Col" FROM "MiXeD"', ["COL"]);
+same("table dérivée qualifiée", 'SELECT x.col FROM (SELECT col FROM T5) x, "MiXeD"', ["COL"]);
+same("WITH inutilisé", 'WITH w AS (SELECT * FROM "MiXeD") SELECT col FROM T5', ["COL"]);
+same("sous-requête sur \"Col\"", 'SELECT col FROM T5 WHERE col IN (SELECT "Col" FROM "MiXeD")', ["COL"]);
+refused("sous-requête corrélée sur COL", 'SELECT b FROM T5 WHERE EXISTS (SELECT 1 FROM "MiXeD" WHERE col = 1)', "non simulé");
+
 // Les noms sans guillemets ne changent pas.
 same("nom sans guillemets", "SELECT * FROM t2", ["COL"], [[7]]);
 session.close();
