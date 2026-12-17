@@ -998,7 +998,7 @@
   "ORA-00904: \"x-y\": invalid identifier - entre guillemets doubles, un identifiant respecte la casse ; les chaînes s'écrivent entre apostrophes ('…')",
   null,
   "ORA-01788: CONNECT BY clause required in this query block - LEVEL n'existe que dans une requête hiérarchique : ajoutez CONNECT BY à ce bloc SELECT.",
-  "ORA-00937: not a single-group group function - « A » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
+  "ORA-00937: not a single-group group function - « X » n'est pas agrégé : ajoutez un GROUP BY sur cette colonne ou retirez-la du SELECT",
   null,
   null,
   null,

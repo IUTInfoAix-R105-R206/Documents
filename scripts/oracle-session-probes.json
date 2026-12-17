@@ -2304,6 +2304,52 @@
         "SELECT chef FROM e4 WHERE id = 1 GROUP BY chef WHERE 1 = 1;",
         "SELECT sal, COUNT(*) FROM e4 GROUP BY chef WHERE chef = 1;"
       ]
+    },
+    {
+      "name": "Colonne groupée d'une autre table, ORDER BY et fenêtres d'une requête qui regroupe",
+      "script": [
+        "CREATE TABLE pf6 (np NUMBER PRIMARY KEY, nom VARCHAR2(5));",
+        "CREATE TABLE vf6 (num NUMBER PRIMARY KEY, np NUMBER REFERENCES pf6, v VARCHAR2(5));",
+        "CREATE TABLE pa6 (np NUMBER PRIMARY KEY, nom VARCHAR2(5));",
+        "CREATE TABLE va6 (num NUMBER PRIMARY KEY, np NUMBER, v VARCHAR2(5));",
+        "INSERT INTO pf6 VALUES (1, 'A');",
+        "INSERT INTO pf6 VALUES (2, 'B');",
+        "INSERT INTO vf6 VALUES (10, 1, 'NICE');",
+        "INSERT INTO vf6 VALUES (11, 1, 'PARIS');",
+        "INSERT INTO vf6 VALUES (12, 2, 'NICE');",
+        "INSERT INTO pa6 SELECT * FROM pf6;",
+        "INSERT INTO va6 SELECT * FROM vf6;",
+        "SELECT v.np, COUNT(*) FROM pa6 p, va6 v WHERE p.np = v.np GROUP BY p.np;",
+        "SELECT v.np, COUNT(*) FROM pf6 p, vf6 v WHERE p.np = v.np GROUP BY p.np ORDER BY 1;",
+        "SELECT p.np, COUNT(*) FROM pf6 p, vf6 v WHERE p.np = v.np GROUP BY v.np ORDER BY 1;",
+        "SELECT p.np, COUNT(*) FROM pf6 p JOIN vf6 v ON p.np = v.np GROUP BY v.np;",
+        "SELECT v.np, nom FROM pf6 p, vf6 v WHERE p.np = v.np GROUP BY p.np, nom;",
+        "SELECT p.np, v FROM pf6 p, vf6 v WHERE p.np = v.np GROUP BY v.np, v ORDER BY 1, 2;",
+        "SELECT v.np, COUNT(nom) FROM pf6 p, vf6 v WHERE p.np = v.np GROUP BY p.np;",
+        "SELECT v.np, COUNT(*) FROM pf6 p, vf6 v WHERE p.np = v.np AND nom = 'A' GROUP BY p.np;",
+        "SELECT a.np, COUNT(*) FROM vf6 a JOIN vf6 b ON a.np = b.np GROUP BY b.np;",
+        "SELECT a.np + 1 FROM vf6 a JOIN vf6 b ON a.np = b.np GROUP BY b.np + 1;",
+        "SELECT a.np + 1 FROM vf6 a JOIN vf6 b ON a.np = b.np GROUP BY a.np + 1 ORDER BY 1;",
+        "SELECT nom, COUNT(*) n FROM pf6 JOIN vf6 USING (np) GROUP BY np, nom ORDER BY np;",
+        "SELECT p.nom, COUNT(v.num) n FROM pf6 p LEFT JOIN vf6 v ON p.np = v.np GROUP BY p.np, p.nom ORDER BY p.np;",
+        "SELECT p.nom, COUNT(*) FROM pf6 p LEFT JOIN vf6 v ON p.np = v.np GROUP BY p.np, p.nom ORDER BY v.np;",
+        "SELECT v, COUNT(*) FROM vf6 GROUP BY v ORDER BY num;",
+        "SELECT np, COUNT(*) FROM vf6 GROUP BY np ORDER BY 2 DESC, v;",
+        "SELECT np, COUNT(*) FROM vf6 GROUP BY np ORDER BY CASE WHEN v = 'NICE' THEN 0 ELSE 1 END;",
+        "SELECT np, COUNT(*) FROM vf6 GROUP BY np ORDER BY CASE np WHEN 2 THEN 0 ELSE 1 END;",
+        "SELECT v.np, COUNT(*) FROM vf6 v GROUP BY np ORDER BY v.np DESC NULLS LAST;",
+        "SELECT v AS x, COUNT(*) AS y FROM vf6 GROUP BY v ORDER BY x || y;",
+        "SELECT COUNT(*) FROM vf6 GROUP BY v ORDER BY MAX(num), v;",
+        "SELECT MAX(np) FROM vf6 ORDER BY v;",
+        "SELECT DISTINCT v FROM vf6 GROUP BY v, np ORDER BY np;",
+        "SELECT np, COUNT(*) FROM vf6 GROUP BY np UNION SELECT np, 1 FROM pf6 ORDER BY np;",
+        "SELECT np, RANK() OVER (ORDER BY COUNT(*) DESC) r FROM vf6 GROUP BY np ORDER BY r, np;",
+        "SELECT np, RANK() OVER (ORDER BY v DESC) r FROM vf6 GROUP BY np;",
+        "SELECT np, SUM(num) OVER () FROM vf6 GROUP BY np;",
+        "SELECT np, SUM(SUM(num)) OVER (ORDER BY np ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) s FROM vf6 GROUP BY np ORDER BY np;",
+        "SELECT MAX(np), ROW_NUMBER() OVER (ORDER BY v) FROM vf6;",
+        "SELECT MAX(np), RANK() OVER (ORDER BY COUNT(*)) r FROM vf6;"
+      ]
     }
   ]
 }
