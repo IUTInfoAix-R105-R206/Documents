@@ -983,15 +983,16 @@ export class Session {
         parent = referenced.some((k) => changed.includes(k));
       }
       if (parent) {
-        const children = table ? this.referencing(table).map(([t, c]) => `${t.key} (${c.cols.join(", ")})`) : [];
+        const children = table ? this.referencing(table).map(([t, c]) => `${t.name} (${this.colNames(t, c.cols)})`) : [];
         return "ORA-02292: integrity constraint violated - child record found - " +
           (children.length ? `des lignes de ${[...new Set(children)].join(" ou de ")} référencent` : "des lignes référencent") +
           " encore cette ligne : supprimez-les ou modifiez-les d'abord (ou déclarez la clé étrangère ON DELETE CASCADE).";
       }
-      const keys = table ? table.cons.filter((c) => c.type === "R").map((c) => `${c.cols.join(", ")} → ${c.ref}`) : [];
+      const refName = (c) => find(this.tables, c.ref)?.name ?? c.ref;
+      const keys = table ? table.cons.filter((c) => c.type === "R").map((c) => `${this.colNames(table, c.cols)} → ${refName(c)}`) : [];
       return "ORA-02291: integrity constraint violated - parent key not found - " +
         (keys.length === 1 ? `la valeur de la clé étrangère ${keys[0]} ne correspond à aucune ligne de ` +
-          `${table.cons.find((c) => c.type === "R").ref}`
+          `${refName(table.cons.find((c) => c.type === "R"))}`
           : keys.length ? `l'une des clés étrangères (${keys.join(" ; ")}) désigne une ligne absente`
             : "la clé étrangère désigne une ligne absente") +
         " : insérez d'abord la ligne référencée.";
@@ -1108,7 +1109,7 @@ export class Session {
     const failed = this.viewsRead(text).filter((v) => !v.undefined && this.compileError(v));
     for (const v of failed) v.invalid = v.undefined = true;
     if (failed.length) this.refreshDictionary();
-    if (broken.length === 1) return `ORA-04063: view "${broken[0].key}" has errors - ${this.whyInvalid(broken[0])}`;
+    if (broken.length === 1) return `ORA-04063: view "${broken[0].name}" has errors - ${this.whyInvalid(broken[0])}`;
     return "ORA-04063: view has errors - " + (m
       ? `une vue lue par la requête lit ${m[1].toUpperCase()}, qui n'existe plus : recréez-la ou supprimez la vue (DROP VIEW).`
       : "des vues lues par la requête ne sont plus valides : réparez leurs tables, ou recréez-les (CREATE OR REPLACE VIEW).");
@@ -1119,11 +1120,11 @@ export class Session {
     const read = this.relationsRead(view.text);
     const inner = this.views.find((v) => v !== view && read.has(v.name.toUpperCase()) && this.compileError(v));
     if (inner) {
-      return `elle lit la vue ${inner.key}, qui n'est plus valide : réparez ${inner.key}, ou supprimez ${view.key} (DROP VIEW).`;
+      return `elle lit la vue ${inner.name}, qui n'est plus valide : réparez ${inner.name}, ou supprimez ${view.name} (DROP VIEW).`;
     }
     const message = this.compileError(view) ?? "";
     let m = /no such table: (?:main\.|temp\.)?(\S+)/.exec(message);
-    if (m) return `elle lit ${m[1].replace(/^\[|\]$/g, "").toUpperCase()}, qui n'existe plus : recréez-la ou supprimez ${view.key} (DROP VIEW).`;
+    if (m) return `elle lit ${m[1].replace(/^\[|\]$/g, "").toUpperCase()}, qui n'existe plus : recréez-la ou supprimez ${view.name} (DROP VIEW).`;
     m = /no such column: (\S+)/.exec(message);
     if (m) {
       const col = m[1].split(".").pop().replace(/^\[|\]$/g, "").toUpperCase();
@@ -1163,7 +1164,7 @@ export class Session {
         if (!(e instanceof SessionError)) throw e;
         // Le panneau n'est pas une lecture de l'étudiant : il ne touche pas au dictionnaire.
         const error = kind === "view" && this.compileError(obj)
-          ? `ORA-04063: view "${obj.key}" has errors - ${this.whyInvalid(obj)}`
+          ? `ORA-04063: view "${obj.name}" has errors - ${this.whyInvalid(obj)}`
           : this.explain(e.message, `SELECT * FROM ${obj.name}`);
         return { ...info, count: 0, rows: [], error };
       }
@@ -1216,6 +1217,11 @@ export class Session {
 
   table(name) {
     return named(this.tables, name) ?? fail(this.noTable(name));
+  }
+
+  // Noms d'Oracle des colonnes (clés) d'une table, pour les messages.
+  colNames(table, keys) {
+    return keys.map((k) => find(table.cols, k)?.name ?? k).join(", ");
   }
 
   // Noms des colonnes d'une table ou d'une vue, pour développer * dans les en-têtes (oracleHeaders).

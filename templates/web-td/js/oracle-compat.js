@@ -1495,6 +1495,40 @@ class Checker extends Rewriter {
   // a été créé entre guillemets en casse mixte ("Col" : col, COL et "COL" désignent un autre nom,
   // ORA-00942 ou ORA-00904 sous Oracle). Prudent : rien n'est refusé quand la requête définit
   // ce nom (alias, WITH) ou quand le schéma a une table, une vue ou une colonne qui le porte.
+  caseClash(mixed) {
+    if (!this.schema) return null;
+    const schema = this.schema();
+    const exact = (x) => (this.known.has(`"${x}"`) ? x : x.toUpperCase());
+    const tables = new Map(Object.keys(schema).map((x) => [exact(x), x]));
+    const used = new Set();
+    for (const rel of this.reading().relations) {
+      if (rel.table === null || rel.table === undefined) continue;
+      const [kind, text] = this.t[rel.table];
+      const name = kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text.toUpperCase();
+      if (tables.has(name)) used.add(tables.get(name));
+    }
+    // SQLite ne s'y trompe que pour un nom non qualifié de cette colonne (ambiguïté) ou une
+    // jointure naturelle ; t.col et m."Col" se lisent bien.
+    const natural = this.t.some((_, m) => this.isWord(m, "NATURAL"));
+    const bare = (upper) => this.t.some(([kind, text], m) => ["id", "qid"].includes(kind) &&
+      !(m > 0 && this.isOp(m - 1, ".")) && !this.isOp(m + 1, ".") &&
+      (kind === "qid" && text.startsWith('"') ? text.slice(1, -1) : text).toUpperCase() === upper);
+    const seen = new Map();
+    for (const table of used) {
+      for (const c of schema[table]) {
+        const name = exact(String(c));
+        const upper = name.toUpperCase();
+        const other = seen.get(upper);
+        if (other !== undefined && other !== name && mixed.has(upper) && (natural || bare(upper))) {
+          return `non simulé : deux colonnes dont les noms ne diffèrent que par la casse ("${other}" et ` +
+            `"${name}") dans les tables d'une même requête - renommez l'une d'elles ou passez par une vue`;
+        }
+        seen.set(upper, name);
+      }
+    }
+    return null;
+  }
+
   caseOnlyNames() {
     if (!this.known?.size) return null;
     const mixed = new Map();
@@ -1509,6 +1543,10 @@ class Checker extends Rewriter {
       }
       return null;
     };
+    // Deux colonnes des relations de l'instruction dont les noms ne diffèrent que par la casse
+    // ("Nom" et NOM) : SQLite, qui ignore la casse, les confond (ambiguïté, jointure naturelle).
+    const clash = this.caseClash(mixed);
+    if (clash) return clash;
     const candidates = [];
     for (let m = 0; m < n; m++) {
       if (this.dropped.has(m) || this.isOp(m + 1, "(")) continue;
@@ -1553,7 +1591,11 @@ class Checker extends Rewriter {
       const hint = ` - ${mixed.get(name)} a été créé entre guillemets : ce nom s'écrit toujours entre ` +
         "guillemets doubles, avec la même casse";
       if (tables.has(m)) return `ORA-00942: table or view ${name} does not exist${hint}`;
-      if (this.isOp(m + 1, ".")) continue;   // qualificatif : table, vue ou alias
+      // Qualificatif (t.col) qui n'est ni un alias ni une relation : ORA-00904 "T"."COL".
+      if (this.isOp(m + 1, ".")) {
+        if (!["id", "qid"].includes(this.t[m + 2]?.[0]) || (m > 0 && this.isOp(m - 1, "."))) continue;
+        return `ORA-00904: "${name}"."${up(m + 2)}": invalid identifier${hint}`;
+      }
       return `ORA-00904: "${name}": invalid identifier${hint}`;
     }
     return null;

@@ -79,6 +79,17 @@ same("alias de la requête", 'SELECT "Col" AS col FROM "MiXeD" ORDER BY col', ["
 refused("table de même nom à la casse près", "CREATE TABLE Mixed (a NUMBER)", "non simulé");
 refused("colonnes de même nom à la casse près", 'CREATE TABLE T4 ("Col" NUMBER, col NUMBER)', "non simulé");
 
+// Qualificatif : la table s'écrit comme créée ; un alias, ou le nom exact, la désigne.
+refused("qualificatif sans guillemets", 'SELECT mixed.b FROM "MiXeD"', 'ORA-00904: "MIXED"."B"');
+same("qualificatif exact", 'SELECT "MiXeD".b FROM "MiXeD"', ["B"], [[2]]);
+same("qualificatif par l'alias", 'SELECT mixed.b FROM "MiXeD" mixed', ["B"], [[2]]);
+
+// Limite : SQLite confond deux colonnes de tables différentes qui ne diffèrent que par la casse.
+run("CREATE TABLE T5 (b NUMBER, col NUMBER)");
+refused("colonnes Col et COL dans une même requête", 'SELECT col FROM "MiXeD", T5', "non simulé");
+same("colonnes Col et COL qualifiées", 'SELECT t5.col, m."Col" FROM T5, "MiXeD" m', ["COL", "Col"]);
+refused("jointure naturelle sur Col et COL", 'SELECT * FROM "MiXeD" NATURAL JOIN T5', "non simulé");
+
 // Les noms sans guillemets ne changent pas.
 same("nom sans guillemets", "SELECT * FROM t2", ["COL"], [[7]]);
 session.close();
