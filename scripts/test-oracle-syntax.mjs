@@ -23,6 +23,43 @@ INSERT INTO fu VALUES (1, 5)`;
 
 // [nom, requête, code d'Oracle ou « ok »]
 const CASES = [
+  // SELECT DISTINCT … ORDER BY : ORA-01791 (sonde « À reprendre »).
+  ["do1", "SELECT DISTINCT g FROM ft ORDER BY v", "ORA-01791"],
+  ["do2", "SELECT DISTINCT UPPER(g) FROM ft ORDER BY g", "ORA-01791"],
+  ["do3", "SELECT DISTINCT g FROM ft ORDER BY k DESC", "ORA-01791"],
+  ["do4", "SELECT DISTINCT g, v FROM ft ORDER BY v + 1", "ok"],
+  ["do5", "SELECT DISTINCT g AS x FROM ft ORDER BY g", "ok"],
+  ["do6", "SELECT DISTINCT f.g FROM ft f ORDER BY g", "ok"],
+  ["do7", "SELECT DISTINCT UPPER(g) FROM ft ORDER BY UPPER(g)", "ok"],
+  ["do8", "SELECT DISTINCT * FROM ft ORDER BY v", "ok"],
+  ["do9", "SELECT DISTINCT g, COUNT(*) FROM ft GROUP BY g ORDER BY COUNT(*)", "ok"],
+  ["do10", "SELECT DISTINCT g FROM ft ORDER BY 1", "ok"],
+  ["do11", "SELECT DISTINCT g FROM ft UNION SELECT g FROM ft ORDER BY g", "ok"],
+  ["do12", "SELECT DISTINCT v+1 FROM ft ORDER BY v + 1", "ok"],
+  ["do13", "SELECT DISTINCT g||'x' FROM ft ORDER BY g||'x'", "ok"],
+  ["do14", "SELECT DISTINCT CASE WHEN v > 10 THEN 'a' ELSE 'b' END FROM ft ORDER BY CASE WHEN v > 10 THEN 'a' ELSE 'b' END", "ok"],
+  // Texte constant comparé à un nombre, sous-requête à gauche d'une liste, branches entre parenthèses.
+  ["ct1", "SELECT k FROM ft WHERE k = 'a' || 'b'", "ORA-01722"],
+  ["ct2", "SELECT k FROM ft WHERE k IN ('a' || 'b', 2)", "ORA-01722"],
+  ["ct3", "SELECT k FROM ft WHERE k = '1' || '2'", "ok"],
+  ["ct4", "SELECT k FROM ft WHERE (SELECT k, v FROM ft WHERE k = 1) = (k, v)", "ORA-00936"],
+  ["ct5", "SELECT k FROM ft WHERE (k, v) = (SELECT k, v FROM ft WHERE k = 1)", "ok"],
+  ["ct6", "(SELECT k FROM ft) UNION (SELECT g FROM ft)", "ORA-01790"],
+  ["ct7", "SELECT k FROM ft UNION ALL (SELECT g FROM ft)", "ORA-01790"],
+  ["ct8", "(SELECT k FROM ft) UNION (SELECT v FROM ft)", "ok"],
+  ["ct9", "SELECT g FROM ft WHERE k IN (SELECT k FROM ft) UNION SELECT g FROM ft", "ok"],
+  ["ct10", "SELECT g FROM ft WHERE k = (SELECT MAX(k) FROM ft) UNION ALL (SELECT g FROM ft)", "ok"],
+  ["ct11", "SELECT g FROM ft WHERE EXISTS (SELECT 1 FROM ft) MINUS SELECT g FROM ft", "ok"],
+  ["ct12", "SELECT * FROM ((SELECT k FROM ft) UNION (SELECT g FROM ft))", "ORA-01790"],
+  // Mots-clés de SQLite qu'Oracle admet comme noms ; ROWS, CURRENT réservés.
+  ["kw1", "SELECT k AS limit FROM ft", "ok"],
+  ["kw2", "SELECT k AS window FROM ft ORDER BY window DESC", "ok"],
+  ["kw3", "WITH limit AS (SELECT k FROM ft) SELECT * FROM limit", "ok"],
+  ["kw4", "SELECT range.k FROM ft range", "ok"],
+  ["kw5", "SELECT k AS returning, g escape FROM ft", "ok"],
+  ["kw6", "SELECT k AS rows FROM ft", "ORA-00923"],
+  ["kw7", "SELECT k current FROM ft", "ORA-00923"],
+  ["kw8", "SELECT k FROM ft LIMIT 2", "ORA-03047"],
   ["h1", "SELECT g FROM ft HAVING COUNT(*) > 0", "ORA-00937"],
   ["h2", "SELECT g FROM ft HAVING v = MAX(v)", "ORA-00979"],
   ["h3", "SELECT COUNT(*) FROM ft HAVING COUNT(*) > 0", "ok"],
@@ -168,11 +205,23 @@ for (const [sql, want] of ROWS) {
   ko++;
   console.log(`✗ ${sql}\n  obtenu : ${r.error ?? JSON.stringify(r.rows)}\n  attendu : ${JSON.stringify(want)}`);
 }
+// En-têtes (alias formés d'un mot-clé de SQLite, avec ou sans AS).
+const HEADERS = [
+  ["SELECT k limit FROM ft", ["LIMIT"]],
+  ["SELECT k first, g AS fetch FROM ft", ["FIRST", "FETCH"]],
+  ["SELECT k AS window FROM ft ORDER BY window", ["WINDOW"]],
+];
+for (const [sql, want] of HEADERS) {
+  const r = run(sql);
+  if (!r.error && JSON.stringify(r.cols) === JSON.stringify(want)) { ok++; continue; }
+  ko++;
+  console.log(`✗ ${sql}\n  obtenu : ${r.error ?? JSON.stringify(r.cols)}\n  attendu : ${JSON.stringify(want)}`);
+}
 for (const sql of ACCEPTED) {
   const refused = checkOracle(sql);
   if (refused === null) { ok++; continue; }
   ko++;
   console.log(`✗ refus à tort : ${sql.replace(/\s+/g, " ")}\n  ${refused}`);
 }
-console.log(`${ok}/${CASES.length + ROWS.length + ACCEPTED.length} OK - syntaxe et regroupement`);
+console.log(`${ok}/${CASES.length + ROWS.length + HEADERS.length + ACCEPTED.length} OK - syntaxe et regroupement`);
 process.exit(ko ? 1 : 0);

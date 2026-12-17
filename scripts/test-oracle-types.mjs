@@ -59,6 +59,11 @@ const CASES = [
   // Nombre et date : ORA-00932, l'expression citée est l'autre membre.
   ["SELECT k FROM tn WHERE k NOT IN (SELECT d FROM tn)", I('"TN"."D"', "DATE", "NUMBER")],
   ["SELECT k FROM te WHERE k IN (SELECT d FROM tn)", I('"TN"."D"', "DATE", "NUMBER")],
+  ["SELECT k FROM tn WHERE d > (SELECT COUNT(*) FROM tn)", I("(SELECT …)", "NUMBER", "DATE")],
+  ["SELECT k FROM tn WHERE k > (SELECT MAX(d) FROM tn)", I("(SELECT …)", "DATE", "NUMBER")],
+  ["SELECT k FROM tn WHERE (SELECT MAX(d) FROM tn) > k", I('"TN"."K"', "NUMBER", "DATE")],
+  ["SELECT k FROM tn WHERE d = (SELECT MAX(d) FROM tn)", [[2]]],
+  ["SELECT k FROM tn WHERE k > (SELECT MAX(d) FROM tn) - (SELECT MIN(d) FROM tn)", []],
   ["SELECT k FROM tn WHERE k = d", I('"TN"."D"', "DATE", "NUMBER")],
   ["SELECT k FROM tn WHERE d = k", I('"TN"."K"', "NUMBER", "DATE")],
   ["SELECT x.k FROM tn x WHERE x.k = x.d", I('"X"."D"', "DATE", "NUMBER")],
