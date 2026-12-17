@@ -41,7 +41,7 @@ import { checkJoins } from "./oracle-joins.js";
 import { checkNames } from "./oracle-names.js";
 import { checkSyntax } from "./oracle-syntax.js";
 import { checkTypes, FOREIGN, rewriteCommaJoins, rewriteNestedJoins, oraNumText } from "./oracle-types.js";
-import { emptyGrouping, flattenGrouping, rewriteGrouping } from "./oracle-grouping.js";
+import { emptyGrouping, flattenGrouping, rewriteGrouping, unwrapGroupBy } from "./oracle-grouping.js";
 
 // Catalogue des fonctions (oracle-functions.js), relu ici par les modules qui importent ce fichier.
 export { FUNCTIONS, AGGREGATES };
@@ -852,6 +852,7 @@ class Checker extends Rewriter {
   notColumn(m, b) {
     const [kind, text] = this.t[m];
     const up = text.toUpperCase();
+    if (up === "NULLS" && this.isWord(m + 1, "FIRST", "LAST")) return m + 2;
     if ((kind === "id" && (KEYWORDS.has(up) || CONSTANTS.has(up) || up === "CASE")) || this.isWord(m - 1, "AS")) return m + 1;
     if (["DATE", "TIMESTAMP"].includes(up) && m + 1 < b && this.t[m + 1][0] === "str") return m + 2;
     if (EXTRACT_FIELDS.includes(up) && this.isWord(m + 1, "FROM")) return m + 1;
@@ -2117,7 +2118,7 @@ export function checkOracle(sql, known = null, schema = null) {
   // ROLLUP, CUBE, GROUPING SETS : contrôlés sur la liste de leurs expressions (oracle-grouping.js).
   const empty = emptyGrouping(sql);
   if (empty) return empty;
-  const checker = new Checker(flattenGrouping(sql));
+  const checker = new Checker(flattenGrouping(unwrapGroupBy(sql)));
   checker.known = known instanceof Set ? known : null;
   checker.schema = typeof schema === "function" ? schema : null;
   return checker.runChecks();
@@ -2564,7 +2565,7 @@ export function rewriteOracleSyntax(sql) {
 
 export function translateOracle(sql) {
   return rewriteOracleSyntax(rewriteNestedAggregates(rewriteHierarchical(rewriteQuantifiers(
-    rewriteScalarSubqueries(rewriteQueryMembers(rewriteDropPrefixed(rewriteAnalytic(rewriteRecursive(rewriteGrouping(rewriteClauseOrder(rewriteCommaJoins(rewriteNestedJoins(quoteAliasWords(sql))))))))))))));
+    rewriteScalarSubqueries(rewriteQueryMembers(rewriteDropPrefixed(rewriteAnalytic(rewriteRecursive(rewriteGrouping(unwrapGroupBy(rewriteClauseOrder(rewriteCommaJoins(rewriteNestedJoins(quoteAliasWords(sql)))))))))))))));
 }
 
 // Alias de colonne ou de table et noms de WITH qu'Oracle admet mais qui sont des mots-clés de

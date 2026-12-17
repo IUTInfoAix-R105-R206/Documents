@@ -2348,7 +2348,17 @@
         "SELECT np, SUM(num) OVER () FROM vf6 GROUP BY np;",
         "SELECT np, SUM(SUM(num)) OVER (ORDER BY np ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) s FROM vf6 GROUP BY np ORDER BY np;",
         "SELECT MAX(np), ROW_NUMBER() OVER (ORDER BY v) FROM vf6;",
-        "SELECT MAX(np), RANK() OVER (ORDER BY COUNT(*)) r FROM vf6;"
+        "SELECT MAX(np), RANK() OVER (ORDER BY COUNT(*)) r FROM vf6;",
+        "SELECT np, ROW_NUMBER() OVER (ORDER BY np DESC NULLS LAST) rn FROM vf6 GROUP BY np ORDER BY 1;",
+        "SELECT np FROM vf6 GROUP BY np ORDER BY RANK() OVER (ORDER BY np DESC NULLS LAST);",
+        "SELECT np, RANK() OVER (ORDER BY v NULLS LAST) rn FROM vf6 GROUP BY np;",
+        "SELECT np, COUNT(*) FROM vf6 GROUP BY (np) ORDER BY np;",
+        "SELECT np, v, COUNT(*) FROM vf6 GROUP BY (np, v) ORDER BY np, v;",
+        "SELECT np, v, COUNT(*) FROM vf6 GROUP BY np, (v) ORDER BY np, v;",
+        "SELECT (np + 1) * 2, COUNT(*) FROM vf6 GROUP BY (np + 1) ORDER BY 1;",
+        "SELECT np, num, COUNT(*) FROM vf6 GROUP BY (np, v);",
+        "SELECT np, v, COUNT(*) FROM vf6 GROUP BY (np), ROLLUP(v) ORDER BY np, v;",
+        "SELECT MAX(COUNT(*)) FROM vf6 GROUP BY (np, v);"
       ]
     }
   ]
