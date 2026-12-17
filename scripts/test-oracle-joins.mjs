@@ -41,6 +41,14 @@ const CASES = [
   ["SELECT k FROM wt JOIN wt2 USING (k, g) WHERE wt.g = 'a'", U],
   ["SELECT wt.k FROM wt LEFT JOIN wt2 USING (k)", U],
   ["SELECT y FROM wt JOIN wt2 USING (k) JOIN wt3 USING (k) WHERE wt3.k = 1", U],
+  // USING : colonne absente d'un côté (le droit d'abord) ou double à gauche.
+  ["SELECT * FROM wt JOIN wt2 USING (zz)", 'ORA-00904: "WT2"."ZZ": invalid identifier'],
+  ["SELECT * FROM wt a JOIN wt2 b USING (k, v)", 'ORA-00904: "B"."V": invalid identifier'],
+  ["SELECT * FROM wt JOIN wt2 USING (x)", 'ORA-00904: "WT"."X": invalid identifier'],
+  ["SELECT * FROM wt JOIN wt2 USING (k) JOIN wt3 USING (x)", 'ORA-00904: "WT3"."X": invalid identifier'],
+  ["SELECT y FROM wt JOIN (SELECT x FROM wt2) d USING (k) JOIN wt3 USING (k)", "ORA-00904: "],
+  ["SELECT x FROM wt a JOIN wt2 b ON a.k = b.k JOIN wt3 USING (k)", "ORA-00918: K: column ambiguously specified - appears in WT and WT2"],
+  ["SELECT y FROM wt JOIN wt2 USING (k) JOIN wt3 USING (k)", col(7, 8)],
   // NATURAL : les colonnes communes aux deux tables.
   ["SELECT wt.k FROM wt NATURAL JOIN wt2", N],
   ["SELECT wt.g FROM wt NATURAL JOIN wt2", N],
