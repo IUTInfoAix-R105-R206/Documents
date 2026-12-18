@@ -243,7 +243,10 @@ export function rewriteDateOperands(sql, schema) {
   // Affectations : UPDATE … SET col = valeur ; INSERT INTO t [(cols)] VALUES (…).
   const columnType = (table, c) => types[table]?.[c] ?? null;
   // Valeur sans nombre possible : texte constant, NULL, DEFAULT.
-  const notNumber = (a, b) => constantText(r, a)?.end === b || (b === a + 1 && r.isWord(a, "NULL", "DEFAULT"));
+  // Un entier écrit tel quel l'est déjà comme Oracle, et ORA_NUM_IN, qui le recevrait en flottant,
+  // perdrait les chiffres au-delà de 2^53.
+  const integer = (a, b) => (b === a + 1 || (b === a + 2 && r.isOp(a, "-", "+"))) && /^\d{1,18}$/.test(t[b - 1][1]);
+  const notNumber = (a, b) => constantText(r, a)?.end === b || (b === a + 1 && r.isWord(a, "NULL", "DEFAULT")) || integer(a, b);
   const assign = (table, c, a, b, query = false) => {
     const kind = columnType(table, c);
     const text = constantText(r, a);
@@ -283,8 +286,13 @@ export function rewriteDateOperands(sql, schema) {
       }
       if (r.isWord(m, "SELECT")) {
         // INSERT … SELECT : chaque élément de la liste de la requête, dans l'ordre des colonnes.
+        // Opération ensembliste (UNION, MINUS…) : rien, Oracle compare les nombres avant de les
+        // écrire, et une branche enveloppée deviendrait du texte face aux nombres de l'autre.
+        const top = reading.blockOf(m);
         const sel = reading.selects.find((x) => x.k === m);
-        if (sel && !sel.items.some(([, e]) => r.isOp(e - 1, "*"))) {
+        const setOp = t.some((x, k) => k > m && k < st.end && r.isWord(k, "UNION", "INTERSECT", "EXCEPT", "MINUS")
+          && (reading.blockOf(k) === top || reading.blocks[reading.blockOf(k)]?.kind === "branch"));
+        if (sel && !setOp && !sel.items.some(([, e]) => r.isOp(e - 1, "*"))) {
           sel.items.forEach(([a, b], i) => { if (cols[i]) assign(table, cols[i], a, b, true); });
         }
         continue;

@@ -6041,7 +6041,14 @@
         "UPDATE nt SET v = id / 4 WHERE id = 8;",
         "UPDATE nt SET v = -id / 10, c = id * 0.5 WHERE id = 9;",
         "INSERT INTO nt (id, v, c) SELECT id + 100, id / 2, id / 4 FROM nt WHERE id < 3;",
-        "SELECT id, v, c FROM nt WHERE id > 7 ORDER BY id;"
+        "SELECT id, v, c FROM nt WHERE id > 7 ORDER BY id;",
+        "CREATE TABLE ns (n NUMBER);",
+        "INSERT INTO ns VALUES (0.5);",
+        "INSERT INTO ns VALUES (100);",
+        "INSERT INTO nt (id, v) VALUES (204, 123456789012345678);",
+        "INSERT INTO nt (id, v) VALUES (205, -9007199254740993);",
+        "UPDATE nt SET c = 123456 WHERE id = 204;",
+        "SELECT id, v, c FROM nt WHERE id >= 200 ORDER BY id, v;"
       ]
     }
   ]
