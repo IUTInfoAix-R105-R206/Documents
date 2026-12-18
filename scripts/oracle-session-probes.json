@@ -6199,7 +6199,9 @@
         "SELECT id, niv, LEVEL FROM vh START WITH niv = 1 CONNECT BY PRIOR id = id - 1 AND LEVEL < 3 ORDER BY id, LEVEL;",
         "CREATE VIEW vh2 AS SELECT id, nom, CONNECT_BY_ROOT nom r, CONNECT_BY_ROOT id ri, PRIOR id pi FROM ce START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
         "CREATE VIEW vh3 AS WITH c AS (SELECT * FROM vce) SELECT c.*, LEVEL niv FROM c START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
-        "SELECT * FROM vh3 ORDER BY id;"
+        "SELECT * FROM vh3 ORDER BY id;",
+        "SELECT ora__rid FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "SELECT id FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef ORDER BY rid;"
       ]
     }
   ]

@@ -2155,9 +2155,9 @@ export function checkOracle(sql, known = null, schema = null) {
 // ORDER SIBLINGS BY : rang de chaque ligne parmi ses frères (_kN), puis chemin des rangs depuis
 // la racine (_wN), clé du tri.
 // Vue, requête WITH ou table dérivée dans le FROM (sans rowid) : recopiée dans un WITH
-// matérialisé _sN_i qui numérote ses lignes (ora__rid, à la place du rowid) et garde le nom ou
+// matérialisé _sN_i qui numérote ses lignes ([ora-rid], nom qu'Oracle refuserait sans guillemets, à la place du rowid) et garde le nom ou
 // l'alias de la relation ; * et alias.* de la liste doivent alors avoir été développés colonne
-// par colonne (expandJoinStars), sinon ils montreraient ora__rid. Une vue n'est reconnue que
+// par colonne (expandJoinStars), sinon ils montreraient [ora-rid]. Une vue n'est reconnue que
 // par son nom (option views de translateOracle) : sans elle, son nom est lu comme une table.
 // Non simulé, laissé tel quel (message « non simulée » d'oracle-run.js) : table d'un autre
 // schéma, virgule dans le FROM, sous-requête dans CONNECT BY, CONNECT_BY_ISCYCLE.
@@ -2247,7 +2247,7 @@ class Hierarchy extends Checker {
     sources.forEach((x, i) => {
       if (!x.copy) return;
       const copy = `_s${n}_${i + 1}`;
-      copies.push(`${copy} AS MATERIALIZED (SELECT *, ROW_NUMBER() OVER () AS ora__rid FROM ${this.text(x.a, x.b)})`);
+      copies.push(`${copy} AS MATERIALIZED (SELECT *, ROW_NUMBER() OVER () AS [ora-rid] FROM ${this.text(x.a, x.b)})`);
       fromText += this.src.slice(cut, this.t[x.a][2]) + `${copy} ${x.name}`;
       let at = x.b;
       if (this.isWord(at, "AS")) at++;
@@ -2255,7 +2255,7 @@ class Hierarchy extends Checker {
       cut = this.t[at - 1][3];
     });
     fromText += this.src.slice(cut, this.t[from[1] - 1][3]);
-    const rid = (i) => `${names[i]}.${sources[i].copy ? "ora__rid" : "rowid"}`;
+    const rid = (i) => `${names[i]}.${sources[i].copy ? "[ora-rid]" : "rowid"}`;
     if (start) this.plain(...start);
     const h = `_h${n}`;
     // Valeurs portées : [clé, texte de l'expression(, séparateur)], numérotées à partir de 1.
@@ -2302,7 +2302,7 @@ class Hierarchy extends Checker {
     };
     // * de la liste : les colonnes de la table seule (celles de la hiérarchie sont internes).
     const list = this.replace(k + 1, pos.FROM, (m, b) => {
-      // alias.* d'une relation recopiée : il montrerait ora__rid.
+      // alias.* d'une relation recopiée : il montrerait [ora-rid].
       if (this.isOp(m, "*") && this.isOp(m - 1, ".") && sources.some((x) => x.copy && x.name === this.t[m - 2]?.[1])) {
         throw new NotSimulated();
       }
@@ -3133,7 +3133,7 @@ class Headers extends Checker {
   // * d'un SELECT dont le FROM a une jointure USING ou NATURAL, écrit colonne par colonne dans
   // l'ordre d'Oracle (SQLite laisse la colonne fusionnée à sa place dans la table de gauche).
   // Requête hiérarchique (CONNECT BY) : * et alias.* aussi, car sa traduction recopie une vue,
-  // une requête WITH ou une table dérivée avec une colonne de plus (ora__rid, Hierarchy).
+  // une requête WITH ou une table dérivée avec une colonne de plus ([ora-rid], Hierarchy).
   // Une liste qui n'est pas sûre reste *.
   expandStars() {
     for (const cte of this.reading().ctes) {
