@@ -929,7 +929,11 @@ export class Session {
       // ou un échange de deux clés est rejoué en deux temps (updateAtEnd, keysAtEnd).
       if (verb !== "UPDATE" || !unique(e) || p.t.some((_, m) => p.isWord(m, "RETURNING"))) throw e;
       const table = find(this.tables, target);
-      if (table) return this.updateAtEnd(table, statement, prepare, explain);
+      // Une sous-requête qui relit la table lirait la copie déjà modifiée : refus d'avant gardé.
+      if (table) {
+        if (this.readsTarget(p, table)) throw e;
+        return this.updateAtEnd(table, statement, prepare, explain);
+      }
       let through;
       try {
         through = find(this.views, target) ? this.viewDml(statement, form.sql, true) : undefined;
@@ -940,6 +944,13 @@ export class Session {
       if (through === undefined) throw e;
     }
     return null;
+  }
+
+  // La table modifiée est-elle nommée ailleurs que comme cible (sous-requête qui la relit) ?
+  readsTarget(p, table) {
+    const names = p.t.filter(([kind, text], m) => ["id", "qid"].includes(kind) && !p.isOp(m + 1, ".") &&
+      unquote(text).toUpperCase() === table.key);
+    return names.length > 1;
   }
 
   // UPDATE d'une table refusé par SQLite pour un doublon passager : l'instruction est rejouée sur
@@ -957,6 +968,7 @@ export class Session {
       const differs = (c) => `m.${c} IS NOT s.${c}`;
       this.sql(`CREATE TEMP TABLE ora__keys AS SELECT s.rowid AS ora__r, ${cols.map((c) => `s.${c} AS ${c}`).join(", ")}` +
         ` FROM temp.${name} s JOIN main.${name} m ON m.rowid = s.rowid WHERE ${cols.map(differs).join(" OR ")}`);
+      this.sql("CREATE INDEX temp.ora__keys_r ON ora__keys (ora__r)");
       const [, [flags]] = this.sql(`SELECT ${cols.map((c) => `COALESCE(MAX(${differs(c)}), 0)`).join(", ")}` +
         ` FROM temp.${name} s JOIN main.${name} m ON m.rowid = s.rowid`);
       this.sql(`DROP TABLE temp.${name}`);
@@ -974,7 +986,7 @@ export class Session {
   // Écrit les lignes (rows : requête de leurs rowid) d'un UPDATE dont les nouvelles valeurs ne
   // dépendent pas de la ligne en cours (update, SQLite), l'unicité contrôlée en fin d'instruction :
   // les colonnes de clé modifiées (changed) prennent d'abord une valeur provisoire, propre à la
-  // ligne, sans les contrôles des déclencheurs (ORA__CONTROLES) ; puis les nouvelles valeurs,
+  // ligne (un BLOB, qu'aucune clé ne peut valoir), sans les contrôles des déclencheurs (ORA__CONTROLES) ; puis les nouvelles valeurs,
   // contrôlées. Les deux écritures forment une seule instruction (déclencheur temporaire) : SQLite
   // y contrôle les clés étrangères à la fin, comme Oracle (ORA-02291, ORA-02292).
   keysAtEnd(table, changed, rows, explain, update) {
@@ -982,7 +994,7 @@ export class Session {
     const moved = [...new Set(table.cons.filter((c) => c.type === "P" || c.type === "U").flatMap((c) => c.cols))]
       .filter((k) => changed.includes(k));
     const provisional = moved.length ? `UPDATE ${name} SET ` +
-      `${moved.map((k) => `${quote(find(table.cols, k).name)} = 'ora__' || rowid`).join(", ")} WHERE rowid IN (${rows}); ` : "";
+      `${moved.map((k) => `${quote(find(table.cols, k).name)} = CAST('ora__' || rowid AS BLOB)`).join(", ")} WHERE rowid IN (${rows}); ` : "";
     this.sql("CREATE TEMP TABLE ora__go (x)");
     this.sql("CREATE TEMP TRIGGER ora__go AFTER INSERT ON ora__go BEGIN SELECT ORA__CONTROLES_SET(0); " +
       `${provisional}SELECT ORA__CONTROLES_SET(1); ${update}; END`);
@@ -993,7 +1005,11 @@ export class Session {
       fail(explain(e.message));
     } finally {
       this.controls = true;
-      this.sql("DROP TABLE temp.ora__go");
+      try {
+        this.sql("DROP TABLE temp.ora__go");
+      } catch {
+        // l'annulation de l'instruction (atomic) la retire
+      }
     }
   }
 
@@ -1273,6 +1289,7 @@ export class Session {
       try {
         source = this.translate(picks, null, schema);
         this.sql(`CREATE TEMP TABLE ora__upd AS ${source}`);
+        this.sql("CREATE INDEX temp.ora__upd_r ON ora__upd (ora__r)");
       } catch (e) {
         if (!(e instanceof SessionError) || e.interrupted) throw e;
         fail(this.explain(scalarMessage(e.message, statement), statement, verb, view.name));

@@ -5806,9 +5806,9 @@
         "UPDATE kgv SET id = id + 1;",
         "UPDATE kgv SET id = id + 1 WHERE id < 3;",
         "SELECT id FROM kg ORDER BY id;",
-        "BEGIN UPDATE kg SET id = id + 1; UPDATE kg SET id = id - 1; END;",
+        "BEGIN UPDATE kg SET id = id + 1; UPDATE kg SET id = id - 1; END;\n/",
         "SELECT id FROM kg ORDER BY id;",
-        "BEGIN UPDATE kg SET id = id + 1; UPDATE kg SET id = 1; END;",
+        "BEGIN UPDATE kg SET id = id + 1; UPDATE kg SET id = 1; END;\n/",
         "SELECT id FROM kg ORDER BY id;",
         "CREATE TABLE kh (id NUMBER PRIMARY KEY REFERENCES kg(id));",
         "INSERT INTO kh VALUES (1);",
@@ -5828,7 +5828,23 @@
         "ROLLBACK TO s1;",
         "SELECT id FROM kg ORDER BY id;",
         "COMMIT;",
-        "SELECT id FROM kg ORDER BY id;"
+        "SELECT id FROM kg ORDER BY id;",
+        "CREATE TABLE kr (id NUMBER PRIMARY KEY, n NUMBER CHECK (n < 10));",
+        "INSERT INTO kr VALUES (1, 1);",
+        "INSERT INTO kr VALUES (2, 2);",
+        "INSERT INTO kr VALUES (3, 9);",
+        "CREATE TABLE ks (pid NUMBER REFERENCES kr(id));",
+        "INSERT INTO ks VALUES (1);",
+        "UPDATE kr SET id = 3 - id WHERE id < 3;",
+        "SELECT id, n FROM kr ORDER BY id;",
+        "UPDATE kr SET id = 1, n = n + 1;",
+        "UPDATE kr SET n = n + 1, id = 5 WHERE id >= 2;",
+        "CREATE TABLE kt (k VARCHAR2(10) PRIMARY KEY, v NUMBER);",
+        "INSERT INTO kt VALUES ('x', 1);",
+        "INSERT INTO kt VALUES ('ora__1', 2);",
+        "UPDATE kt SET k = CASE WHEN k = 'x' THEN 'ora__1' ELSE 'x' END;",
+        "SELECT k, v FROM kt ORDER BY v;",
+        "COMMIT;"
       ]
     }
   ]
