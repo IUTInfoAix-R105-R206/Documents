@@ -6164,6 +6164,45 @@
         "select nvl(to_char(k), '-') || s from qa1 order by k;",
         "rollback;"
       ]
+    },
+    {
+      "name": "CONNECT BY sur une vue, un WITH ou une table dérivée",
+      "script": [
+        "CREATE TABLE ce (id NUMBER PRIMARY KEY, chef NUMBER, nom VARCHAR2(10));",
+        "INSERT INTO ce VALUES (1, NULL, 'A');",
+        "INSERT INTO ce VALUES (2, 1, 'B');",
+        "INSERT INTO ce VALUES (3, 1, 'C');",
+        "INSERT INTO ce VALUES (4, 2, 'D');",
+        "INSERT INTO ce VALUES (5, NULL, 'E');",
+        "INSERT INTO ce VALUES (6, 5, 'F');",
+        "INSERT INTO ce VALUES (7, 2, 'A');",
+        "CREATE VIEW vce AS SELECT id, chef, nom FROM ce WHERE id <> 3;",
+        "SELECT id, nom, LEVEL FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef ORDER SIBLINGS BY nom;",
+        "SELECT * FROM vce START WITH id = 1 CONNECT BY PRIOR id = chef;",
+        "SELECT vce.*, LEVEL FROM vce START WITH id = 1 CONNECT BY PRIOR id = chef;",
+        "SELECT v.nom, LEVEL FROM vce v WHERE v.nom <> 'D' START WITH v.chef IS NULL CONNECT BY PRIOR v.id = v.chef;",
+        "WITH c AS (SELECT id, chef, LOWER(nom) n FROM ce) SELECT n, LEVEL, SYS_CONNECT_BY_PATH(n, '/') p FROM c START WITH chef IS NULL CONNECT BY PRIOR id = chef ORDER BY p;",
+        "WITH c AS (SELECT * FROM ce) SELECT c.*, LEVEL FROM c START WITH id = 5 CONNECT BY PRIOR id = chef;",
+        "WITH c AS (SELECT * FROM ce) SELECT * FROM c START WITH id = 2 CONNECT BY PRIOR id = chef;",
+        "SELECT d.id, CONNECT_BY_ROOT d.nom r, CONNECT_BY_ISLEAF f FROM (SELECT * FROM ce WHERE nom <> 'F') d START WITH d.chef IS NULL CONNECT BY PRIOR d.id = d.chef ORDER BY 1;",
+        "SELECT * FROM (SELECT id, chef FROM ce) START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "SELECT v.id, e.nom, LEVEL FROM vce v JOIN ce e ON e.id = v.id START WITH v.chef IS NULL CONNECT BY PRIOR v.id = v.chef ORDER BY 1;",
+        "SELECT COUNT(*) FROM (WITH c AS (SELECT * FROM ce) SELECT id FROM c START WITH chef IS NULL CONNECT BY PRIOR id = chef);",
+        "SELECT id, (SELECT COUNT(*) FROM vce x WHERE x.chef = vce.id) n FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "CREATE VIEW vdup AS SELECT id, chef FROM ce UNION ALL SELECT id, chef FROM ce WHERE id = 2;",
+        "SELECT id, LEVEL FROM vdup START WITH chef IS NULL CONNECT BY PRIOR id = chef ORDER BY id, LEVEL;",
+        "CREATE VIEW vcy AS SELECT id, CASE WHEN id = 1 THEN 4 ELSE chef END chef FROM ce;",
+        "SELECT id, LEVEL FROM vcy START WITH id = 1 CONNECT BY PRIOR id = chef;",
+        "SELECT id, LEVEL, CONNECT_BY_ISLEAF FROM vcy START WITH id = 1 CONNECT BY NOCYCLE PRIOR id = chef;",
+        "CREATE VIEW vh AS SELECT id, LEVEL niv FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "SELECT * FROM vh ORDER BY id;",
+        "SELECT id, niv, LEVEL FROM vh START WITH niv = 1 CONNECT BY PRIOR id = id - 1 AND LEVEL < 3 ORDER BY id, LEVEL;",
+        "CREATE VIEW vh2 AS SELECT id, nom, CONNECT_BY_ROOT nom r, CONNECT_BY_ROOT id ri, PRIOR id pi FROM ce START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "CREATE VIEW vh3 AS WITH c AS (SELECT * FROM vce) SELECT c.*, LEVEL niv FROM c START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "SELECT * FROM vh3 ORDER BY id;",
+        "SELECT ora__rid FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef;",
+        "SELECT id FROM vce START WITH chef IS NULL CONNECT BY PRIOR id = chef ORDER BY rid;"
+      ]
     }
   ]
 }
