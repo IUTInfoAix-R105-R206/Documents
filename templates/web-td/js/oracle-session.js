@@ -929,12 +929,20 @@ export class Session {
     // UPDATE dont une sous-requête relit la table modifiée : Oracle lui donne l'état d'avant
     // l'instruction, SQLite les lignes déjà modifiées. Des copies figées (TEMP, mêmes noms) de la
     // table et des vues qui la lisent les masquent pour ces sous-requêtes ; l'UPDATE vise main.<cible>.
+    // Copies créées après les contrôles stricts (dans prepare), retirées après l'instruction.
     const frozen = this.frozenTable(form.sql);
-    const attempt = () => this.asOracle(statement, prepare, explain,
-      frozen ? (sql) => this.retarget(sql, (name) => `main.${name}`) : null);
+    let made = null;
+    const attempt = () => {
+      try {
+        this.asOracle(statement, frozen ? () => { const sql = prepare(); made = this.freeze(frozen); return sql; } : prepare,
+          explain, frozen ? (sql) => this.retarget(sql, (name) => `main.${name}`) : null);
+      } finally {
+        if (made) this.thaw(made);
+        made = null;
+      }
+    };
     try {
-      if (!frozen) attempt();
-      else this.atomic(() => this.frozen(frozen, attempt));
+      attempt();
     } catch (e) {
       // SQLite contrôle l'unicité ligne à ligne, Oracle en fin d'instruction : « SET id = id + 1 »
       // ou un échange de deux clés est rejoué en deux temps (updateAtEnd, keysAtEnd).
@@ -987,29 +995,33 @@ export class Session {
   }
 
   // Copies figées d'une table et des vues qui la lisent (frozenTable), dans le schéma TEMP sous
-  // leurs noms : elles les masquent ; work() s'exécute, puis elles sont retirées.
-  frozen({ table, views }, work) {
+  // leurs noms : elles les masquent. Rend ce qu'il faudra retirer (thaw).
+  freeze({ table, views }) {
+    const made = { table, views: [] };
     this.copyTable(table);
-    const made = [];
-    try {
-      for (const v of views) {
-        const [, rows] = this.sql(`SELECT sql FROM main.sqlite_master WHERE type = 'view' AND lower(name) = lower('${v.name.replace(/'/g, "''")}')`);
-        if (!rows.length) continue;
-        this.sql(String(rows[0][0]).replace(/^CREATE\s+VIEW/i, "CREATE TEMP VIEW"));
-        made.push(v);
-      }
-      return work();
-    } finally {
-      for (const v of made.reverse()) this.sql(`DROP VIEW IF EXISTS temp.${quote(v.name)}`);
-      this.sql(`DROP TABLE IF EXISTS temp.${quote(table.name)}`);
+    for (const v of views) {
+      const [, rows] = this.sql(`SELECT sql FROM main.sqlite_master WHERE type = 'view' AND lower(name) = lower('${v.name.replace(/'/g, "''")}')`);
+      if (!rows.length) continue;
+      this.sql(String(rows[0][0]).replace(/^CREATE\s+VIEW/i, "CREATE TEMP VIEW"));
+      made.views.push(v);
     }
+    return made;
   }
 
-  // Copie TEMP d'une table, sans contraintes ni déclencheurs, rowid compris (name : son nom).
+  thaw({ table, views }) {
+    for (const v of [...views].reverse()) this.sql(`DROP VIEW IF EXISTS temp.${quote(v.name)}`);
+    this.sql(`DROP TABLE IF EXISTS temp.${quote(table.name)}`);
+  }
+
+  // Copie TEMP d'une table, sans contraintes ni déclencheurs, rowid compris (name : son nom) ;
+  // ses clés primaire et UNIQUE deviennent des index simples (sous-requêtes par la clé).
   copyTable(table, name = table.name) {
     const cols = table.cols.map((c) => quote(c.name)).join(", ");
     this.sql(this.tableSql({ ...table, cons: [] }, name).replace(/^CREATE TABLE/, "CREATE TEMP TABLE"));
     this.sql(`INSERT INTO temp.${quote(name)} (rowid, ${cols}) SELECT rowid, ${cols} FROM main.${quote(table.name)}`);
+    table.cons.filter((c) => c.type === "P" || c.type === "U").forEach((c, i) => {
+      this.sql(`CREATE INDEX temp.${quote(`ora__i${i}_${name}`)} ON ${quote(name)} (${c.cols.map(quote).join(", ")})`);
+    });
   }
 
   // UPDATE traduit (sql) dont la table cible devient name(texte de la cible) ; sans alias, la
@@ -1054,7 +1066,6 @@ export class Session {
     });
     return null;
   }
-
 
   // Écrit les lignes (rows : requête de leurs rowid) d'un UPDATE dont les nouvelles valeurs ne
   // dépendent pas de la ligne en cours (update, SQLite), l'unicité contrôlée en fin d'instruction :
