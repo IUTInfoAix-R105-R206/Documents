@@ -2778,7 +2778,7 @@ export class Session {
   // CHAR de sa taille en octets ; SYSDATE, TO_DATE, date ± nombre : DATE ; COUNT, SUM, AVG,
   // calcul sur des nombres : NUMBER ; MAX, MIN, UPPER, LOWER : le type de leur argument ; NVL,
   // COALESCE sur des textes : VARCHAR2 de la plus grande taille (NULL ignoré) ; a || b : CHAR
-  // si tout est CHAR, sinon VARCHAR2, de la somme des tailles. NULL seul : ORA-01723. Une
+  // si tout est CHAR, sinon VARCHAR2, de la somme des tailles ('' : CHAR(0) ; NULL : rien, mais VARCHAR2). NULL seul : ORA-01723. Une
   // fonction ne garde pas le NOT NULL. Autre chose : null (non simulé).
   columnType(p, item, sources) {
     const plain = (spec) => ({ type: spec.type, size: spec.size ?? null, precision: spec.precision ?? null,
@@ -2794,6 +2794,23 @@ export class Session {
       ["CHAR", "VARCHAR2"].includes(t.type);
     const NUMBER = { type: "NUMBER", size: null, precision: null, scale: null };
     const DATE = { type: "DATE", size: null, precision: null, scale: null };
+    // NULL (entre parenthèses ou non), opérande d'une concaténation.
+    const nullWord = (x, y) => {
+      while (y - x >= 2 && p.isOp(x, "(") && p.matchParen(x, y) === y - 1) { x++; y--; }
+      return y - x === 1 && p.isWord(x, "NULL");
+    };
+    // a || b, CONCAT(a, b) : CHAR si tout est CHAR, sinon VARCHAR2, de la somme des tailles ('' est
+    // un CHAR(0)) ; NULL n'ajoute rien mais rend le résultat VARCHAR2 (s || '' reste CHAR(3),
+    // s || NULL est VARCHAR2(3), relevé sous Oracle) ; que des NULL : ORA-01723.
+    const concatenation = (parts, limit = Infinity) => {
+      const kept = parts.filter(([u, v]) => !nullWord(u, v));
+      if (!kept.length) fail("ORA-01723: zero-length columns are not allowed");
+      const types = kept.map(([u, v]) => infer(u, v));
+      if (!types.every(isText)) return null;
+      const size = Math.min(types.reduce((n, t) => n + t.size, 0), limit);
+      const char = kept.length === parts.length && types.every((t) => t.type === "CHAR");
+      return { type: char ? "CHAR" : "VARCHAR2", size, precision: null, scale: null };
+    };
     const infer = (x, y) => {
       while (y - x >= 2 && p.isOp(x, "(") && p.matchParen(x, y) === y - 1) { x++; y--; }
       if (x >= y) return null;
@@ -2808,12 +2825,7 @@ export class Session {
         if (m === y || (depth === 0 && p.isOp(m, "||"))) { parts.push([from, m]); from = m + 1; continue; }
         depth += (p.isOp(m, "(") ? 1 : 0) - (p.isOp(m, ")") ? 1 : 0);
       }
-      if (parts.length > 1) {
-        const types = parts.map(([u, v]) => infer(u, v));
-        if (!types.every(isText)) return null;
-        const size = types.reduce((n, t) => n + t.size, 0);
-        return { type: types.every((t) => t.type === "CHAR") ? "CHAR" : "VARCHAR2", size, precision: null, scale: null };
-      }
+      if (parts.length > 1) return concatenation(parts);
       // calcul : + - * / au premier niveau (hors signe en tête)
       const operands = [];
       const ops = [];
@@ -2841,7 +2853,7 @@ export class Session {
         if (kind === "num") return NUMBER;
         if (kind === "str") {
           const length = new TextEncoder().encode(text.slice(1, -1).replace(/''/g, "'")).length;
-          if (!length) fail("ORA-01723: zero-length columns are not allowed");
+          // '' : CHAR(0), refusé (ORA-01723) seulement comme colonne d'une table (createTableAs).
           return { type: "CHAR", size: length, precision: null, scale: null };
         }
         if (p.isWord(x, "NULL")) fail("ORA-01723: zero-length columns are not allowed");
@@ -2957,12 +2969,7 @@ export class Session {
       }
       if (fn === "REPLACE" && args.length === 2) { const t = text1(); return t ? varchar(t.size) : null; }
       if (fn === "TO_CHAR" && args.length === 1) return family(infer(...args[0]) ?? {}) === "number" ? varchar(40) : null;
-      if (fn === "CONCAT" && args.length === 2) {
-        const types = args.map(([u, v]) => infer(u, v));
-        if (!types.every(isText)) return null;
-        const size = Math.min(types[0].size + types[1].size, 4000);
-        return { type: types.every((t) => t.type === "CHAR") ? "CHAR" : "VARCHAR2", size, precision: null, scale: null };
-      }
+      if (fn === "CONCAT" && args.length === 2) return concatenation(args, 4000);
       if (fn === "DECODE" && args.length >= 3) {
         const ranges = args.slice(1).filter((_, i, all) => i % 2 === 1 || i === all.length - 1);
         return results(ranges, false);

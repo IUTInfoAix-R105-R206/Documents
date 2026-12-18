@@ -6532,6 +6532,36 @@
         "drop table \"1\" purge;",
         "drop table \"s t\" purge;"
       ]
+    },
+    {
+      "name": "CREATE TABLE … AS SELECT : '' et NULL dans une concaténation (|| et CONCAT)",
+      "script": [
+        "create table cc1 (k number(4) not null, s char(3) not null, v varchar2(5) not null);",
+        "insert into cc1 values (1, 'x', 'ab');",
+        "create table cc2 as select v || '' a, '' || v b, v || null c, s || '' e, concat(v, '') f, concat('', s) g, v || '' || s h, ('' || v) i from cc1;",
+        "select * from cc2;",
+        "create table cc4 as select s || null a, concat(s, null) b, null || s c, s || '' || null d from cc1;",
+        "select column_name, data_type, data_length from user_tab_columns where table_name = 'CC4' order by column_id;",
+        "drop table cc4 purge;",
+        "create table cc5 as select nvl('', 'x') a, s || upper('') b, '' || 'abc' c, cast(null as varchar2(4)) || '' d, concat(s, concat(v, '')) e, s || ((null)) f from cc1;",
+        "select column_name, data_type, data_length from user_tab_columns where table_name = 'CC5' order by column_id;",
+        "select * from cc5;",
+        "drop table cc5 purge;",
+        "create view cv0 as select '' || null a, '' b from cc1;",
+        "select column_name, data_type, data_length from user_tab_columns where table_name = 'CV0' order by column_id;",
+        "drop view cv0;",
+        "create table cc6 as select upper('') x from cc1;",
+        "create table cc6 as select '' x from cc1;",
+        "select column_name, data_type, data_length, nullable from user_tab_columns where table_name = 'CC2' order by column_id;",
+        "create view cv as select v || '' a, s || null e from cc1;",
+        "select column_name, data_type, data_length from user_tab_columns where table_name = 'CV' order by column_id;",
+        "create table cc3 as select concat('', '') x from cc1;",
+        "create table cc3 as select '' || null x from cc1;",
+        "create table cc3 as select ('') || ('') x from cc1;",
+        "drop view cv;",
+        "drop table cc2 purge;",
+        "drop table cc1 purge;"
+      ]
     }
   ]
 }

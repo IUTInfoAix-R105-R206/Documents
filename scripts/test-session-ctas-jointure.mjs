@@ -48,6 +48,18 @@ typed("SELECT k, d, z FROM c1 JOIN c3 USING (k)", ["A NUMBER 22 8 0 N", "B DATE 
 typed("SELECT c1.d, c2.y, k FROM c1 JOIN c2 USING (k)", ["D DATE 7 N", "Y NUMBER 22 5 1 N", "K NUMBER 22 6 0 N"]);
 typed("SELECT k, z FROM c1 LEFT JOIN c2 USING (k) LEFT JOIN c3 USING (k)", ["K NUMBER 22 4 0 N", "Z CHAR 5 Y"]);
 typed("SELECT NVL(k, 0) n, k FROM c1 FULL JOIN c2 USING (k)", ["N NUMBER 22 Y", "K NUMBER 22 Y"]);
+// '' et NULL dans || ou CONCAT : ignorés (taille et CHAR des autres opérandes) ; seuls : ORA-01723 (relevé sous Oracle).
+typed("SELECT v || '' a, '' || v b, v || NULL c, s || '' e, CONCAT(v, '') f, CONCAT('', s) g, v || '' || s h, ('' || v) i FROM c1",
+  ["A VARCHAR2 5 Y", "B VARCHAR2 5 Y", "C VARCHAR2 5 Y", "E CHAR 3 Y", "F VARCHAR2 5 Y", "G CHAR 3 Y", "H VARCHAR2 8 Y", "I VARCHAR2 5 Y"]);
+// NULL, lui, rend la concaténation VARCHAR2 (s || '' reste CHAR).
+typed("SELECT s || NULL a, CONCAT(s, NULL) b, NULL || s c, s || '' || NULL d FROM c1",
+  ["A VARCHAR2 3 Y", "B VARCHAR2 3 Y", "C VARCHAR2 3 Y", "D VARCHAR2 3 Y"]);
+// '' : CHAR de taille 0 pour une fonction aussi (relevé sous Oracle).
+typed("SELECT NVL('', 'x') a, s || UPPER('') b, '' || 'abc' c, CAST(NULL AS VARCHAR2(4)) || '' d FROM c1",
+  ["A VARCHAR2 1 Y", "B CHAR 3 Y", "C CHAR 3 Y", "D VARCHAR2 4 Y"]);
+for (const empty of ["CONCAT('', '')", "'' || NULL", "('') || ('')", "UPPER('')"]) {
+  same(`CTAS ${empty}`, (session.execute(`CREATE TABLE nu AS SELECT ${empty} x FROM c1`).error ?? "").slice(0, 9), "ORA-01723");
+}
 // Nom en double : refusé comme Oracle ; valeurs recopiées dans l'ordre d'Oracle.
 same("S en double", (session.execute("CREATE TABLE nt AS SELECT * FROM c2 JOIN c1 USING (v, k)").error ?? "").slice(0, 9), "ORA-00957");
 done("CREATE TABLE nt AS SELECT * FROM c2 JOIN c1 USING (v, k, s)");
