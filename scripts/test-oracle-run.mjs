@@ -163,16 +163,18 @@ function fresh() {
   db.close();
 }
 
-// Requête hiérarchique : « non simulée » seulement si la traduction l'a laissée (ou sur une vue,
-// sans rowid) ; traduite, son erreur est expliquée comme les autres.
+// Requête hiérarchique : « non simulée » seulement si la traduction l'a laissée ; traduite, son
+// erreur est expliquée comme les autres.
 {
   const db = fresh();
   db.run("CREATE TABLE A (n INTEGER, p INTEGER); INSERT INTO A VALUES (1, NULL), (2, 1), (3, 2); CREATE VIEW V AS SELECT * FROM A");
   const NOT = /n'est pas simulée/;
   const leaf = runOracle(db, "SELECT n FROM A WHERE CONNECT_BY_ISLEAF = 1 START WITH p IS NULL CONNECT BY PRIOR n = p");
   check(JSON.stringify(leaf.rows) === "[[3]]", `CONNECT_BY_ISLEAF : ${JSON.stringify(leaf.rows ?? leaf.error)}`);
-  for (const sql of ["SELECT n FROM V START WITH p IS NULL CONNECT BY PRIOR n = p",
-    "SELECT n FROM A, T START WITH p IS NULL CONNECT BY PRIOR n = p",
+  // Sur une vue : recopiée et numérotée (Hierarchy), comme Oracle.
+  const view = runOracle(db, "SELECT n FROM V START WITH p IS NULL CONNECT BY PRIOR n = p");
+  check(JSON.stringify(view.rows) === "[[1],[2],[3]]", `CONNECT BY sur une vue : ${JSON.stringify(view.rows ?? view.error)}`);
+  for (const sql of ["SELECT n FROM A, T START WITH p IS NULL CONNECT BY PRIOR n = p",
     "SELECT n FROM A START WITH p IS NULL CONNECT BY PRIOR n = p AND p IN (SELECT n FROM A)"]) {
     const r = runOracle(db, sql);
     check(NOT.test(r.error ?? ""), `forme non simulée : ${sql} → ${r.error ?? JSON.stringify(r.rows)}`);
