@@ -239,8 +239,14 @@ export class Parser extends Rewriter {
       fail(`ORA-03050: invalid identifier: "${text.toUpperCase()}" is a reserved word${hint}`);
     }
     if (kind === "qid") {
+      // Entre guillemets, Oracle admet tout caractère (espace, tiret, chiffre en tête) sauf le
+      // guillemet lui-même ; le nom vide est refusé.
+      if (!text.endsWith('"') || text.length < 2) fail(error);
       text = text.slice(1, -1);
-      if (!IDENT_RE.test(text)) fail(error);
+      if (text === "") fail("ORA-01741: illegal zero-length identifier");
+      if (text.includes('"')) fail('ORA-25716: The identifier contains a double quotation mark (") character');
+      // SQLite écrit les noms entre crochets ([d e]) : un crochet fermant ne s'y écrit pas.
+      if (text.includes("]")) fail(`${NOT_SIMULATED}nom entre guillemets contenant le caractère ]`);
     }
     // Écriture du nom dans le texte (pour SQLite, donc le panneau du schéma et la complétion) ;
     // le nom rendu est celui d'Oracle : sans guillemets, en majuscules.
@@ -651,8 +657,10 @@ export class Session {
 
   dispatch(statement) {
     if (COMMAND_START.test(statement)) {
-      const m = /^DESC(?:RIBE)?\s+(\S+?)\s*;?$/i.exec(statement);
+      // Nom entre guillemets : espaces admises ("d e") ; guillemet non fermé : SP2-0312.
+      const m = /^DESC(?:RIBE)?\s+("[^"]+"|[^\s"]+?)\s*;?$/i.exec(statement);
       if (m) return this.describe(m[1].startsWith('"') ? unquote(m[1]) : m[1].toUpperCase());
+      if (/^DESC(?:RIBE)?\s+"[^"]*$/i.test(statement)) fail('SP2-0312: missing terminating quote (").');
       if (/^DESC/i.test(statement)) fail("SP2-0565: Illegal identifier.");
       // START fichier : lance un fichier de commandes, absent de la page (START TRANSACTION
       // n'existe pas sous Oracle : une transaction commence avec le premier LMD).
@@ -2591,11 +2599,9 @@ export class Session {
         colName = named[i].name();
         spelling = named[i].spelling;
       } else if (item?.alias) {
-        // La session range les noms en majuscules (#518 n° 11) : un alias "Nom" n'est pas simulé.
-        if (item.alias !== item.alias.toUpperCase()) {
-          fail(`${NOT_SIMULATED}CREATE TABLE … AS SELECT : nom de colonne entre guillemets en minuscules "${item.alias}"`);
-        }
+        // Alias entre guillemets ("Nom", "a b") : nom d'Oracle tel quel, écrit ainsi pour SQLite.
         colName = item.alias;
+        if (item.alias !== item.alias.toUpperCase() || !IDENT_RE.test(item.alias)) spelling = item.alias;
       } else if (item?.column) {
         colName = item.column.name;
         spelling = item.column.spelling ?? null;
@@ -2607,7 +2613,9 @@ export class Session {
         colName = r.cols[i];
       }
       const key = colName.toUpperCase();
-      if (cols.some((c) => c.key === key)) fail("ORA-00957: duplicate column name");
+      const twin = cols.find((c) => c.key === key);
+      // "e f" et "E F" : deux colonnes sous Oracle, une seule pour SQLite.
+      if (twin) fail(twin.name === colName ? "ORA-00957: duplicate column name" : `${NOT_SIMULATED}${CASE_ONLY}`);
       const spec = item ? this.columnType(q, item, items.sources) : null;
       if (!spec) {
         fail(`${NOT_SIMULATED}CREATE TABLE … AS SELECT : type de la colonne ${key} (déclarez la table, ` +
@@ -3209,9 +3217,26 @@ export class Session {
       throw e;
     }
     if (!aliases.length) {
-      for (const col of names) {
-        if (/:[0-9]+$/.test(col)) fail("ORA-00957: duplicate column name");
-        if (!IDENT_RE.test(col)) fail("ORA-00998: must name this expression with a column alias");
+      // Éléments de la requête écrite (SELECT * compris) : nom d'Oracle et expression sans alias
+      // se lisent par position, pas dans le texte (FROM "1" n'est pas un nom de colonne).
+      const read = this.selectItems(p.sub(a, b));
+      const items = read?.length === names.length ? read : null;
+      const oracleName = (item) => item.alias ?? item.column?.name ?? null;
+      for (const [i, col] of names.entries()) {
+        if (/:[0-9]+$/.test(col)) {
+          // SQLite confond "e f" et "E F" (en-tête « E F:1 ») ; Oracle ne les confond pas.
+          const mine = items && oracleName(items[i]);
+          const twins = mine === null || !items ? [] : items.slice(0, i).map(oracleName);
+          if (mine && !twins.includes(mine) && twins.some((n) => n?.toUpperCase() === mine.toUpperCase())) {
+            fail(`${NOT_SIMULATED}${CASE_ONLY}`);
+          }
+          fail("ORA-00957: duplicate column name");
+        }
+        if (IDENT_RE.test(col)) continue;
+        const item = items?.[i];
+        // Expression sans alias ; un nom entre guillemets écrit dans la requête ("a b") est un nom.
+        const named = item ? Boolean(item.alias || item.column || item.name) : p.text(a, b).includes(`"${col}"`);
+        if (!named) fail("ORA-00998: must name this expression with a column alias");
       }
     }
 
