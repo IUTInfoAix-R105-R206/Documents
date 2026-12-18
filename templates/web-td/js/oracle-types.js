@@ -533,8 +533,9 @@ export function rewriteBlankPadded(sql, chars = null) {
       if (t[m][0] !== "id" || !(m + 1 === close || r.isOp(m + 1, ","))) return null;
       cols.push(t[m][1].toUpperCase());
     }
-    if (!r.isWord(close + 1, "AS") || !r.isOp(close + 2, "(")) return null;
+    if (close == null || !r.isWord(close + 1, "AS") || !r.isOp(close + 2, "(")) return null;
     const end = r.matchParen(close + 2, t.length);
+    if (end == null) return null;
     const m = end + 1;
     if (!r.isWord(m, "SELECT") || !r.isWord(m + 1, "MAX", "MIN") || !r.isOp(m + 2, "(") ||
         !r.isOp(m + 4, ")") || !r.isWord(m + 5, "FROM") || t[m + 6]?.[1].toUpperCase() !== name ||
