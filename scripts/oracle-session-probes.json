@@ -6017,6 +6017,39 @@
         "SELECT NVL('' || '', 'nul') a, NVL(NULL || '', 'nul') b, NVL(CONCAT('', ''), 'nul') d FROM dual;",
         "SELECT id, '[' || (c || '') || ']' s, LENGTH(c || '') n FROM da ORDER BY id;"
       ]
+    },
+    {
+      "name": "Nombre rangé dans une colonne de texte (format d'Oracle : .5, -.5, 1.5)",
+      "script": [
+        "CREATE TABLE nt (id NUMBER, v VARCHAR2(20), c CHAR(6));",
+        "INSERT INTO nt VALUES (1, 0.5, 0.5);",
+        "INSERT INTO nt VALUES (2, -0.5, -0.5);",
+        "INSERT INTO nt VALUES (3, 1.50, 1.50);",
+        "INSERT INTO nt VALUES (4, 100.0, 100.0);",
+        "INSERT INTO nt VALUES (5, 1/4, 2/4);",
+        "INSERT INTO nt VALUES (6, 1e10, 1e3);",
+        "INSERT INTO nt VALUES (7, 12345678901234567890123, 7);",
+        "INSERT INTO nt (id, v) SELECT 8, 0.25 FROM dual;",
+        "INSERT INTO nt (id, v) VALUES (9, 0.000001);",
+        "INSERT INTO nt (id, v) VALUES (10, 1e-10);",
+        "UPDATE nt SET c = 0.75 WHERE id = 7;",
+        "COMMIT;",
+        "SELECT id, v, c, LENGTH(v) FROM nt ORDER BY id;",
+        "SELECT id FROM nt WHERE v = '.5';",
+        "SELECT id FROM nt WHERE v = 0.5;",
+        "SELECT 0.5 || '', -0.5 || 'x', TO_CHAR(0.5) FROM dual;",
+        "UPDATE nt SET v = id / 4 WHERE id = 8;",
+        "UPDATE nt SET v = -id / 10, c = id * 0.5 WHERE id = 9;",
+        "INSERT INTO nt (id, v, c) SELECT id + 100, id / 2, id / 4 FROM nt WHERE id < 3;",
+        "SELECT id, v, c FROM nt WHERE id > 7 ORDER BY id;",
+        "CREATE TABLE ns (n NUMBER);",
+        "INSERT INTO ns VALUES (0.5);",
+        "INSERT INTO ns VALUES (100);",
+        "INSERT INTO nt (id, v) VALUES (204, 123456789012345678);",
+        "INSERT INTO nt (id, v) VALUES (205, -9007199254740993);",
+        "UPDATE nt SET c = 123456 WHERE id = 204;",
+        "SELECT id, v, c FROM nt WHERE id >= 200 ORDER BY id, v;"
+      ]
     }
   ]
 }
