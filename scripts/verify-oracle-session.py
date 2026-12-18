@@ -47,6 +47,12 @@ DICTIONARY = {
     "colonnes contraintes": "SELECT constraint_name, table_name, column_name, position"
                             " FROM user_cons_columns WHERE table_name NOT LIKE 'BIN$%'",
     "objets": "SELECT object_name, object_type FROM user_objects WHERE object_name NOT LIKE 'BIN$%'",
+    # Index LOB (SYS_IL…) d'une colonne CLOB : propres au stockage d'Oracle, non simulés.
+    "index": "SELECT index_name, table_name, uniqueness FROM user_indexes"
+             " WHERE table_name NOT LIKE 'BIN$%' AND index_type <> 'LOB'",
+    "colonnes index": "SELECT index_name, table_name, column_name, column_position FROM user_ind_columns"
+                      " WHERE table_name NOT LIKE 'BIN$%' AND index_name IN"
+                      " (SELECT index_name FROM user_indexes WHERE index_type <> 'LOB')",
 }
 RE_CODE = re.compile(r"^((?:ORA|SP2|PLS)-[0-9]+)")
 US = "\x1f"
