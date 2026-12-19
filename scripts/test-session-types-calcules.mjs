@@ -11,6 +11,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
 const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
 const { Session } = await import(join(ROOT, "templates/web-td/js/oracle-session.js"));
+const { Checker } = await import(join(ROOT, "templates/web-td/js/oracle-checks.js"));
+const { checkTypes, TYPES: TYPE_KEY } = await import(join(ROOT, "templates/web-td/js/oracle-types.js"));
 
 let pass = 0, fail = 0;
 const check = (label, got, expected) => {
@@ -25,6 +27,16 @@ const SETUP = [
 
 // [type d'Oracle, expressions qui le rendent]
 const TYPES = [
+  // NULL calculé : NULL + 1 est un nombre, NULL || NULL n'a pas de type, et le premier résultat fixe celui des autres.
+  ["NUMBER", ["NVL(NULL + 1, 2)", "NVL(NULL || NULL, 2)", "NVL(LENGTH(NULL), 0)", "(NULL + 1) + n", "CASE WHEN id = 1 THEN NULL || NULL ELSE 2 END",
+    "CASE WHEN id = 1 THEN n ELSE NULL + 1 END", "DECODE(id, 1, NULL + 1, 2)", "NVL((SELECT NULL FROM dual), 2)", "LAG(NULL + 1, 1, 0) OVER (ORDER BY id)"]],
+  ["DATE", ["NVL(NULL || NULL, d)", "CASE WHEN id = 1 THEN d ELSE NULL + 1 END", "COALESCE(NULL || NULL, d)", "NVL(d, NULL + 1)"]],
+  ["CHAR(3)", ["COALESCE(NULL || NULL, 'abc')"]],
+  ["CHAR(1)", ["CASE WHEN id = 1 THEN (NULL) ELSE 'a' END", "CASE WHEN id = 1 THEN 'a' ELSE NULL + 1 END"]],
+  ["VARCHAR2(1)", ["DECODE(id, 1, NULL, 2)", "DECODE(id, 1, NULL || NULL, 'a')", "LAG(NULL, 1, 2) OVER (ORDER BY id)"]],
+  ["VARCHAR2(10)", ["(NULL + 1) || s", "NVL(NULL || NULL, s)", "CASE WHEN id = 1 THEN s ELSE NULL + 1 END"]],
+  ["VARCHAR2(18)", ["DECODE(id, 1, NULL, d)", "DECODE(id, 1, NULL || NULL, d)", "NVL('', d)", "GREATEST(NULL, d)"]],
+  ["VARCHAR2(40)", ["DECODE(id, 1, NULL, n)"]],
   // CASE dont la condition ou un résultat contient un calcul ou une concaténation.
   ["NUMBER", ["CASE WHEN n + 1 > 2 THEN 1 ELSE 0 END", "CASE WHEN id = 1 THEN n + 1 ELSE 2 END", "CASE WHEN id = 1 THEN -n END",
     "CASE WHEN id = 1 THEN n * 2 ELSE n END", "CASE WHEN id = 1 THEN d - d ELSE 1 END", "CASE WHEN id = 1 THEN n END + 1"]],
@@ -274,7 +286,8 @@ const EMPTY = [
   "SUBSTR(s, -20)", "SUBSTR(s, 1, 0)", "SUBSTR(s, 1, -1)", "SUBSTR('abc', 5)", "SUBSTR(s, -15, 2)", "LPAD('', 3)",
   "REPLACE(NULL, s, 'b')", "NVL(NULL, NULL)", "NULL + 1", "LENGTH('')", "SIGN(NULL)", "INSTR(NULL, 'a')",
   "MOD(NULL, 2)", "MOD(2, NULL)", "MAX(NULL)", "POWER(2, NULL)", "TRUNC(NULL)", "LPAD(s, 0)", "TRIM('a' FROM 'aaa')",
-  "TO_CHAR(NULL)",
+  "TO_CHAR(NULL)", "GREATEST(NULL + 1, 2)", "CASE WHEN id = 1 THEN NULL END", "CASE WHEN id = 1 THEN NULL + 1 ELSE (NULL) END",
+  "DATE '2024-01-01' + NULL", "MAX(NULL + 1)", "(SELECT NULL + 1 FROM dual)",
 ];
 
 const session = new Session(SQL);
@@ -303,6 +316,24 @@ for (const [type, expressions] of TYPES) {
 }
 for (const e of EMPTY) {
   check(`table : ${e}`, session.execute(`CREATE TABLE zt AS SELECT ${e} AS x FROM ea`).error?.slice(0, 9), "ORA-01723");
+}
+
+// Colonne de vue toujours NULL : x sans type, y nombre ; relue, elle suit les règles de l'expression d'origine.
+session.execute("CREATE VIEW zn AS SELECT id, d, NULL AS x, NULL + 1 AS y FROM ea");
+for (const [e, expected] of [["x", "ORA-01723"], ["UPPER(x)", "ORA-01723"], ["y", "ORA-01723"], ["y + 1", "ORA-01723"],
+  ["CASE WHEN id = 1 THEN x ELSE 1 END", "NUMBER"], ["COALESCE(x, d)", "DATE"], ["COALESCE(1, x)", "NUMBER"], ["NVL(y, 1)", "NUMBER"],
+  ["CASE WHEN id = 1 THEN y ELSE d END", "ORA-00932"]]) {
+  const r = session.execute(`CREATE TABLE zt AS SELECT ${e} AS x FROM zn`);
+  check(`table lue dans une vue : ${e}`, r.error?.slice(0, 9) ?? typeOf("ZT"), expected);
+  if (!r.error) session.execute("DROP TABLE zt PURGE");
+}
+session.execute("DROP VIEW zn");
+
+// CAST(NULL AS …) a un type ; NULL * 2, comme NULL + 1, suit celui d'une valeur placée avant lui.
+for (const [e, expected] of [["COALESCE(n, CAST(NULL AS VARCHAR2(5)))", "ORA-00932"], ["COALESCE(CAST(NULL AS CHAR(5)), d)", "ORA-00932"],
+  ["COALESCE(d, NULL * 2)", undefined], ["CASE WHEN id = 1 THEN s ELSE 2 * NULL END", undefined], ["COALESCE(d, NULL / 2)", undefined],
+  ["COALESCE(NULL * 2, d)", "ORA-00932"], ["COALESCE(d, NULL + n)", "ORA-00932"]]) {
+  check(`requête : ${e}`, session.execute(`SELECT ${e} FROM ea`).error?.slice(0, 9), expected);
 }
 
 // Valeurs : [requête, résultat ou code d'erreur], relevées sous Oracle 23ai.
@@ -364,6 +395,13 @@ for (const [sql, expected] of VALUES) {
 let nested = "s";
 for (let i = 0; i < 24; i++) nested = `${["NVL", "COALESCE", "GREATEST"][i % 3]}(${nested}, 'a')`;
 check("24 appels imbriqués", session.execute(`CREATE TABLE zn AS SELECT ${nested} AS x FROM ea`).error, undefined);
+
+// 600 CASE imbriqués : chacun relisait tous ceux qu'il contient (16 s ; 0,2 s depuis).
+let cases = "1";
+for (let i = 0; i < 600; i++) cases = `CASE WHEN id = ${i} THEN ${cases} ELSE 0 END`;
+const before = performance.now();
+checkTypes(new Checker(`SELECT ${cases} FROM ea`), { EA: ["ID"], [TYPE_KEY]: { EA: ["NUMBER"] } });
+check("600 CASE imbriqués : lus en moins de 4 s", performance.now() - before < 4000, true);
 
 console.log(`${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);
