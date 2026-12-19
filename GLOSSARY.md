@@ -58,6 +58,11 @@ Une instruction s'exécute comme Oracle par une seule suite d'étapes, `runOracl
 (`js/oracle-run.js`), pour la page, la session et le générateur.
 _À éviter_ : « jumeau Python », « parité Python/JS ».
 
+**Lecture d'une expression** : l'arbre d'une expression (appel, `CASE`, calcul, concaténation, nom…),
+lu sur les jetons par `readExpression` (`js/expression-reading.js`). Elle complète la Lecture d'une
+requête, qui s'arrête aux éléments du SELECT ; comme elle, elle ne refuse rien : une forme inconnue
+est `unknown`.
+
 **Lecture d'une requête** : ce que la page sait de la structure d'un texte SQL, lu une seule
 fois sur les jetons communs (`js/sql-tokens.js`, classe `SqlTokens` ; `js/query-reading.js`,
 `readQuery` et classe `SqlReader`) : instructions, blocs SELECT et

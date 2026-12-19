@@ -8055,6 +8055,20 @@
         "SELECT a FROM zq WHERE s + 1 > 5;",
         "SELECT a FROM zq WHERE a + 1 > 2 AND s LIKE 'a%';"
       ]
-    }
+    },
+ {
+   "name": "Type d'un CASE dont la condition ou un résultat contient un calcul ou une concaténation",
+   "script": [
+     "CREATE TABLE ek (id NUMBER PRIMARY KEY, s VARCHAR2(10), c CHAR(4), n NUMBER(5,2), i NUMBER(4), d DATE);",
+     "INSERT INTO ek VALUES (1, 'a', 'xyz', 2, 1, DATE '2026-01-15');",
+     "CREATE TABLE ekt AS SELECT CASE WHEN n + 1 > 2 THEN 1 ELSE 0 END a1, CASE WHEN s || 'b' = 'ab' THEN 'abc' ELSE 'def' END a2, CASE WHEN d - 1 > DATE '2026-01-01' THEN s END a3, CASE n * 2 WHEN 4 THEN d END a4, CASE WHEN (n - 1) / 2 > 1 AND s || c IS NOT NULL THEN c ELSE 'abcd' END a5, CASE WHEN n > 1 THEN n + 1 ELSE i END a6, NVL(CASE WHEN i + 1 = 2 THEN s END, 'x') a7, CASE WHEN n - 1 > 0 THEN n END a8 FROM ek;",
+     "SELECT column_name || ' ' || data_type || '(' || data_length || ',' || data_precision || ',' || data_scale || ')' FROM user_tab_columns WHERE table_name = 'EKT' ORDER BY column_id;",
+     "SELECT * FROM ekt;",
+     "CREATE TABLE eku AS SELECT CASE WHEN id = 1 THEN -n END b1, CASE WHEN id = 1 THEN +n ELSE n END b2, CASE WHEN id = 1 THEN d - d ELSE 1 END b3, CASE WHEN id = 1 THEN d + 1 ELSE d END b4, CASE WHEN id = 1 THEN 'a' || 'b' ELSE 'c' END b5, CASE WHEN id = 1 THEN s || 'z' ELSE s END b6, CASE WHEN id = 1 THEN c || c ELSE 'abcdefgh' END b7, CASE WHEN id = 1 THEN 'a' || n ELSE 'b' END b8, UPPER(CASE WHEN id + 1 = 1 THEN 'ab' ELSE 'c' END) b9 FROM ek;",
+     "SELECT column_name || ' ' || data_type || '(' || data_length || ',' || data_precision || ',' || data_scale || ')' FROM user_tab_columns WHERE table_name = 'EKU' ORDER BY column_id;",
+     "SELECT * FROM eku;",
+     "CREATE TABLE ekx AS SELECT CASE WHEN id = 1 THEN NULL + 1 END b1 FROM ek;"
+   ]
+ }
 ]
 }
