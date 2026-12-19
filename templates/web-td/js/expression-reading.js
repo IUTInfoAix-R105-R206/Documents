@@ -41,8 +41,8 @@ export function readExpression(text, start, end) {
   if (end - start === 3 && text.isOp(start + 1, ".")) return node("name");
   if (text.isWord(start, "SELECT", "WITH")) return node("subquery");
   if (text.isWord(start, "CASE")) {
-    const results = caseResults(text, start, end);
-    return results ? node("case", { results: readAll(results) }) : node("unknown");
+    const { results, close } = readCase(text, start);
+    return close === end - 1 ? node("case", { results: readAll(results) }) : node("unknown");
   }
   return first.kind === "id" && text.isOp(start + 1, "(") ? readCall() : node("unknown");
 
@@ -100,12 +100,26 @@ function splitAt(text, start, end, signs) {
   return { ranges: [...ranges, [from, end]], operators };
 }
 
-// Valeurs rendues par CASE … END (THEN et ELSE), ou null si la portion n'est pas un seul CASE.
-function caseResults(text, start, end) {
-  const inside = [...topLevel(text, start + 1, end)];
-  if (!text.isWord(end - 1, "END")) return null;
-  const marks = inside.filter((m) => text.isWord(m, "WHEN", "THEN", "ELSE"));
-  return marks.flatMap((m, i) => (text.isWord(m, "WHEN") ? [] : [[m + 1, marks[i + 1] ?? end - 1]]));
+// CASE écrit en k : portions de l'expression comparée (CASE d WHEN …), des WHEN suivis d'un THEN et des
+// valeurs rendues (THEN, ELSE) ; close, position de son END, ou null s'il manque.
+export function readCase(text, k) {
+  const marks = [];
+  let close = null;
+  for (let m = k + 1, depth = 0; m < text.t.length; m++) {
+    if (text.isOp(m, ")") || text.isWord(m, "END")) {
+      if (depth === 0) { close = m; break; }
+      depth--;
+    } else if (text.isOp(m, "(") || text.isWord(m, "CASE")) depth++;
+    else if (depth === 0 && text.isWord(m, "WHEN", "THEN", "ELSE")) marks.push(m);
+  }
+  const end = close ?? text.t.length;
+  const parts = marks.map((m, i) => ({ word: text.t[m].upper, next: marks[i + 1], span: [m + 1, marks[i + 1] ?? end] }));
+  return {
+    compared: [k + 1, marks[0] ?? end],
+    whens: parts.filter(({ word, next }) => word === "WHEN" && text.isWord(next, "THEN")).map(({ span }) => span),
+    results: parts.filter(({ word }) => word !== "WHEN").map(({ span }) => span),
+    close,
+  };
 }
 
 function stringValue(literal) {
