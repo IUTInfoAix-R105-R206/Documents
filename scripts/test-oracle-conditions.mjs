@@ -4,7 +4,8 @@
 // Oracle 23ai ; de bout en bout : sondes « Conditions … » et « Ordre d'évaluation … ».
 //   node scripts/test-oracle-conditions.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { setupOracle, translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { deferConversions } from "../templates/web-td/js/oracle-conditions.js";
 import { TYPES } from "../templates/web-td/js/oracle-types.js";
 import { createRequire } from "node:module";

@@ -7,7 +7,7 @@
 
 import { Session } from "./oracle-session.js";
 import { compileAlgebra } from "./algebra.js";
-import { hourOnly } from "./oracle-compat.js";
+import { hourOnly } from "./oracle-calendar.js";
 
 // Lignes envoyées au panneau des tables par objet : le nombre total est donné à part.
 export const PANEL_ROWS = 200;

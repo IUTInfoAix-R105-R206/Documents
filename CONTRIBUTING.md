@@ -245,7 +245,8 @@ Les vérifications sont exécutées dans cet ordre :
 > publié. La parité compare les empreintes canoniques (`canon.js`) des deux
 > résultats, la version web étant exécutée par le code même des pages
 > (`scripts/webtd-run.mjs`). Une divergence se corrige dans la couche de traduction
-> (`templates/web-td/js/oracle-compat.js`, seule implémentation : voir
+> (`templates/web-td/js/oracle-compat.js`, et pour le calcul d'une fonction `oracle-values.js`,
+> `oracle-calendar.js`, `oracle-formats.js` ou `oracle-text.js` ; seule implémentation : voir
 > `docs/adr/0001-simulation-oracle-en-javascript.md` ; tests sans Oracle :
 > `node scripts/test-oracle-compat.mjs`), jamais en réécrivant le corrigé en SQLite. Les divergences connues, en attente de
 > correction, sont listées dans `scripts/oracle-parity-known.json`.

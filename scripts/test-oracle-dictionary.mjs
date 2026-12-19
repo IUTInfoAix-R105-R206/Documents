@@ -8,7 +8,8 @@
 //   node scripts/test-oracle-dictionary.mjs
 import { Session } from "../templates/web-td/js/oracle-session.js";
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { setupOracle, translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";

@@ -12,7 +12,8 @@
 //   node scripts/test-oracle-compat.mjs --update
 // puis relire la différence de scripts/oracle-compat-expected.json.
 //   node scripts/test-oracle-compat.mjs
-import { translateOracle, checkOracle, ORACLE_FUNCTIONS, oracleHeaders } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle, checkOracle, oracleHeaders } from "../templates/web-td/js/oracle-compat.js";
+import { ORACLE_FUNCTIONS } from "../templates/web-td/js/oracle-install.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 

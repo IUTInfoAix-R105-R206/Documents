@@ -46,7 +46,8 @@ function argVal(name, def) {
 const webRoot = resolve(argVal("--web-root", resolve(here, "..", "templates", "web-td")));
 
 const { hashResult } = await import(resolve(webRoot, "js/canon.js"));
-const compat = await import(resolve(webRoot, "js/oracle-compat.js"));
+const { setupOracle } = await import(resolve(webRoot, "js/oracle-install.js"));
+const { hourOnly } = await import(resolve(webRoot, "js/oracle-calendar.js"));
 const { executeAll } = await import(resolve(webRoot, "js/execute.js"));
 const engine = await import(resolve(webRoot, "js/engine.js"));
 const { compileAlgebra, AlgebraError } = await import(resolve(webRoot, "js/algebra.js"));
@@ -86,11 +87,11 @@ function prepare(text) {
 function runReversed(translated) {
   const db = new SQL.Database();
   try {
-    compat.setupOracle(db);
+    setupOracle(db);
     db.run(files.schema);
     if (files.insert.trim()) db.run(files.insert);
     db.run("PRAGMA reverse_unordered_selects = ON");
-    return executeAll(db, translated, compat.hourOnly)?.rows ?? [];
+    return executeAll(db, translated, hourOnly)?.rows ?? [];
   } finally {
     db.close();
   }
@@ -132,7 +133,7 @@ for (const text of job.queries || []) {
 
 const rowsets = [];
 for (const { ncols, rows } of job.rowsets || []) {
-  const shaped = rows.map((row) => row.map(compat.hourOnly));
+  const shaped = rows.map((row) => row.map(hourOnly));
   rowsets.push({
     rows: shaped,
     hashSorted: await hashResult(ncols, shaped, false),
