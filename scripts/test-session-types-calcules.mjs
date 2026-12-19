@@ -333,6 +333,10 @@ const VALUES = [
   ["SELECT id, LEVEL FROM ev CONNECT BY COUNT(*) = 1 CONNECT BY PRIOR id = p ORDER BY 1, 2", "ORA-00934"],
   ["SELECT id, LEVEL FROM ev CONNECT BY CONNECT BY PRIOR id = p ORDER BY 1, 2", "ORA-00936"],
   ["SELECT id, LEVEL FROM ev CONNECT BY id CONNECT BY PRIOR id = p ORDER BY 1, 2", [[1, 1], [2, 1], [2, 2]]],
+  ["SELECT CAST('2020-01-15' AS VARCHAR2(4)) AS x, CAST(TO_CHAR(d, 'YYYY-MM-DD') AS VARCHAR2(7)) AS y FROM ev WHERE id = 1", [["2020", "2026-01"]]],
+  ["SELECT CAST(TO_CHAR(d, 'YYYY-MM-DD') AS CHAR(5)) AS x, CAST(d AS VARCHAR2(9)) AS y, CAST(MAX(d) AS VARCHAR2(20)) AS z FROM ev WHERE id = 1 GROUP BY d", [["2026-", "15-JAN-26", "15-JAN-26"]]],
+  ["SELECT CAST(d + 1 AS CHAR(5)) AS x FROM ev", "ORA-25137"],
+  ["SELECT CAST(d AS VARCHAR2(5)) AS x FROM ev", "ORA-01801"],
 ];
 for (const sql of ["CREATE TABLE ev (id NUMBER PRIMARY KEY, s VARCHAR2(10), p NUMBER, n NUMBER, d DATE)",
   "INSERT INTO ev VALUES (1, 'abcdef', NULL, 12.5, DATE '2026-01-15')",
@@ -342,6 +346,11 @@ for (const [sql, expected] of VALUES) {
   const got = r.error ? r.error.slice(0, 9) : JSON.stringify(r.rows);
   check(sql, got, typeof expected === "string" ? expected : JSON.stringify(expected));
 }
+
+// Imbrication profonde : chaque niveau est lu une fois (le coût doublait à chacun).
+let nested = "s";
+for (let i = 0; i < 24; i++) nested = `${["NVL", "COALESCE", "GREATEST"][i % 3]}(${nested}, 'a')`;
+check("24 appels imbriqués", session.execute(`CREATE TABLE zn AS SELECT ${nested} AS x FROM ea`).error, undefined);
 
 console.log(`${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);

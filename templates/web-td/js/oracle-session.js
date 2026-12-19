@@ -3035,7 +3035,16 @@ export class Session {
     const varchar = (size) => ({ type: "VARCHAR2", size: Math.min(size, 4000), precision: null, scale: null });
     // Expression constante (littéraux et CONSTANT_CALLS) : sa valeur en texte (null pour NULL),
     // qu'Oracle calcule à la compilation ; undefined si elle ne l'est pas.
-    const constant = (x, y) => {
+    // Type et valeur d'une même portion : lus une fois (sinon, le coût double à chaque NVL imbriqué).
+    const once = (read) => {
+      const known = new Map();
+      return (x, y) => {
+        const key = `${x},${y}`;
+        if (!known.has(key)) known.set(key, read(x, y));
+        return known.get(key);
+      };
+    };
+    const constant = once((x, y) => {
       for (let m = x; m < y; m++) {
         if (p.t[m][0] === "qid") return undefined;
         if (p.t[m][0] !== "id" || p.isWord(m, "NULL")) continue;
@@ -3051,12 +3060,13 @@ export class Session {
         if (e instanceof SessionError && !e.interrupted) return undefined;
         throw e;
       }
-    };
+    });
     // Taille d'un opérande lu comme un texte : NUMBER 40, DATE 18 (DD-MON-RR) ; null si inconnue.
     const textSize = (u, v) => {
       const value = constant(u, v);
       if (value !== undefined) {
         // Quotient sans fin (1/3) : 40 sous Oracle, qui en garde tous les chiffres.
+        // (0.1 + 0.2, .30000000000000004 en flottant, aussi : Oracle calcule .3, taille 2.)
         if (value !== null && /^-?\d*\.\d{14,}$/.test(value)) return 40;
         return value === null ? 0 : new TextEncoder().encode(value).length;
       }
@@ -3086,7 +3096,7 @@ export class Session {
       const sizes = kept.map((r) => textSize(...r));
       return sizes.includes(null) ? null : varchar(Math.max(...sizes));
     };
-    const infer = (x, y) => {
+    const infer = once((x, y) => {
       while (y - x >= 2 && p.isOp(x, "(") && p.matchParen(x, y) === y - 1) { x++; y--; }
       if (x >= y) return null;
       const origin = this.columnAt(p, x, y, sources);
@@ -3331,7 +3341,7 @@ export class Session {
         return results(ranges, false) ?? byFirst(ranges);
       }
       return null;
-    };
+    });
     if (item.origin) {
       const notNull = required(item.origin);
       return notNull === null ? null : { ...plain(item.origin[1]), notNull };

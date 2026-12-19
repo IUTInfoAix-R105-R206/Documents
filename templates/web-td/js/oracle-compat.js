@@ -400,7 +400,9 @@ export class Rewriter {
     if (["INTEGER", "INT", "SMALLINT"].includes(tname)) return `ORA_ROUND(${expr}, 0)`;
     if (FLOAT_TYPES.includes(tname)) return `ORA_TO_NUMBER(${expr})`;
     // Texte : coupé à la taille du type, en octets, ou en caractères (n CHAR, types nationaux).
-    const unit = tname.startsWith("N") || (this.isOp(asIdx + 2, "(") && this.isWord(asIdx + 4, "CHAR")) ? 1 : 0;
+    // unit : 1 pour des caractères, plus 2 pour un type complété par des blancs.
+    const unit = (tname.startsWith("N") || (this.isOp(asIdx + 2, "(") && this.isWord(asIdx + 4, "CHAR")) ? 1 : 0) +
+      (tname.endsWith("CHAR") && tname !== "VARCHAR" ? 2 : 0);
     const cut = (size) => `ORA_CAST_TEXT(${expr}, ${size}, ${unit})`;
     if (["VARCHAR2", "VARCHAR", "NVARCHAR2"].includes(tname)) {
       return params.length ? cut(params[0]) : `ORA_TO_CHAR(${expr}, NULL)`;
@@ -4090,30 +4092,32 @@ export function oraGiven(v) {
 }
 const isGivenNull = (v) => v === NULL_GIVEN || v === "";
 
-// CAST(v AS VARCHAR2(size)) : texte coupé à size octets (chars : caractères), sans couper un
-// caractère ; nombre ou date trop longs : erreur (relevé sous Oracle 23ai).
-export function oraCastText(v, size, chars) {
+// CAST(v AS VARCHAR2(size)) : texte coupé à size octets (unit impair : caractères), sans couper un
+// caractère ; nombre ou date trop longs : erreur (relevé sous Oracle 23ai). Une date, que SQLite
+// range en texte ISO, est reconnue par son type : rewriteDateOperands (oracle-types.js) l'enveloppe
+// dans ORA_CAST_DAY ; un texte '2026-01-15' est coupé comme un autre.
+export function oraCastText(v, size, unit) {
   if (v === null) return null;
-  const whole = oraToChar(v, null);
-  if (whole === null) return null;
-  const width = (c) => (chars ? 1 : UTF8.encode(c).length);
+  const number = typeof v === "number";
   let used = 0, kept = "";
-  for (const c of whole) {
-    used += width(c);
+  for (const c of number ? numText(v) : v) {
+    used += unit % 2 ? 1 : UTF8.encode(c).length;
     if (used > size) {
-      if (typeof v === "number") {
-        throw "ORA-25137: Data value out of range - CAST : le nombre converti en texte ne tient pas dans la " +
-          "taille demandée ; agrandissez le type.";
-      }
-      if (asDate(v) !== null) {
-        throw "ORA-01801: date format is too long for internal buffer - CAST : la date convertie en texte " +
-          "(DD-MON-RR) ne tient pas dans la taille demandée ; agrandissez le type.";
-      }
-      break;
+      if (!number) break;
+      throw "ORA-25137: Data value out of range - CAST : le nombre converti en texte ne tient pas dans la " +
+        "taille demandée ; agrandissez le type.";
     }
     kept += c;
   }
   return nonEmpty(kept);
+}
+export function oraCastDay(v, size, unit) {
+  const day = oraToChar(v, null);
+  if (day !== null && day.length > size) {
+    throw (unit >= 2 ? "ORA-25137: Data value out of range" : "ORA-01801: date format is too long for internal buffer") + " - CAST : la date convertie en texte " +
+      "(DD-MON-RR) ne tient pas dans la taille demandée ; agrandissez le type.";
+  }
+  return day;
 }
 const UTF8 = new TextEncoder();
 
@@ -4533,7 +4537,7 @@ export const ORACLE_FUNCTIONS = {
   ORA_AS_DATE: oraAsDate, ORA_TEXT_DATE: oraTextDate, ORA_TEXT_DATE_IN: oraTextDateIn, ORA_NUM_IN: oraNumIn, ORA_AS_NUM: oraAsNum, ORA_HOUR_TEXT: oraHourText,
   ORA_DATE_TEXT: oraDateText, ORA_NOT_DATE: oraNotDate,
   ORA_REGEXP_LIKE: oraRegexpLike, ORA_SINGLE: oraSingle, ORA_LOOP: oraLoop,
-  ORA_NUM_TEXT: oraNumText, ORA_GIVEN: oraGiven, ORA_CAST_TEXT: oraCastText,
+  ORA_NUM_TEXT: oraNumText, ORA_GIVEN: oraGiven, ORA_CAST_TEXT: oraCastText, ORA_CAST_DAY: oraCastDay,
 };
 
 // Fonctions de compatibilité et LIKE sensible à la casse, sur chaque base fraîche.
