@@ -25,6 +25,19 @@ const SETUP = [
 
 // [type d'Oracle, expressions qui le rendent]
 const TYPES = [
+  // CASE dont la condition ou un résultat contient un calcul ou une concaténation.
+  ["NUMBER", ["CASE WHEN n + 1 > 2 THEN 1 ELSE 0 END", "CASE WHEN id = 1 THEN n + 1 ELSE 2 END", "CASE WHEN id = 1 THEN -n END",
+    "CASE WHEN id = 1 THEN n * 2 ELSE n END", "CASE WHEN id = 1 THEN d - d ELSE 1 END", "CASE WHEN id = 1 THEN n END + 1"]],
+  ["NUMBER(5,2)", ["CASE WHEN id = 1 THEN +n ELSE n END"]],
+  ["DATE", ["CASE WHEN id = 1 THEN d + 1 ELSE d END", "CASE WHEN id = 1 THEN d ELSE d + 1 END"]],
+  ["CHAR(8)", ["CASE WHEN id = 1 THEN c || c ELSE 'abcdefgh' END"]],
+  ["VARCHAR2(2)", ["CASE WHEN id = 1 THEN 'a' || 'b' ELSE 'c' END", "CASE id + 1 WHEN 2 THEN 'ab' ELSE 'c' END",
+    "UPPER(CASE WHEN id + 1 = 1 THEN 'ab' ELSE 'c' END)", "TRIM(' ' FROM CASE WHEN id = 1 THEN 'a' || 'b' ELSE 'c' END)"]],
+  ["VARCHAR2(8)", ["CASE WHEN id = 1 THEN c || c ELSE 'abc' END"]],
+  ["VARCHAR2(10)", ["NVL(CASE WHEN n + 1 > 1 THEN s END, 'x')"]],
+  ["VARCHAR2(11)", ["CASE WHEN id = 1 THEN s || 'z' ELSE s END"]],
+  ["VARCHAR2(14)", ["CASE WHEN id = 1 THEN s || c END"]],
+  ["VARCHAR2(41)", ["CASE WHEN id = 1 THEN 'a' || n ELSE 'b' END"]],
   ["VARCHAR2(10)", [
     "+s", "NVL2(s, s, c)", "REPLACE(s, NULL, NULL)", "TRIM('x' FROM s)", "TRIM(LEADING 'x' FROM s)",
     "TRIM(BOTH FROM s)", "TO_CHAR(d, 'DD/MM/YYYY')", "TO_CHAR(d, 'YYYY-MM-DD')", "TO_CHAR(s)", "GREATEST(s, 1)",

@@ -11701,14 +11701,18 @@
   "e47b3256f68226d9",
   "591140331d6f608e"
  ],
- "sonde Type d'un CASE ou d'un DECODE dont la condition contient un calcul ou une concaténation": [
+ "sonde Type d'un CASE dont la condition ou un résultat contient un calcul ou une concaténation": [
   "953dbd2bb6ad3f1e",
   "caf923b09fcf9f99",
   "97e46f8cab4e31b3",
-  "2a5d39ffe7add641",
-  "e63cd9b6203c12c8",
-  "bd2dc0b24c5c507b",
-  "a15864d3b7beb23a"
+  "fe478a99202dba0c",
+  "faac3526823489ca",
+  "e68f82cb9ced84bd",
+  "9f42a0dfbd31d98e",
+  "9c1c6a06a4469d25",
+  "e39a520892c424bd",
+  "3f19ff954be406be",
+  "c01db053b4f31580"
  ],
  "cas construit 1": [
   "953dbd2bb6ad3f1e",
