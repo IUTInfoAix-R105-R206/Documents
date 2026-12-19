@@ -18,7 +18,8 @@ const READING = new Map([
   ["query-reading.js", ["sql-tokens.js", "oracle-functions.js"]],
   ["expression-reading.js", []],
 ]);
-// Modules sur lesquels s'appuie la session : aucun ne l'importe, ni n'ouvre de base.
+// Modules sur lesquels s'appuie la session : aucun ne l'importe, ni n'importe de quoi installer la simulation
+// sur une base. session-grade.js, qui emploie la session pour noter, est au-dessus d'elle.
 const SESSION = new Map([
   ["session-errors.js", []],
   ["session-script.js", ["sql-tokens.js"]],
@@ -56,6 +57,8 @@ for (const [file, below] of [...READING, ...SESSION]) {
   if (!imports.has(file)) { check(file, ["module absent"]); continue; }
   check(`${file} n'importe que ${below.join(", ") || "rien"}`, imports.get(file).filter((x) => !below.includes(x)));
 }
+check("chaque module session-*.js est dans la liste",
+  [...imports.keys()].filter((f) => /^session-/.test(f) && f !== "session-grade.js" && !SESSION.has(f)));
 check("oracle-functions.js n'importe rien", imports.get("oracle-functions.js") ?? ["module absent"]);
 check("oracle-install.js n'est importé que par ceux qui ouvrent une base",
   [...imports].filter(([f, list]) => list.includes("oracle-install.js") && !INSTALL_USERS.includes(f)).map(([f]) => f));
