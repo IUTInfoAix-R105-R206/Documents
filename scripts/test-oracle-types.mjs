@@ -6,7 +6,7 @@
 //   node scripts/test-oracle-types.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
 import { setupOracle, translateOracle } from "../templates/web-td/js/oracle-compat.js";
-import { rewriteTextLiterals } from "../templates/web-td/js/oracle-types.js";
+import { rewriteMixedOperands, rewriteTextLiterals, TYPES } from "../templates/web-td/js/oracle-types.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -91,6 +91,25 @@ const CASES = [
   ["SELECT k FROM tn WHERE 1 = 0 AND k = 'x'", []],
   ["SELECT k FROM tn WHERE k = '2'", col(2)],
   ["SELECT k FROM tn WHERE k = ' 1 '", col(1)],
+  // Colonne, calcul ou sous-requête : le texte est converti (rewriteMixedOperands).
+  ["SELECT k FROM tn WHERE s = k", "ORA-01722"],
+  ["SELECT k FROM tn WHERE k = s", "ORA-01722"],
+  ["SELECT k FROM tn WHERE k + 0 = LOWER(s)", "ORA-01722"],
+  ["SELECT k FROM tn WHERE s = (SELECT MAX(k) FROM te)", "ORA-01722"],
+  ["SELECT k FROM tn WHERE s IN (SELECT k FROM te)", "ORA-01722"],
+  ["SELECT k FROM tn WHERE (k, s) IN ((1, 1), (2, 2))", "ORA-01722"],
+  ["SELECT te.k FROM te WHERE te.s = te.k", []],
+  ["SELECT k FROM tn WHERE k = 2 AND s || '.0' = k + 0", col(2)],
+  ["SELECT k FROM tn WHERE k = 2 AND s || '.0' IN (SELECT k FROM tn)", col(2)],
+  ["SELECT COUNT(*) FROM tn HAVING COUNT(*) = '2.0'", col(2)],
+  ["SELECT k FROM (SELECT k, '0' || RANK() OVER (ORDER BY k) r FROM tn) WHERE r = k ORDER BY k", col(1, 2), true],
+  ["SELECT k FROM tn WHERE d = (SELECT '01-JAN-24' FROM dual)", col(1)],
+  ["SELECT k FROM tn WHERE d = (SELECT '2024-01-01' FROM dual)", "ORA-01861"],
+  ["SELECT k FROM tn WHERE d > UPPER('01-jan-24')", col(2)],
+  ["SELECT k FROM tn WHERE s = c", []],
+  // ORDER BY de la sous-requête : il porte sur le texte ('10' avant '9'), pas sur le nombre converti.
+  ["SELECT k + 8 FROM tn WHERE k + 8 IN (SELECT TO_CHAR(k + 8) x FROM tn ORDER BY x FETCH FIRST 1 ROWS ONLY)", col(10)],
+  ["SELECT k + 8 FROM tn WHERE k + 8 = ANY (SELECT TO_CHAR(k + 8) FROM tn ORDER BY 1 FETCH FIRST 1 ROWS ONLY)", col(10)],
   // JOIN sans ON ni USING : ORA-02000.
   ["SELECT tn.k FROM tn LEFT OUTER JOIN te", J],
   ["SELECT tn.k FROM tn LEFT OUTER JOIN te WHERE tn.k = te.k", J],
@@ -135,6 +154,26 @@ const NUMERIC = new Set(["K"]);
 for (const [sql] of CASES) {
   const once = rewriteTextLiterals(translateOracle(sql), NUMERIC);
   if (rewriteTextLiterals(translateOracle(once), NUMERIC) !== once) { ko++; console.log(`✗ traduction non idempotente : ${sql}`); }
+}
+// Passe des comparaisons mixtes : rejouée sur son résultat, elle ne change plus rien ; types égaux
+// ou inconnus, elle ne change rien du tout.
+const SCHEMA = { tn: ["k", "s", "d", "c"], te: ["k", "s"], tj: ["k"], tx: ["u"] };
+SCHEMA[TYPES] = { tn: ["NUMBER", "VARCHAR2(10)", "DATE", "CHAR(3)"], te: ["NUMBER", "VARCHAR2(10)"], tj: ["NUMBER"], tx: [null] };
+for (const [sql] of CASES) {
+  const once = rewriteMixedOperands(translateOracle(sql), SCHEMA);
+  if (rewriteMixedOperands(once, SCHEMA) !== once) { ko++; console.log(`✗ comparaison mixte non idempotente : ${sql}`); }
+}
+for (const sql of ["SELECT k FROM tn WHERE s = c AND k = 1", "SELECT u FROM tx WHERE u = 1", "SELECT u FROM tx, tn WHERE u = s",
+  "SELECT k FROM tn WHERE k IN (SELECT k FROM te)", "SELECT k FROM tn WHERE d = (SELECT MAX(d) FROM tn)"]) {
+  if (rewriteMixedOperands(sql, SCHEMA) !== sql) { ko++; console.log(`✗ requête modifiée sans raison : ${sql}`); }
+}
+// Tables dérivées qui citent deux fois leur colonne : temps linéaire (types retenus par opérande).
+{
+  let from = "tn";
+  for (let i = 0; i < 40; i++) from = `(SELECT COALESCE(k, k) AS k FROM ${from})`;
+  const start = performance.now();
+  rewriteMixedOperands(`SELECT k FROM ${from} WHERE k = 'a' || 'b'`, SCHEMA);
+  if (performance.now() - start > 2000) { ko++; console.log("✗ comparaison mixte : temps exponentiel sur des tables dérivées imbriquées"); }
 }
 console.log(`${ok}/${CASES.length} OK - types et jointures`);
 process.exit(ko ? 1 : 0);
