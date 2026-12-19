@@ -5,7 +5,7 @@
 // s'empilent, chacune avec les méthodes de la précédente :
 //   SqlTokens   (ici)                  jetons et parenthèses ;
 //   SqlReader   (query-reading.js)     + structure de la requête : reading(), selectAt(k) ;
-//   Rewriter    (oracle-compat.js)     + traduction vers SQLite.
+//   Rewriter    (oracle-translate.js)     + traduction vers SQLite.
 // Les contrôles et les réécritures de la simulation emploient SqlReader.
 
 import { RESERVED } from "./oracle-functions.js";

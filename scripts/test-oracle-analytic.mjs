@@ -5,7 +5,7 @@
 // « analytiques et WITH TIES »).
 //   node scripts/test-oracle-analytic.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

@@ -3,7 +3,7 @@
 // De bout en bout sous Oracle : sonde « Arguments et conditions ».
 //   node scripts/test-oracle-arguments.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { joinOperators } from "../templates/web-td/js/sql-tokens.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { createRequire } from "node:module";
