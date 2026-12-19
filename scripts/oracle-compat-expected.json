@@ -1,14 +1,14 @@
 {
  "translations": [
   "SELECT dateDep, ORA_ADD(dateDep, duree) AS dateRetour FROM Planning P INNER JOIN Voyage V ON P.idV = V.idV",
-  "SELECT ORA_SUB(ORA_SUB(a, b), c), ORA_SUB(ORA_ADD(a, ORA_DIV(b * c, d)), e), ORA_DIV(-a, -b), ORA_DIV((ORA_ADD(a, b)), (ORA_SUB(c, d))), ORA_ADD(ORA_CONCAT('x', a), 1) FROM t",
-  "SELECT AVG(ORA_DIV((ORA_ADD(COALESCE(moyCC, 0) * coefCC, COALESCE(moyTest, 0) * coefTest)), (ORA_ADD(coefCC, coefTest)))) FROM Note",
+  "SELECT ORA_SUB(ORA_SUB(a, b), c), ORA_SUB(ORA_ADD(a, ORA_DIV(CAST(ORA_MUL(b, c) AS NUMERIC), d)), e), ORA_DIV(-a, -b), ORA_DIV((ORA_ADD(a, b)), (ORA_SUB(c, d))), ORA_ADD(ORA_CONCAT('x', a), 1) FROM t",
+  "SELECT CAST(ORA_SNAP(AVG(ORA_DIV((ORA_ADD(CAST(ORA_MUL(COALESCE(moyCC, 0), coefCC) AS NUMERIC), CAST(ORA_MUL(COALESCE(moyTest, 0), coefTest) AS NUMERIC))), (ORA_ADD(coefCC, coefTest))))) AS NUMERIC) FROM Note",
   "SELECT x FROM t WHERE d BETWEEN ORA_SUB(ORA_TO_DATE('2004-06-01', 'YYYY-MM-DD'), 7) AND ORA_ADD(d, 1) ORDER BY 1 NULLS LAST",
   "SELECT CASE WHEN a > ORA_SUB(b, 1) THEN ORA_DIV(a, 2) ELSE -1 END, COUNT(*), t.*, ORA_ADD(s.a, 1) FROM t, s",
   "SELECT 'a - b / c' AS lib, ORA_SUB([x-y], 1) FROM t -- commentaire a - b",
   "SELECT ORA_SUB(a, b) FROM t",
-  "SELECT ORA_CONCAT(ORA_LPAD('-', 2 * (ORA_SUB(ORA_ADD(MAX(LEVEL) OVER (), 1), LEVEL)), '-'), libelle) FROM MODULE",
-  "SELECT ORA_DIV(SUM(x) OVER (PARTITION BY y ORDER BY z NULLS LAST), 2), ORA_SUB(COUNT(*) FILTER (WHERE ORA_AS_NUM(a) > 1), 1) FROM t",
+  "SELECT ORA_CONCAT(ORA_LPAD('-', CAST(ORA_MUL(2, (ORA_SUB(ORA_ADD(MAX(LEVEL) OVER (), 1), LEVEL))) AS NUMERIC), '-'), libelle) FROM MODULE",
+  "SELECT ORA_DIV(CAST(ORA_SNAP(SUM(x) OVER (PARTITION BY y ORDER BY z NULLS LAST)) AS NUMERIC), 2), ORA_SUB(COUNT(*) FILTER (WHERE ORA_AS_NUM(a) > 1), 1) FROM t",
   "INSERT INTO t VALUES (ORA_SUB(2, 1)); SELECT ORA_SUB(a, 1) FROM t",
   "CREATE VIEW v AS SELECT ORA_DIV(a, 2) AS m FROM t",
   "SELECT ORA_SUB(1e-5, 2), x.5, ORA_SUB(a, 1), ORA_DIV(3, 0) FROM t WHERE p.x = q.x(+)",
@@ -26,13 +26,13 @@
   "SELECT ORA_MOD(7, 2), ORA_TRUNC(x, NULL), ORA_TRUNC(d, 'MM'), ORA_ADD_MONTHS(d, 1), ORA_MONTHS_BETWEEN(a, b), ORA_LAST_DAY(d), ORA_INITCAP(nom)",
   "SELECT ORA_ADD(ORA_TO_NUMBER('12'), 1), t.NVL(1), NVL(1), NVL(1, 2, 3), ORA_NVL(a, b), ORA_NVL(a, b), ORA_NVL(a, ORA_NVL(b, 0))",
   "SELECT COUNT(*) FROM t WHERE ORA_SUBSTR(nom, 1, 1) = 'A' AND ORA_NVL(cat, 'X') <> 'Y'",
-  "SELECT ORA_ROUND(x, NULL), ORA_ROUND(x, 2), ORA_ROUND(AVG(s), 2), ORA_ROUND(x, 0), ORA_ROUND(x, 0), ORA_TO_NUMBER(x)",
+  "SELECT ORA_ROUND(x, NULL), ORA_ROUND(x, 2), ORA_ROUND(CAST(ORA_SNAP(AVG(s)) AS NUMERIC), 2), ORA_ROUND(x, 0), ORA_ROUND(x, 0), ORA_TO_NUMBER(x)",
   "SELECT ORA_CAST_TEXT(x, 10, 0), ORA_RPAD(ORA_CAST_TEXT(x, 3, 2), 3, ' '), ORA_CAST_DATE(d), ORA_CAST_DATE(x), ORA_TO_NUMBER(ORA_ADD(a, 1))",
   "SELECT h FROM Vol WHERE ORA_AS_DATE(h) >= ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') > ORA_AS_DATE(V.h) AND ORA_AS_DATE(h) < ORA_SYSDATE() AND ORA_AS_DATE(d) = ('2004-01-01')",
   "SELECT h FROM Vol WHERE ORA_AS_DATE(h) NOT BETWEEN ORA_TO_DATE('18', 'HH24') AND ORA_TO_DATE('20', 'HH24') OR ORA_AS_DATE(ORA_ADD(h, 1)) = ORA_TO_DATE('18', 'HH24')",
   "SELECT h FROM Vol WHERE 5 < ORA_AS_NUM(ORA_SUB(ORA_TO_DATE(a, NULL), ORA_TO_DATE(b, NULL))) AND ORA_AS_NUM(ORA_SUB(ORA_SYSDATE(), d)) > 3 AND ORA_TO_DATE(h, 'HH24:MI') >= ORA_TO_DATE('18', 'HH24')",
   "UPDATE t SET d = ORA_TO_DATE('18', 'HH24'), e = ORA_SYSDATE() WHERE ORA_AS_DATE(d) = ORA_TO_DATE('19', 'HH24'); SELECT 1 FROM t WHERE ORA_AS_DATE(d) = ORA_SYSDATE()",
-  "SELECT h FROM Vol WHERE ORA_AS_NUM(h) >= 18 AND -5 < ORA_AS_NUM(V.n) AND ORA_AS_NUM(n) NOT BETWEEN 1 AND 3 AND 1 = 1 AND n = 2 * 3 AND ORA_AS_NUM(ORA_ADD(n, 1)) <> 4",
+  "SELECT h FROM Vol WHERE ORA_AS_NUM(h) >= 18 AND -5 < ORA_AS_NUM(V.n) AND ORA_AS_NUM(n) NOT BETWEEN 1 AND 3 AND 1 = 1 AND n = CAST(ORA_MUL(2, 3) AS NUMERIC) AND ORA_AS_NUM(ORA_ADD(n, 1)) <> 4",
   "SELECT n FROM t GROUP BY n HAVING ORA_AS_NUM(COUNT(*)) >= 2; UPDATE t SET a = 1, b = 2 WHERE ORA_AS_NUM(a) = 3",
   "SELECT h FROM Vol WHERE h >= ORA_HOUR_TEXT('18:00', h) AND ORA_HOUR_TEXT('18h', V.h) < V.h AND h NOT BETWEEN ORA_HOUR_TEXT('18', h) AND '20' AND ville = 'PARIS' AND ORA_CONCAT(a, '18') = 'x'",
   "UPDATE t SET h = '18:00' WHERE h = ORA_HOUR_TEXT('19:00', h) AND (SELECT MAX(h) FROM t) = ORA_HOUR_TEXT('20:00', (SELECT MAX(h) FROM t)) AND h IN ('18', '19') AND ORA_HOUR_TEXT('18', '18') = ORA_HOUR_TEXT('18', '18')",
@@ -47,7 +47,7 @@
   "SELECT a FROM t ORDER BY a DESC NULLS FIRST LIMIT 5",
   "SELECT a FROM t WHERE a = (WITH [ora-01427 #1]([ora-01427]) AS (SELECT b FROM u) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1]))) AND ORA_AS_NUM((WITH [ora-01427 #2]([ora-01427]) AS (SELECT c FROM v WHERE v.k = t.k) SELECT [ora-01427] FROM [ora-01427 #2] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #2])))) > 2",
   "SELECT a, (WITH [ora-01427 #1]([ora-01427]) AS (SELECT b FROM u WHERE u.k = t.k) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1]))), ORA_NVL((WITH [ora-01427 #2]([ora-01427]) AS (SELECT c FROM v) SELECT [ora-01427] FROM [ora-01427 #2] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #2]))), 0) FROM t",
-  "SELECT a FROM t WHERE a = (SELECT MAX(b) FROM u) AND a > (WITH [ora-01427 #1]([ora-01427]) AS (SELECT AVG(b) FROM u GROUP BY c) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1])))",
+  "SELECT a FROM t WHERE a = (SELECT MAX(b) FROM u) AND a > (WITH [ora-01427 #1]([ora-01427]) AS (SELECT CAST(ORA_SNAP(AVG(b)) AS NUMERIC) FROM u GROUP BY c) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1])))",
   "SELECT a FROM t WHERE a = (WITH [ora-01427 #1]([ora-01427]) AS (SELECT b FROM u UNION SELECT c FROM v) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1]))) OR a IN (SELECT b FROM u)",
   "UPDATE t SET a = (WITH [ora-01427 #1]([ora-01427]) AS (SELECT b FROM u WHERE u.k = t.k) SELECT [ora-01427] FROM [ora-01427 #1] WHERE ORA_SINGLE((SELECT COUNT(*) FROM [ora-01427 #1]))) WHERE (NOT ((WITH q_(q_) AS (SELECT b FROM u) SELECT ORA_AS_NUM(COUNT(*)) = 0 FROM q_) OR (a <= (WITH q_(q_) AS (SELECT b FROM u) SELECT MIN(q_) FROM q_) AND ((WITH q_(q_) AS (SELECT b FROM u) SELECT COUNT(q_) = COUNT(*) FROM q_) OR NULL))))",
   "SELECT * FROM (SELECT a FROM t) x WHERE EXISTS (SELECT 1 FROM u) AND a = (SELECT CASE WHEN ORA_AS_NUM(COUNT(*)) = 0 THEN 1 END FROM u)",
@@ -170,7 +170,76 @@
    "err": "ORA-00932: inconsistent datatypes: expected NUMBER got DATE"
   },
   {
-   "ok": 0.30000000000000004
+   "ok": "12"
+  },
+  {
+   "ok": "0.3"
+  },
+  {
+   "ok": "435"
+  },
+  {
+   "ok": "24"
+  },
+  {
+   "err": "ORA-01722: invalid number"
+  },
+  {
+   "ok": null
+  },
+  {
+   "err": "ORA-00932: inconsistent datatypes: expected NUMBER got DATE"
+  },
+  {
+   "ok": "1"
+  },
+  {
+   "ok": "1e-10"
+  },
+  {
+   "ok": "21.19"
+  },
+  {
+   "ok": "0.3333333333333333"
+  },
+  {
+   "ok": "12"
+  },
+  {
+   "ok": null
+  },
+  {
+   "ok": "1.4142135623730951"
+  },
+  {
+   "ok": "0.037037037037037035"
+  },
+  {
+   "err": "ORA-01426: numeric overflow"
+  },
+  {
+   "ok": "3e+18"
+  },
+  {
+   "ok": 1000000000000000.1
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 0.1
+  },
+  {
+   "ok": 3
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": "3"
+  },
+  {
+   "ok": 0.3
   },
   {
    "ok": -1
@@ -887,7 +956,7 @@
    "ok": "@MOIS@-01"
   },
   {
-   "ok": 5
+   "ok": "5"
   },
   {
    "ok": null
