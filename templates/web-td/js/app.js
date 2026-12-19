@@ -7,6 +7,7 @@ import { makeStore, buildExport, parseExport, downloadText, exportFilename } fro
 import { createEditor } from "./editor.js";
 import { queryFeedback, sessionFeedback, errorFeedback, renderFeedback, feedbackText, resultText, stepsText } from "./feedback.js";
 import { el, debounce, renderTable, renderSteps, zoomButtons, barTitle, statementNode, reloadNotice } from "./ui.js";
+import { load } from "./load.js";
 
 let questions = null;
 let store = null;
@@ -153,7 +154,7 @@ async function renderSchemaPanel(root) {
   details.appendChild(pre);
   root.appendChild(details);
   try {
-    const text = await fetch(questions.database.schemaFile).then((r) => r.text());
+    const text = await load(questions.database.schemaFile).then((r) => r.text());
     pre.textContent = upcaseSql(text.trim());
   } catch {
     pre.textContent = "(schéma indisponible)";
@@ -477,7 +478,7 @@ function updateProgress() {
 async function main() {
   const root = document.getElementById("app");
   try {
-    questions = await fetch("questions.json").then((r) => r.json());
+    questions = await load("questions.json").then((r) => r.json());
   } catch {
     root.replaceChildren(reloadNotice("Les questions ne sont pas arrivées."));
     return;
@@ -534,4 +535,8 @@ async function main() {
   if (failure) setFailed(failure); else setReady();
 }
 
-main().catch((e) => { setFailed(e); throw e; }); // page en défaut : rien ne reste en attente
+main().catch((e) => { // page en défaut : elle le dit, et rien ne reste en attente
+  document.getElementById("app").prepend(reloadNotice("La page n'a pas pu s'afficher en entier."));
+  setFailed(e);
+  throw e;
+});

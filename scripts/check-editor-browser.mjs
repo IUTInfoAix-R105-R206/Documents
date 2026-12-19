@@ -278,7 +278,8 @@ async function open(site, probe) {
 // ── Fichier non reçu au chargement (réseau coupé ou changé) : jamais de page vide ─
 {
   for (const [site, suffix] of [[sites.sql, "js/ui.js"], [sites.sql, "js/app.js"], [sites.sql, "questions.json"], [sites.sql, "js/serve-td.js"],
-    [sites.sandbox, "js/ui.js"], [sites.sandbox, "sandbox.json"], [sites.sandbox, "js/serve.js"]]) {
+    [sites.sql, "js/worker.js"], [sites.sql, "data/schema.sql"], [sites.sql, "data/oracle.sql"], [sites.sql, "sql-wasm.wasm"],
+    [sites.sandbox, "js/ui.js"], [sites.sandbox, "sandbox.json"], [sites.sandbox, "js/serve.js"], [sites.sandbox, "js/worker.js"], [sites.sandbox, ".sql"]]) {
     const page = await browser.newPage();
     held = { suffix };
     await page.goto(`${base}/${site}/`);

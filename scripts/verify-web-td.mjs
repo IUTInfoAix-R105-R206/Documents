@@ -31,7 +31,7 @@ function readJson(p) { return JSON.parse(readFileSync(p, "utf8")); }
 // l'étudiant), appelés directement : sql.js en global et fichiers lus sur disque, comme
 // dans la page ; engine.js résout vendor/sqljs/ relativement au répertoire du site.
 globalThis.initSqlJs = require(resolve(siteDir, "vendor/sqljs/sql-wasm.js"));
-globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(siteDir, p), "utf8") });
+globalThis.fetch = async (p) => ({ ok: true, text: async () => readFileSync(resolve(siteDir, p), "utf8") });
 process.chdir(siteDir);
 const engine = await import(resolve(siteDir, "js/engine.js"));
 const { makeEvaluator } = await import(resolve(siteDir, "js/evaluator.js"));

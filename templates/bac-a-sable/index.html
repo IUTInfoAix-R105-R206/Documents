@@ -15,7 +15,8 @@
     // Écrit ici, car c'est peut-être js/ui.js (reloadNotice) qui manque.
     function scriptFailed() {
       document.getElementById("app").innerHTML = '<div class="fatal" role="alert"><p>La page n\'est pas arrivée en entier. ' +
-        'Vérifiez votre connexion, puis rechargez la page.</p>' +
+        (location.protocol === "file:" ? 'Elle ne marche pas ouverte depuis un dossier : ouvrez son adresse en https.</p>'
+          : 'Vérifiez votre connexion, puis rechargez la page.</p>') +
         '<button type="button" class="btn" onclick="location.reload()">Recharger la page</button></div>';
     }
   </script>

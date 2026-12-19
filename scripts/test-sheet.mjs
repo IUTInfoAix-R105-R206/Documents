@@ -257,7 +257,7 @@ test("se désabonner deux fois ne retire pas un autre abonné", async () => {
 const site = process.argv[2] && resolve(process.argv[2]);
 if (site) {
   globalThis.initSqlJs = createRequire(import.meta.url)(resolve(site, "vendor/sqljs/sql-wasm.js"));
-  globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(site, p), "utf8") });
+  globalThis.fetch = async (p) => ({ ok: true, text: async () => readFileSync(resolve(site, p), "utf8") });
   const engine = await import(resolve(site, "js/engine.js"));
   const { makeEvaluator } = await import(resolve(site, "js/evaluator.js"));
   const questions = JSON.parse(readFileSync(resolve(site, "questions.json"), "utf8"));

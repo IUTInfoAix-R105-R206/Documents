@@ -24,7 +24,7 @@ const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 // Moteur LIVRÉ (engine.js) : sql.js en global et fetch des fichiers du site, comme dans
 // la page ; engine.js résout vendor/sqljs/ relativement au répertoire du site.
 globalThis.initSqlJs = require(resolve(site, "vendor/sqljs/sql-wasm.js"));
-globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(site, p), "utf8") });
+globalThis.fetch = async (p) => ({ ok: true, text: async () => readFileSync(resolve(site, p), "utf8") });
 process.chdir(site);
 const engine = await import(resolve(site, "js/engine.js"));
 const { makeEvaluator } = await import(resolve(site, "js/evaluator.js"));

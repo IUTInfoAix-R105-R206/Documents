@@ -3,6 +3,7 @@
 
 import { connect } from "./remote.js";
 import { el, debounce, renderTable, renderSteps, storage, button, zoomButtons, barTitle, reloadNotice } from "./ui.js";
+import { load } from "./load.js";
 import { createEditor } from "./editor.js";
 import { downloadText } from "./store.js";
 
@@ -174,20 +175,18 @@ function build(root, config, workspace) {
 async function main() {
   const root = document.getElementById("app");
   root.replaceChildren(el("p", { class: "engine-status", text: "Chargement de la base…" }));
-  const load = async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url} : ${response.status}`);
-    return response;
-  };
+  let config, remote;
   try {
-    const config = await (await load("sandbox.json")).json();
+    config = await (await load("sandbox.json")).json();
     document.title = `${config.label} - ${config.title}`;
     const dataScript = await (await load(config.dataFile)).text();
     const spawn = () => new Worker("js/worker.js", { name: "serve.js" });
-    build(root, config, await connect(spawn, { mode: config.mode, dataScript }));
+    remote = await connect(spawn, { mode: config.mode, dataScript });
   } catch (e) {
     root.replaceChildren(reloadNotice(`La base n'a pas pu être chargée : ${e.message || e}.`));
+    return;
   }
+  build(root, config, remote);
 }
 
 main();
