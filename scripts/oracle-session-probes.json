@@ -8078,6 +8078,27 @@
      "SELECT * FROM eku;",
      "CREATE TABLE ekx AS SELECT CASE WHEN id = 1 THEN NULL + 1 END b1 FROM ek;"
    ]
+ },
+ {
+   "name": "Chaînes q'[…]' et nq'[…]'",
+   "script": [
+     "CREATE TABLE qt (a VARCHAR2(20) DEFAULT q'[l'eau]', b NUMBER, c VARCHAR2(10) CHECK (c IN (q'{a}', q'!b'c!')));",
+     "INSERT INTO qt (b, c) VALUES (1, q'[b'c]');",
+     "INSERT INTO qt VALUES (q'[x;y]', 2, 'a');",
+     "INSERT INTO qt (b, c) VALUES (3, q'[z]');",
+     "UPDATE qt SET a = q'(d'un)' WHERE a = q'[l'eau]';",
+     "CREATE VIEW qv AS SELECT a, q'[d'or]' AS o FROM qt WHERE a = q'[d'un]';",
+     "SELECT * FROM qv;",
+     "CREATE TABLE qc AS SELECT q'[l'eau]' AS a, nq'[é'a]' AS b FROM dual;",
+     "SELECT column_name, data_type, data_length FROM user_tab_columns WHERE table_name = 'QC' ORDER BY column_id;",
+     "SELECT q'[l'eau]' a, q'{a}' b, Q'(a)b)' c, q'<a>' d, q'!a'b!' e, q'|x|' f, q'XabcX' g, q'a1a' h, q'[a]]' i, q'[[a]]' j, q'[a]b]' k, nq'[é]' l, q'[a;b]' m, q'[a -- b]' n, q'[a /* b]' o FROM dual;",
+     "SELECT q'[]' a, NVL(q'[]', 'vide') b, 'a' || q'[]' || 'b' c, LENGTH(q'[a'']') d, q'[a]' || 'b' e, TRIM(q'[ a ]') f, TO_CHAR(DATE q'[2026-01-01]', q'[YYYY]') g FROM dual;",
+     "SELECT 1 FROM dual WHERE q'[a]' = 'a' AND 'b' IN (q'[b]', 'c') AND q'[]' IS NULL;",
+     "SELECT q.x FROM (SELECT 'a' x FROM dual) q;",
+     "SELECT 'a' q FROM dual;",
+     "SELECT 1 FROM dual WHERE 'a' IS q'[b]';",
+     "DELETE FROM qt WHERE a LIKE q'[d'%]';"
+   ]
  }
 ]
 }

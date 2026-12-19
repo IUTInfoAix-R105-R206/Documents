@@ -29,7 +29,7 @@ const SESSION = new Map([
   ["session-catalog.js", ["error-explain.js", "oracle-headers.js", "session-errors.js", "session-names.js", "session-parser.js"]],
   ["session-views.js", ["oracle-functions.js", "oracle-headers.js", "session-names.js", "session-parser.js"]],
   ["session-database.js", ["execute.js", "oracle-arguments.js", "oracle-conditions.js", "oracle-headers.js", "oracle-run.js",
-    "oracle-scalar.js", "oracle-translate.js", "oracle-types.js", "session-errors.js"]],
+    "oracle-scalar.js", "oracle-translate.js", "oracle-types.js", "session-errors.js", "sql-tokens.js"]],
   ["session-tables.js", ["oracle-translate.js", "session-errors.js", "session-names.js"]],
   ["session-dictionary.js", ["session-catalog.js", "session-errors.js", "session-names.js"]],
   ["session-columns.js", ["expression-reading.js", "oracle-headers.js", "result-types.js", "session-errors.js",

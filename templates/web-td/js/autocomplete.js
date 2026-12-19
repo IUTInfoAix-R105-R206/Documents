@@ -17,6 +17,7 @@
 // scripts/test-autocomplete.mjs. Le reste (popup, position du curseur) est du DOM.
 
 import { FUNCTIONS, SIMULATED, AGGREGATES } from "./oracle-functions.js";
+import { maskQStrings } from "./sql-tokens.js";
 
 const SQL_KEYWORDS = [
   "SELECT", "DISTINCT", "FROM", "WHERE", "GROUP", "BY", "HAVING", "ORDER", "ASC", "DESC",
@@ -647,6 +648,8 @@ function statementSeparators(text) {
 export function suggest(mode, textBefore, schema, force = false, fullText = null) {
   if (mode === "algebra") { textBefore = prepareAlgebra(textBefore); if (fullText) fullText = prepareAlgebra(fullText); }
   if (mode !== "algebra") {
+    textBefore = maskQStrings(textBefore);
+    if (fullText) fullText = maskQStrings(fullText);
     // Commentaires ignorés (à longueur égale) : ni contexte, ni « ; », ni complétion dedans.
     if (blankComments(textBefore + "x").endsWith(" ")) return { start: textBefore.length, word: "", items: [] };
     textBefore = blankComments(textBefore);
