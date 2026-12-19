@@ -495,10 +495,9 @@ export function rewriteOracleSyntax(sql) {
   return new Rewriter(sql).run();
 }
 
-// views : noms des vues de la base, en majuscules (Set), pour CONNECT BY sur une vue.
 // Étapes de la traduction, dans l'ordre : chacune reçoit le texte rendu par la précédente et le
 // laisse tel quel s'il n'y a rien à récrire.
-// views : noms des vues de la base (majuscules), qui n'ont pas de rowid ; null si inconnus.
+// views : noms des vues de la base (Set, en majuscules), pour CONNECT BY : une vue n'a pas de rowid ; null si inconnus.
 const steps = (views) => [
   joinOperators,              // ^=, « > = »… → opérateurs que SQLite lit
   // Écritures qu'Oracle admet et que SQLite ne lit pas
