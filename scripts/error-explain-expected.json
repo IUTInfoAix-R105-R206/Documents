@@ -3,6 +3,18 @@
   "sql": "SELECT numPil, nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil",
   "error": "ORA-00918: NUMPIL: column ambiguously specified - appears in VOL and PILOTE - la colonne numPil existe dans plusieurs tables du FROM (Pilote et Vol) : préfixez-la par la table ou l'alias voulu, Pilote.numPil ou Vol.numPil."
  },
+ "SQL - jointure entre parenthèses : colonne d'une sous-requête": {
+  "sql": "SELECT p.nomPil FROM ((SELECT numPil FROM Pilote) p JOIN Vol v ON p.numPil = v.numPil)",
+  "error": "ORA-00904: \"P\".\"NOMPIL\": invalid identifier - la sous-requête p ne renvoie que numPil : ajoutez nomPil à son SELECT (ou donnez cet alias à l'une de ses colonnes)."
+ },
+ "SQL - jointure entre parenthèses : colonne d'une table": {
+  "sql": "SELECT p.ville FROM (Pilote p JOIN Vol v ON p.numPil = v.numPil)",
+  "error": "ORA-00904: \"P\".\"VILLE\": invalid identifier - la table Pilote n'a pas de colonne ville (colonnes : numPil, nomPil, adresse, salaire)."
+ },
+ "SQL - jointure entre parenthèses : alias inconnu": {
+  "sql": "SELECT x.nomPil FROM (Pilote p JOIN Vol v ON p.numPil = v.numPil)",
+  "error": "ORA-00904: \"X\".\"NOMPIL\": invalid identifier - x n'est ni une table ni un alias du FROM (disponibles : p et v)."
+ },
  "SQL - ambiguë (JOIN)": {
   "sql": "SELECT numAv FROM Vol JOIN Avion ON Vol.numAv = Avion.numAv",
   "error": "ORA-00918: NUMAV: column ambiguously specified - appears in  and  - la colonne numAv existe dans plusieurs tables du FROM (Vol et Avion) : préfixez-la par la table ou l'alias voulu, Vol.numAv ou Avion.numAv."

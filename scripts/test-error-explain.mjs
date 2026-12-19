@@ -37,6 +37,12 @@ INSERT INTO Vol VALUES (10, 1, 100, 'NICE', 'PARIS'), (11, 2, 100, 'PARIS', 'NIC
 const QUERIES = [
   // Colonnes et tables
   ["ambiguë", "SELECT numPil, nomPil FROM Pilote, Vol WHERE Pilote.numPil = Vol.numPil"],
+  ["jointure entre parenthèses : colonne d'une sous-requête",
+    "SELECT p.nomPil FROM ((SELECT numPil FROM Pilote) p JOIN Vol v ON p.numPil = v.numPil)"],
+  ["jointure entre parenthèses : colonne d'une table",
+    "SELECT p.ville FROM (Pilote p JOIN Vol v ON p.numPil = v.numPil)"],
+  ["jointure entre parenthèses : alias inconnu",
+    "SELECT x.nomPil FROM (Pilote p JOIN Vol v ON p.numPil = v.numPil)"],
   ["ambiguë (JOIN)", "SELECT numAv FROM Vol JOIN Avion ON Vol.numAv = Avion.numAv"],
   ["ambiguë (alias)", "SELECT numPil FROM Pilote P JOIN Vol V ON P.numPil = V.numPil"],
   ["ambiguë (auto-jointure)", "SELECT villeDep FROM Vol, Vol WHERE numVol = 10"],

@@ -57,6 +57,19 @@ const at = (q, text, nth = 0) => {
   check("x du SELECT principal : bloc 0", q.blockOf(at(q, "x", 1)) === 0);
 }
 {
+  // Jointure entre parenthèses : ses relations, dans un même élément du FROM.
+  const read = (sql) => {
+    const q = readQuery(sql);
+    return q.relations.map((r) => `${r.table === null ? "()" : q.tokens[r.table][1]} ${r.alias === null ? "-" : q.tokens[r.alias][1]} ${r.source}${r.joined ? "j" : ""}`).join();
+  };
+  check("FROM (a t1 JOIN b t2 …)", read("SELECT 1 FROM (a t1 JOIN b t2 ON t1.x = t2.x)") === "a t1 1j,b t2 1j");
+  check("FROM ((SELECT …) t1 JOIN …)", read("SELECT 1 FROM ((SELECT x FROM a) t1 JOIN b t2 ON t1.x = t2.x)") === "() t1 1j,a - 2,b t2 1j");
+  check("FROM ((a JOIN b …) JOIN c …), d", read("SELECT 1 FROM ((a JOIN b ON 1 = 1) JOIN c ON 1 = 1), d") === "a - 1j,d - 2,b - 1j,c - 1j");
+  check("c JOIN (a JOIN b …)", read("SELECT 1 FROM c JOIN (a JOIN b ON 1 = 1) ON 1 = 1") === "c - 1j,a - 1j,b - 1j");
+  check("table dérivée seule", read("SELECT 1 FROM (SELECT x FROM a) k") === "() k 1,a - 2");
+  check("parenthèse non fermée", read("SELECT 1 FROM (a JOIN b").startsWith("b"));
+}
+{
   // Parenthèses en trop : chacune ouvre une requête, la plus extérieure donne la nature.
   const kinds = (sql) => readQuery(sql).blocks.slice(1).map((b) => b.kind).join();
   check("(((SELECT …)))", kinds("SELECT a FROM t WHERE a = (((SELECT b FROM u)))") === "sub,branch,branch");
