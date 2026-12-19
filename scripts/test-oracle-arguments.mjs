@@ -61,6 +61,11 @@ const CASES = [
   [W("v = 'LYON' IS TRUE"), col(1)], [W("v LIKE 'L%' IS TRUE"), col(1)], [W("v IN ('LYON', 'x') IS TRUE"), col(1)], [W("'abc' = 'x' IS FALSE"), col(1, 2)],
   ...["d IS TRUE", "d + 1 IS TRUE", "d IS FALSE", "n > 5 AND d IS TRUE", "DATE '2026-01-01' IS TRUE"].map((c) => [W(c), "ORA-00932: expression ("]),
   [W("d IS NOT TRUE"), "ORA-61803: argument of IS NOT TRUE"], [W("NOT d IS TRUE"), "ORA-61803: argument of IS NOT TRUE"],
+  // La clause de la date se lit hors des sous-requêtes et des CASE déjà fermés.
+  ...["n = (SELECT 1 FROM dual) AND d IS TRUE", "EXISTS (SELECT 1 FROM dual) AND d IS TRUE", "CASE WHEN n = 1 THEN 1 END = 1 AND d IS TRUE",
+    "NVL(d IS TRUE, FALSE)"].map((c) => [W(c), "ORA-00932: expression ("]),
+  ["SELECT n FROM px WHERE n = 1 ORDER BY d IS TRUE", "ORA-61803: argument of IS TRUE"],
+  ["SELECT COUNT(*) FROM px WHERE n = 1 GROUP BY d IS TRUE", "ORA-61803: argument of IS TRUE"],
   ["SELECT d IS TRUE FROM px", "ORA-61803: argument of IS TRUE"], ["SELECT CASE WHEN d IS TRUE THEN 1 END FROM px", "ORA-61803: argument of IS TRUE"],
   // IS, ISNULL, NOT NULL.
   [W("v IS ''"), IS("")],

@@ -33,7 +33,7 @@ export function oraBool(v, constant) {
   if (v === null || typeof v === "number") return v;
   const value = booleanOf(v);
   if (value === undefined) {
-    throw constant ? notBoolean(v) : `ORA-61800: invalid boolean literal: ${v} - une colonne ou une expression de texte, seule, ` +
+    throw constant ? notBoolean(v) : `ORA-61800: invalid boolean literal: ${v} - une colonne ou une expression de texte, seule ou devant IS TRUE, ` +
       "n'est pas une condition (sa valeur est ici « " + v + " ») : comparez-la (ville = 'LYON', ville IS NOT NULL).";
   }
   return value;
@@ -182,7 +182,7 @@ function checkTruth(r, { endingAt, kindOf }, wraps) {
     if (kind !== "CHAR") continue;
     const constant = literalAt(r, span);
     if (constant !== null && booleanOf(constant) === undefined) {
-      return `ORA-61800: invalid boolean literal: ${constant} - IS ${value} s'emploie avec une condition ; « ${constant} » est un ` +
+      return `ORA-61800: invalid boolean literal: ${constant} - IS ${not ? "NOT " : ""}${value} s'emploie avec une condition ; « ${constant} » est un ` +
         "texte : comparez-le (ville = 'LYON').";
     }
     wraps.push([span[0], span[1], "ORA_BOOL(", `, ${constant === null ? 0 : 1})`]);
@@ -193,8 +193,13 @@ function checkTruth(r, { endingAt, kindOf }, wraps) {
 // Date IS TRUE : comparaison refusée dans un WHERE, argument refusé ailleurs ou avec NOT.
 function dateTruth(r, start, not, value) {
   const negated = r.isWord(start - 1, "NOT");
+  // Clause de la date : le mot qui précède, sans lire les sous-requêtes ni les CASE déjà fermés.
   let m = start - 1;
-  while (m >= 0 && !r.isWord(m, "SELECT", "WHERE", "ON", "HAVING", "WHEN", "THEN", "ELSE")) m--;
+  for (let closed = 0; m >= 0; m--) {
+    if (r.isOp(m, ")") || r.isWord(m, "END")) closed++;
+    else if (r.isOp(m, "(") || r.isWord(m, "CASE")) closed = Math.max(0, closed - 1);
+    else if (!closed && r.isWord(m, "SELECT", "WHERE", "ON", "HAVING", "WHEN", "THEN", "ELSE", "GROUP", "ORDER")) break;
+  }
   const hint = "une date n'est ni vraie ni fausse : comparez-la (dateDep > SYSDATE, dateDep IS NOT NULL).";
   return not || negated || !r.isWord(m, "WHERE", "ON", "HAVING")
     ? `ORA-61803: argument of IS ${not !== negated ? "NOT " : ""}${value} must be a column or an expression of boolean data type - ${hint}`
