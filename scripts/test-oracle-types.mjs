@@ -5,7 +5,8 @@
 // ci-dessous ; de bout en bout sous Oracle : sonde « types et jointures ».
 //   node scripts/test-oracle-types.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { setupOracle, translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { rewriteMixedOperands, rewriteTextLiterals, TYPES } from "../templates/web-td/js/oracle-types.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

@@ -1,6 +1,6 @@
 # ADR 0002 - Une simulation d'Oracle qui se lit
 
-Date : 2026-12-19. Statut : proposé.
+Date : 2026-12-19. Statut : accepté.
 
 ## Contexte
 

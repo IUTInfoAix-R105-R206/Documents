@@ -237,7 +237,8 @@ const leaks = Object.entries(results).filter(([, r]) => INTERNAL.test(r.error ??
 for (const [key, r] of leaks) console.log(`✗ ${key} : nom interne dans le message\n    ${r.error}`);
 
 // Sous-requête scalaire : même explication que la requête exécutée sans l'enveloppe ORA-01427.
-const { setupOracle, translateOracle, scalarHeader } = await import(join(JS, "oracle-compat.js"));
+const { translateOracle, scalarHeader } = await import(join(JS, "oracle-compat.js"));
+const { setupOracle } = await import(join(JS, "oracle-install.js"));
 const { explainError, schemaOf } = await import(join(JS, "error-explain.js"));
 const bare = new SQL.Database();
 setupOracle(bare);

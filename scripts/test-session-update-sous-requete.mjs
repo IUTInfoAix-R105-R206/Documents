@@ -17,7 +17,7 @@ const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
 const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
 const { Session } = await import(join(ROOT, "templates/web-td/js/oracle-session.js"));
 const { runOracle } = await import(join(ROOT, "templates/web-td/js/oracle-run.js"));
-const { setupOracle } = await import(join(ROOT, "templates/web-td/js/oracle-compat.js"));
+const { setupOracle } = await import(join(ROOT, "templates/web-td/js/oracle-install.js"));
 
 let pass = 0, fail = 0;
 const check = (label, ok, got) => {
