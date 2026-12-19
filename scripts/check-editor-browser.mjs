@@ -207,11 +207,11 @@ async function open(site, probe) {
     await page.locator("#q1 textarea.q-input").waitFor();
     return page;
   };
-  // Dernière annonce de la page, attendue (elle suit l'affichage de peu).
+  // Annonces présentes (chacune reste 10 s) ; la dernière, une fois qu'elle contient `part`.
+  const lines = (page) => page.locator("[role=status] > p");
   const announced = async (page, part) => {
-    const live = page.locator("[role=status]");
-    await live.filter({ hasText: part }).waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
-    return (await live.count()) ? live.first().textContent() : "(aucune zone d'annonce)";
+    await lines(page).filter({ hasText: part }).first().waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
+    return (await lines(page).allTextContents()).at(-1) ?? "(aucune annonce)";
   };
   const right = "SELECT DISTINCT villeArr FROM Voyage WHERE paysArr = 'MAROC'";
 
@@ -238,11 +238,16 @@ async function open(site, probe) {
   await draft.locator("td").first().waitFor({ timeout: 10000 }).catch(() => {});
   check("chargement : le terrain d'essai aussi", await draft.locator(".q-result td").allInnerTexts(), ["122"]);
 
-  // Annonces : un résumé, pas la table entière ; la même annonce se répète.
+  // Annonces : un résumé, pas la table entière ; aucune ne remplace l'autre, même identique.
+  check("annonce : les trois exécutions finies ensemble",
+    (await lines(page).allTextContents()).map((t) => t.split(" : ")[0]).sort(), ["Question 1", "Question 2", "Terrain d'essai"]);
+  await page.waitForFunction(() => !document.querySelector("[role=status] > p"), null, { timeout: 15000 }).catch(() => {});
+  check("annonce : retirée après lecture", await lines(page).count(), 0);
   for (const n of [1, 2]) {
-    await page.locator("[role=status]").evaluateAll((l) => l.forEach((e) => { e.textContent = ""; }));
     await q1.locator(".btn-run").click();
-    check(`annonce : verdict de la question, passage ${n}`, (await announced(page, "Résultat exact")).startsWith("Question 1 : Colonnes (attendu 1, obtenu 1). "), true);
+    await page.waitForFunction((n) => document.querySelectorAll("[role=status] > p").length >= n, n, { timeout: 8000 }).catch(() => {});
+    const texts = await lines(page).allTextContents();
+    check(`annonce : verdict de la question, passage ${n}`, [texts.length, texts.at(-1)?.startsWith("Question 1 : Colonnes (attendu 1, obtenu 1). ")], [n, true]);
   }
   await draft.locator(".btn-run").click();
   check("annonce : terrain d'essai", await announced(page, "Terrain"), "Terrain d'essai : 1 ligne, 1 colonne.");

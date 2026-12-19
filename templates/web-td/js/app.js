@@ -44,14 +44,15 @@ ready.catch(() => {}); // l'échec est affiché par main(), puis par chaque exé
 const whenReady = (resultEl) =>
   waiting(resultEl, ready, "Chargement de la base… Votre requête partira dès qu'elle sera prête.");
 
-// Annonce aux lecteurs d'écran (zone invisible) : un résumé, jamais la table entière. La zone est
-// vidée d'abord, sinon une annonce identique à la précédente ne serait pas relue.
-const announcer = el("div", { class: "sr-only", attrs: { role: "status" } });
-let announcing = null;
+// Annonces aux lecteurs d'écran (zone invisible) : un résumé, jamais la table entière. Chacune est
+// ajoutée puis retirée : deux questions finies ensemble sont lues toutes les deux, et une annonce
+// identique à la précédente est relue.
+const ANNOUNCED_MS = 10000;
+const announcer = el("div", { class: "sr-only", attrs: { role: "status", "aria-atomic": "false" } });
 function announce(text) {
-  announcer.textContent = "";
-  clearTimeout(announcing);
-  announcing = setTimeout(() => { announcer.textContent = text; }, 100);
+  const line = el("p", { text });
+  announcer.appendChild(line);
+  setTimeout(() => line.remove(), ANNOUNCED_MS);
 }
 
 // ── Rendu de l'en-tête ──────────────────────────────────────────────────────
@@ -534,4 +535,4 @@ async function main() {
   if (failure) setFailed(failure); else setReady();
 }
 
-main();
+main().catch((e) => { setFailed(e); throw e; }); // page en défaut : rien ne reste en attente
