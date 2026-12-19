@@ -2448,6 +2448,37 @@
         "SELECT COUNT(*) FROM fa WHERE EXISTS (SELECT COUNT(*) FROM fa f2 WHERE f2.np = fa.np GROUP BY ());"
       ]
     },
+ {
+   "name": "Types recopiés : NOT NULL de +k et (k) dans une vue, TIMESTAMP(n) et littéral TIMESTAMP",
+   "script": [
+     "CREATE TABLE ek (k NUMBER PRIMARY KEY, n NUMBER, q NUMBER(5) NOT NULL, s VARCHAR2(5) NOT NULL, d DATE NOT NULL, i NUMBER(4,1) NOT NULL);",
+     "INSERT INTO ek VALUES (1, 1, 1, 'a', DATE '2026-01-10', 1);",
+     "CREATE VIEW ev AS SELECT +k c1, -k c2, (k) c4, +(k) c5, (+k) c6, +q c7, +n c8, k+0 c9, +s c10, +(k+1) c11, +ek.k c14, +(+k) c15, -(-k) c16, +i c17, k c18, +d c19 FROM ek;",
+     "DESCRIBE ev",
+     "CREATE TABLE ec AS SELECT +k c1, -k c2, (k) c4, +(k) c5, (+k) c6, +q c7, +n c8, k+0 c9, +s c10, +(k+1) c11, +ek.k c14, +i c17, (q) c19 FROM ek;",
+     "CREATE VIEW ew AS SELECT c1, +c1 c2, +c7 c8, +c8 c9, +c10 c10 FROM ev;",
+     "CREATE VIEW ex AS SELECT +b.k c, +a.k e, +b.q f FROM ek a LEFT JOIN ek b ON a.k = b.k;",
+     "CREATE TABLE ey AS SELECT +b.q f, +a.q g FROM ek a LEFT JOIN ek b ON a.k = b.k;",
+     "CREATE VIEW ea AS SELECT +k c FROM ek UNION SELECT k FROM ek;",
+     "CREATE VIEW eg AS SELECT +k c, COUNT(*) n FROM ek GROUP BY +k;",
+     "CREATE VIEW ed AS SELECT DISTINCT +k c FROM ek;",
+     "CREATE TABLE t3 (a TIMESTAMP, b TIMESTAMP(3), c TIMESTAMP(9), d TIMESTAMP(0));",
+     "DESCRIBE t3",
+     "CREATE TABLE t1 AS SELECT TIMESTAMP '2026-01-10 10:00:00' a, (TIMESTAMP '2026-01-10 10:00:00') b, MAX(TIMESTAMP '2026-01-10 10:00:00') OVER () m, TIMESTAMP '2026-01-10 10:00:00' + 1 p FROM ek;",
+     "DESCRIBE t1",
+     "SELECT TO_CHAR(a, 'YYYY-MM-DD HH24:MI:SS'), TO_CHAR(p, 'YYYY-MM-DD HH24:MI:SS') FROM t1;",
+     "CREATE VIEW v1 AS SELECT TIMESTAMP '2026-01-10 10:00:00' a, n FROM ek;",
+     "DESCRIBE v1",
+     "CREATE TABLE t2 AS SELECT a, CAST(d AS TIMESTAMP) b, CAST(d AS TIMESTAMP(3)) c FROM t1, ek;",
+     "INSERT INTO t1 (a) VALUES (DATE '2026-02-02');",
+     "SELECT TO_CHAR(a, 'YYYY-MM-DD') FROM t1 ORDER BY a;",
+     "ALTER TABLE t1 MODIFY a TIMESTAMP;",
+     "ALTER TABLE t2 MODIFY b TIMESTAMP(9);",
+     "CREATE TABLE tz (a TIMESTAMP(10));",
+     "CREATE TABLE tz AS SELECT TIMESTAMP '2026-01-10 10:00:00' FROM dual;",
+     "SELECT table_name, column_name, data_type, data_length, data_precision, data_scale, nullable FROM user_tab_columns ORDER BY table_name, column_id;"
+   ]
+ },
     {
       "name": "LMD à travers une vue de jointure",
       "script": [

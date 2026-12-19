@@ -24,7 +24,7 @@ export class Dictionary {
           return;
         }
         const required = isTable ? this.catalog.notNull(obj, col.key) : col.notNull;
-        rows.User_Tab_Columns.push([key, col.name, col.type, dataLength(col),
+        rows.User_Tab_Columns.push([key, col.name, col.type === "TIMESTAMP" ? displayType(col) : col.type, dataLength(col),
           col.precision, col.scale, required ? "N" : "Y", i + 1, null, null]);
       });
       if (!isTable) {
