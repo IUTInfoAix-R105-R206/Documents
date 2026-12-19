@@ -6458,7 +6458,9 @@
         "CREATE TABLE fc0 AS SELECT SUBSTR(n,2,0) a FROM fr;",
         "CREATE TABLE fc1 AS SELECT SUBSTR(big,1,2000) b FROM fr;",
         "CREATE TABLE fc2 AS SELECT CONCAT(big,big) f FROM fr;",
-        "SELECT table_name || ' ' || column_name || ' ' || data_type || '(' || data_length || ')' FROM user_tab_columns WHERE table_name IN ('FC1', 'FC2') ORDER BY 1;"
+        "SELECT table_name || ' ' || column_name || ' ' || data_type || '(' || data_length || ')' FROM user_tab_columns WHERE table_name IN ('FC1', 'FC2') ORDER BY 1;",
+        "CREATE TABLE fc3 AS SELECT (SELECT MAX(id) FROM fr WHERE id + 1 = 2) a, (SELECT MAX(n) FROM fr WHERE n = 'a' || 'b') b, (SELECT MAX(d) FROM fm WHERE id = -1) c FROM fr;",
+        "SELECT column_name || ' ' || data_type || '(' || data_length || ')' FROM user_tab_columns WHERE table_name = 'FC3' ORDER BY 1;"
       ]
     },
     {
