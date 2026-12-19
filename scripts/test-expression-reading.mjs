@@ -72,9 +72,16 @@ check("CAST(a + 1 AS NUMBER(5, 2))", "CAST((+ a 1) : NUMBER(5, 2))");
 check("CAST(CAST(a AS DATE) AS VARCHAR2(10))", "CAST(CAST(a : DATE) : VARCHAR2(10))");
 check("SYSDATE - d", "(- clock d)");
 check("(SELECT MAX(n) FROM t)", "subquery");
+// Sous-requête : ses opérateurs ne coupent pas l'expression qui la contient
+check("(SELECT MAX(n) FROM t WHERE k = -1)", "subquery");
+check("(SELECT n FROM t WHERE s = 'a' || 'b' ORDER BY k - 1)", "subquery");
+check("(WITH w AS (SELECT 1 n FROM t) SELECT n + 1 FROM w)", "subquery");
+check("(SELECT n - 1 FROM t) + 1", "(+ subquery 1)");
+check("MIN((SELECT n - 1 FROM t))", "MIN(subquery)");
 
 // Formes inconnues ou incomplètes : jamais une erreur
-for (const sql of ["", "()", "a b", "a = 1", "*", "CASE WHEN a THEN b", "f(a", "f(a) b", "CAST(a)", "INTERVAL '1' DAY", "x.y.z.t"]) {
+for (const sql of ["", "()", "a b", "a = 1", "*", "CASE WHEN a THEN b", "CASE a WHEN 2 END", "CASE WHEN a THEN 1 THEN 2 END",
+  "CASE WHEN a THEN 1 ELSE 2 ELSE 3 END", "CASE WHEN a THEN 1 ELSE 2 WHEN b THEN 3 END", "CASE WHEN a THEN 1 WHEN b ELSE 2 END", "CASE ELSE 1 END", "f(a", "f(a) b", "CAST(a)", "INTERVAL '1' DAY", "x.y.z.t"]) {
   check(sql, "unknown");
 }
 check("a +", "(+ a unknown)");

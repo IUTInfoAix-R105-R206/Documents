@@ -402,7 +402,7 @@ export function operandTypes(r, schema) {
   const BY_KIND = {
     number: () => "NUMBER",
     string: (node) => {
-      if (node.parenthesized && ISO_DATE.test(t[node.start].text)) return "DATE";   // DATE '…' traduit
+      if (node.parentheses && ISO_DATE.test(t[node.start].text)) return "DATE";   // DATE '…' traduit
       return node.value === "" ? null : "CHAR";
     },
     sign: ({ operand }) => (familyOf(operand) === null ? null : "NUMBER"),
@@ -410,7 +410,7 @@ export function operandTypes(r, schema) {
     name: ({ start, end }) => family(start, end) ?? null,
     cast: ({ type: [start] }) => FAMILY(t[start]?.text),
     subquery: (node) => {
-      const items = node.parenthesized ? branches(node.start - 1)[0]?.items : null;
+      const items = node.parentheses ? branches(node.start - 1)[0]?.items : null;
       return items?.length === 1 ? kindOf(...items[0]) : null;
     },
     call: ({ name, args }) => CALL_FAMILY[name]?.(args) ?? null,
@@ -1255,17 +1255,16 @@ function expressionTypes(r, schema) {
   const callFamily = ({ name, args }) => {
     if (["COUNT", "SUM", "AVG"].includes(name)) return "NUMBER";
     if (!["MIN", "MAX", "MEDIAN"].includes(name) || args.length !== 1) return null;
-    return typeOf(args[0].start, args[0].end)?.family ?? null;
+    return typeOfNode(args[0])?.family ?? null;
   };
 
   const typeOf = (a, b) => {
     // Unité d'un INTERVAL '2' DAY [TO SECOND], pas une colonne DAY.
     if (a > 0 && (t[a - 1].kind === "str" || (r.isWord(a - 1, "TO") && r.isWord(a, "MONTH", "HOUR", "MINUTE", "SECOND")))) return null;
-    const node = readExpression(r, a, b);
-    // Entre parenthèses, seule une sous-requête est typée.
-    if (node.start - a !== (node.kind === "subquery" ? 1 : 0)) return null;
-    return BY_KIND[node.kind]?.(node) ?? null;
+    return typeOfNode(readExpression(r, a, b));
   };
+  // Entre parenthèses, seule une sous-requête est typée.
+  const typeOfNode = (node) => (node.parentheses === (node.kind === "subquery" ? 1 : 0) ? BY_KIND[node.kind]?.(node) ?? null : null);
 
   // Colonne d'une table, d'une table dérivée ou d'un WITH.
   const columnType = ({ start, end }) => {
@@ -1402,9 +1401,9 @@ function refusedValues(r, left, open, { typeOf }) {
 // (une date comparée à '30-JUN-85' : ORA-00932, alors que d = '30-JUN-85' convertit).
 function caseWhenTypes(r, k, { typeOf }) {
   if (!r.isWord(k, "CASE") || r.isWord(k + 1, "WHEN")) return null;
-  const { compared, whens } = readCase(r, k);
-  const x = typeOf(...compared);
-  const y = x && whens.map((span) => typeOf(...span)).find((type) => clash(x, type));
+  const parts = readCase(r, k);
+  const x = parts && typeOf(...parts.compared);
+  const y = x && parts.whens.map((span) => typeOf(...span)).find((type) => clash(x, type));
   return y ? inconsistent(y, x) + " - dans CASE expression WHEN valeur, chaque valeur a le type de " +
     "l'expression, sans conversion : écrivez une valeur de ce type (DATE '2024-01-31', TO_DATE(…), " +
     "nombre ou texte), ou CASE WHEN expression = valeur." : null;
@@ -1413,7 +1412,7 @@ function caseWhenTypes(r, k, { typeOf }) {
 // CASE WHEN … THEN a … ELSE b END : chaque résultat a le type du premier.
 function caseResultTypes(r, k, { typeOf }) {
   if (!r.isWord(k, "CASE")) return null;
-  const [first, ...others] = readCase(r, k).results.map((span) => typeOf(...span));
+  const [first, ...others] = (readCase(r, k)?.results ?? []).map((span) => typeOf(...span));
   const y = others.find((type) => clash(first, type));
   return y ? inconsistent(y, first) + " - toutes les branches d'un CASE ont le même type que la " +
     "première (nombre, texte ou date) : convertissez-les (TO_CHAR, TO_NUMBER, TO_DATE)." : null;

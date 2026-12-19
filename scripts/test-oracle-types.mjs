@@ -5,6 +5,7 @@
 // ci-dessous ; de bout en bout sous Oracle : sonde « types et jointures ».
 //   node scripts/test-oracle-types.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
+import { checkOracle } from "../templates/web-td/js/oracle-checks.js";
 import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { rewriteMixedOperands, rewriteTextLiterals, TYPES } from "../templates/web-td/js/oracle-types.js";
@@ -79,6 +80,14 @@ const CASES = [
   ["SELECT CASE WHEN k = 1 THEN d ELSE 0 END FROM tn", I("0", "NUMBER", "DATE")],
   ["SELECT CASE WHEN k = 1 THEN 'a' ELSE 1 END FROM tn", I("1", "NUMBER", "CHAR")],
   ["SELECT CASE WHEN k = 1 THEN s ELSE k END FROM tn", I('"TN"."K"', "NUMBER", "CHAR")],
+  // Sous-requête dont le corps contient un opérateur : typée comme les autres.
+  ["SELECT k FROM tn WHERE k > (SELECT MAX(d) FROM tn WHERE k = -1)", I("(SELECT …)", "DATE", "NUMBER")],
+  ["SELECT k FROM tn WHERE k > (SELECT MAX(d) FROM tn WHERE s = 'a' || 'b')", I("(SELECT …)", "DATE", "NUMBER")],
+  ["SELECT k FROM tn WHERE k IN ((SELECT MAX(d) FROM tn WHERE k = -1))", I("(SELECT …)", "DATE", "NUMBER")],
+  ["SELECT CASE WHEN k = 1 THEN 1 ELSE (SELECT MAX(d) FROM tn WHERE k + 1 = 2) END FROM tn", I("(SELECT …)", "DATE", "NUMBER")],
+  ["SELECT (SELECT MAX(d) FROM tn WHERE k + 0 = 1) FROM tn UNION SELECT 1 FROM dual", T],
+  ["SELECT MIN((SELECT MAX(d) FROM tn)) FROM tn UNION SELECT 1 FROM dual", T],
+  ["SELECT k FROM tn WHERE k > (SELECT MAX(k) FROM tn WHERE k = 2 - 1)", col(2)],
   // Liste après un opérateur de comparaison : ORA-01797.
   ["SELECT k FROM tn WHERE s = ('un', 'deux')", L],
   ["SELECT k FROM tn START WITH s = ('un', 'deux') CONNECT BY PRIOR k = k - 1", L],
@@ -175,6 +184,13 @@ for (const sql of ["SELECT k FROM tn WHERE s = c AND k = 1", "SELECT u FROM tx W
   const start = performance.now();
   rewriteMixedOperands(`SELECT k FROM ${from} WHERE k = 'a' || 'b'`, SCHEMA);
   if (performance.now() - start > 2000) { ko++; console.log("✗ comparaison mixte : temps exponentiel sur des tables dérivées imbriquées"); }
+}
+// CASE mal formé : Oracle rend toujours une erreur de syntaxe, qu'un refus de types ne doit pas masquer.
+for (const body of ["CASE WHEN k = 1 THEN 'a' THEN 'b' ELSE 1 END", "(CASE WHEN k = 1 THEN 'a' ELSE 1)", "CASE WHEN k = 1 THEN 'a' ELSE 1 )",
+  "CASE WHEN ) k = 1 THEN 'a' ELSE 1 END", "CASE d WHEN 2 END", "CASE WHEN k = 1 THEN 'a' ELSE 1 ELSE 2 END",
+  "CASE WHEN k = 1 THEN 'a' ELSE 1 WHEN k = 2 THEN 3 END", "CASE WHEN k = 1 THEN 'a' WHEN k = 2 ELSE 1 END"]) {
+  const refused = checkOracle(`SELECT ${body} FROM tn`, null, () => SCHEMA) ?? "";
+  if (refused.startsWith("ORA-00932")) { ko++; console.log(`✗ CASE mal formé refusé pour ses types : ${body}`); }
 }
 console.log(`${ok}/${CASES.length} OK - types et jointures`);
 process.exit(ko ? 1 : 0);
