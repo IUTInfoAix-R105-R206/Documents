@@ -231,6 +231,66 @@
   "sql": "SELECT * FROM Pilote WHERE adresse = « NICE »",
   "error": "ORA-00911: invalid character - « est un guillemet typographique : une chaîne s'écrit entre apostrophes droites, 'texte'."
  },
+ "SQL - CASE sans END": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN 'A' ELSE 'B' FROM Pilote",
+  "error": "ORA-02000: missing END keyword - un CASE se termine par END, attendu avant FROM."
+ },
+ "SQL - CASE sans END dans un agrégat": {
+  "sql": "SELECT SUM(CASE WHEN salaire > 1500 THEN 1 ELSE 0) FROM Pilote",
+  "error": "ORA-02000: missing END keyword - un CASE se termine par END, attendu avant )."
+ },
+ "SQL - CASE sans THEN": {
+  "sql": "SELECT CASE WHEN salaire > 1500 'A' ELSE 'B' END FROM Pilote",
+  "error": "ORA-02000: missing THEN keyword - la condition d'un WHEN est suivie de THEN, attendu avant 'A'."
+ },
+ "SQL - CASE : valeur manquante": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN FROM Pilote",
+  "error": "ORA-00936: missing expression - il manque une valeur après THEN."
+ },
+ "SQL - CASE : condition manquante": {
+  "sql": "SELECT CASE WHEN THEN 'A' END FROM Pilote",
+  "error": "ORA-00936: missing expression - il manque une condition après WHEN."
+ },
+ "SQL - CASE : deux ELSE": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN 'A' ELSE 'B' ELSE 'C' END FROM Pilote",
+  "error": "ORA-00909: invalid number of arguments - un CASE n'a qu'un ELSE, après tous les WHEN et juste avant END."
+ },
+ "SQL - CASE : ELSIF": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN 'A' ELSIF salaire > 500 THEN 'B' END FROM Pilote",
+  "error": "ORA-02000: missing END keyword - SQL n'a pas de ELSE IF : ajoutez un autre WHEN condition THEN valeur."
+ },
+ "SQL - CASE : ELSE IF": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN 'A' ELSE IF salaire > 500 THEN 'B' END FROM Pilote",
+  "error": "ORA-02000: missing END keyword - SQL n'a pas de ELSE IF : ajoutez un autre WHEN condition THEN valeur."
+ },
+ "SQL - CASE sans WHEN": {
+  "sql": "SELECT CASE adresse THEN 'A' END FROM Pilote",
+  "error": "ORA-00923: FROM keyword not found where expected - un CASE s'écrit CASE WHEN condition THEN valeur ELSE valeur END, ou CASE expression WHEN valeur THEN … END."
+ },
+ "SQL - CASE imbriqué, un END oublié": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN 'A' ELSE CASE WHEN salaire > 500 THEN 'B' END FROM Pilote",
+  "error": "ORA-02000: missing END keyword - un CASE se termine par END, attendu avant FROM."
+ },
+ "SQL - CASE bien formé, faute ailleurs": {
+  "sql": "SELECT CASE WHEN salaire > 1500 THEN 'A' END FORM Pilote",
+  "error": "ORA-00923: FROM keyword not found where expected - FORM n'est pas un mot-clé : vouliez-vous dire FROM ?"
+ },
+ "SQL - CASE : parenthèse oubliée dans la condition": {
+  "sql": "SELECT CASE WHEN (salaire > 1500 THEN 'A' END FROM Pilote",
+  "error": "ORA-00907: missing right parenthesis - il manque 1 parenthèse fermante."
+ },
+ "SQL - agrégat dans WHERE, types différents": {
+  "sql": "SELECT nomPil FROM Pilote WHERE nomPil = 1 AND 'A' <= MAX(salaire)",
+  "error": "ORA-00934: group function is not allowed here - WHERE teste les lignes une à une, avant tout calcul d'agrégat : MAX(…) n'y a pas de sens. Comparez à une sous-requête (… = (SELECT MAX(…) FROM …)) ou, pour une condition sur des groupes, utilisez HAVING après GROUP BY."
+ },
+ "SQL - agrégat dans ON": {
+  "sql": "SELECT nomPil FROM Pilote P JOIN Vol V ON P.numPil = MAX(V.numPil)",
+  "error": "ORA-00934: group function is not allowed here - ON teste les lignes une à une, avant tout calcul d'agrégat : MAX(…) n'y a pas de sens. Comparez à une sous-requête (… = (SELECT MAX(…) FROM …)) ou, pour une condition sur des groupes, utilisez HAVING après GROUP BY."
+ },
+ "SQL - agrégat dans WHERE, colonne inconnue": {
+  "sql": "SELECT nomPilx FROM Pilote WHERE salaire = MAX(salaire)",
+  "error": "ORA-00934: group function is not allowed here - WHERE teste les lignes une à une, avant tout calcul d'agrégat : MAX(…) n'y a pas de sens. Comparez à une sous-requête (… = (SELECT MAX(…) FROM …)) ou, pour une condition sur des groupes, utilisez HAVING après GROUP BY."
+ },
  "SQL - ROWNUM": {
   "sql": "SELECT nomPil FROM Pilote WHERE ROWNUM <= 1",
   "error": "ROWNUM n'est pas simulé : utilisez FETCH FIRST n ROWS ONLY (après ORDER BY)."

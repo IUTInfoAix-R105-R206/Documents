@@ -3,6 +3,7 @@
 // checkOracle(sql) rend le message d'Oracle (ORA-… et son explication), ou null. Appelé avant
 // l'exécution, sur le texte de l'étudiant.
 
+import { checkAggregates } from "./oracle-aggregates.js";
 import { checkWindows, withoutNullTreatment } from "./oracle-analytic.js";
 import { checkClauses, checkWithPlace } from "./oracle-clauses.js";
 import { RESERVED, AGGREGATES, functionError } from "./oracle-functions.js";
@@ -1463,6 +1464,7 @@ const CHECKS = [
   (c) => c.caseOnlyNames(),
   (c) => c.functionCalls(),
   checkWindows,
+  checkAggregates,                   // avant les noms et les types
   (c) => c.valuesColumn(),
   (c) => c.hierarchyClauses(),
   (c) => checkJoins(c, c.declared()),
