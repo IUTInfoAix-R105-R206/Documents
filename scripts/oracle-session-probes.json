@@ -399,6 +399,36 @@
       "SELECT * FROM Stagiaire;"
     ]
   },
+ {
+   "name": "Valeurs calculées : LENGTH d'un nombre, fonctions mathématiques hors de leur domaine, intervalle divisé",
+   "script": [
+     "CREATE TABLE vc (id NUMBER PRIMARY KEY, n NUMBER, v VARCHAR2(20), d DATE, p NUMBER(6,2), lg NUMBER AS (LENGTH(n + 4)), CONSTRAINT ck_vc CHECK (LENGTH(n + 4) = 1));",
+     "INSERT INTO vc (id, n, v, d) VALUES (1, 1, 'LYON', DATE '2026-01-10');",
+     "INSERT INTO vc (id, n) VALUES (2, 6);",
+     "SELECT id, lg FROM vc;",
+     "SELECT LENGTH(n + 4) c0, LENGTH(n - 4) c1, LENGTH(n + 0.5) c2, LENGTH(n / 2) c3, LENGTH(0.5) c4, LENGTH(-0.5) c5, LENGTH(MOD(n, 2)) c6, LENGTH(ROUND(n)) c7, LENGTH(d - d) c8, LENGTH(EXTRACT(YEAR FROM d)) c9, LENGTH(NVL(n, 2)) c10, LENGTH(1000000 * 1000000) c11, LENGTH(v) c12, LENGTH('') c13, LENGTH(p) c14 FROM vc;",
+     "SELECT id FROM vc WHERE LENGTH(n + 4) = 1;",
+     "SELECT POWER(-8, 0.5) FROM vc;",
+     "SELECT POWER(n - 9, 0.5) FROM vc;",
+     "SELECT SQRT(-1) FROM vc;",
+     "SELECT SQRT(n - 2) FROM vc;",
+     "SELECT LN(0) FROM vc;",
+     "SELECT LOG(10, 0) FROM vc;",
+     "SELECT LOG(1, 10) FROM vc;",
+     "SELECT ACOS(2) FROM vc;",
+     "SELECT ASIN(2) FROM vc;",
+     "SELECT POWER(0, -1) FROM vc;",
+     "SELECT POWER(2, 1000) FROM vc;",
+     "SELECT EXP(1000) FROM vc;",
+     "SELECT POWER(-8, 2) c0, POWER(-8, -1) c1, POWER(0, 0) c2, POWER(1.1, 2) c3, POWER(p, 2) c4, SQRT('16') c5, LOG(10, 1000) c6, LOG(2, 8) c7, LOG(3, 81) c8, EXP(0) c9, LN(NULL) c10 FROM vc;",
+     "SELECT TO_CHAR(d + INTERVAL '2' MONTH / 2, 'YYYY-MM-DD') c0, TO_CHAR(d + INTERVAL '3' MONTH / 2, 'YYYY-MM-DD') c1, TO_CHAR(d + INTERVAL '1' YEAR / 5, 'YYYY-MM-DD') c2, TO_CHAR(d + INTERVAL '-3' MONTH / 2, 'YYYY-MM-DD') c3, TO_CHAR(d - INTERVAL '2' MONTH / 2, 'YYYY-MM-DD') c4, TO_CHAR(d + INTERVAL '2' MONTH / 2 * 3, 'YYYY-MM-DD') c5, TO_CHAR(d + INTERVAL '3' MONTH * 0.5, 'YYYY-MM-DD') c6, TO_CHAR(d + INTERVAL '2' MONTH / n, 'YYYY-MM-DD') c7, TO_CHAR(d + INTERVAL '2' MONTH / p, 'YYYY-MM-DD') c8, TO_CHAR(d + NUMTOYMINTERVAL(-1.5, 'MONTH'), 'YYYY-MM-DD') c9 FROM vc;",
+     "SELECT TO_CHAR(d + INTERVAL '2' MONTH / 0, 'YYYY-MM-DD') FROM vc;",
+     "SELECT TO_CHAR(d + 2 / INTERVAL '2' MONTH, 'YYYY-MM-DD') FROM vc;",
+     "SELECT TO_CHAR(d + INTERVAL '2' MONTH / INTERVAL '1' MONTH, 'YYYY-MM-DD') FROM vc;",
+     "UPDATE vc SET d = d + INTERVAL '2' MONTH / 2;",
+     "SELECT id, TO_CHAR(d, 'YYYY-MM-DD') FROM vc;"
+   ]
+ },
   {
     "name": "bac à sable R2.06 (base du CM5)",
     "data": "cm5-conventions",

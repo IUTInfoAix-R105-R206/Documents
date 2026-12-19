@@ -4095,6 +4095,35 @@
   "fa2da7a5a04eb9d1",
   "a53d9a6f31108f98"
  ],
+ "sonde Valeurs calculées : LENGTH d'un nombre, fonctions mathématiques hors de leur domaine, intervalle divisé": [
+  "953dbd2bb6ad3f1e",
+  "29841b9ad0f16621",
+  "deb6e6e0976205e9",
+  "eca2d961e917c1ed",
+  "e5322836bb70b9da",
+  "9807c4c92b004637",
+  "ab47958392c1f83b",
+  "a5d412ac64a2513b",
+  "e30efe6a25eb9b0c",
+  "20be74ae80e0ca38",
+  "f062bc33645e57b6",
+  "bfb0415fc8d2f918",
+  "56057731b1ba69ae",
+  "3c2e970c68f3a31e",
+  "c561be6ec0a42a28",
+  "958bd57a8ab311e2",
+  "a355c1e8e936c097",
+  "1b87316a39870013",
+  "7182446e6a38e0fe",
+  "461d58a983ea0d6c",
+  "c882132723cc5868",
+  "e8aa097f90e3fc96",
+  "58ae9dd05e80696e",
+  "7a9fbb97b4e37e5f",
+  "687e857bd174c84b",
+  "8c15da5aac849ba3",
+  "bf9eecfb071d33ce"
+ ],
  "sonde bac à sable R2.06 (base du CM5)": [
   "f4b8ccd757a6e841",
   "778c35e469208f3c",
@@ -10782,7 +10811,7 @@
   "8569766339a1c4d6",
   "6e8198bfc2b87544",
   "0a1e2ae4ba8b5a91",
-  "8d645b8af2c0271b"
+  "16e431dfaebb58e5"
  ],
  "sonde Argument facultatif NULL (SUBSTR, ROUND, TRUNC, TO_CHAR, TO_DATE), CAST qui coupe un texte (ORA-25137, 01801), CONNECT BY répété": [
   "953dbd2bb6ad3f1e",
