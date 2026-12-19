@@ -18,6 +18,20 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
+// Horloge du test : elle part toujours du 19/12/2026 à 10 h, puis avance normalement. Des sondes lisent le
+// mois ou l'année de SYSDATE, ou l'arrondissent (ROUND(SYSDATE) donne le lendemain après midi) : avec la
+// vraie date, les valeurs attendues ne vaudraient que le matin, et plus du tout l'année suivante.
+const RealDate = Date;
+const SHIFT = new RealDate(2026, 11, 19, 10).getTime() - RealDate.now();
+globalThis.Date = class extends RealDate {
+  constructor(...args) {
+    super(...(args.length ? args : [RealDate.now() + SHIFT]));
+  }
+  static now() {
+    return RealDate.now() + SHIFT;
+  }
+};
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
 const initSqlJs = createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"));
@@ -76,7 +90,7 @@ for (const probe of JSON.parse(read("scripts/oracle-session-probes.json")).scena
 CASES.forEach((script, i) => jobs.push({ name: `cas construit ${i + 1}`, data: "", script }));
 
 const cells = (rows) => rows.map((row) => row.map(canonCell));
-// SYSDATE change à chaque exécution : son heure est masquée.
+// L'horloge avance pendant le test : l'heure de SYSDATE est masquée.
 const CLOCK = new RegExp(`${new Date().getFullYear()}-[0-9]{2}-[0-9]{2} [0-9:]{8}`, "g");
 // L'ordre des clés d'un objet ne compte pas.
 const stable = (value) => JSON.stringify(value, (key, v) =>
