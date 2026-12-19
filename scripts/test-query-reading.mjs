@@ -57,6 +57,16 @@ const at = (q, text, nth = 0) => {
   check("x du SELECT principal : bloc 0", q.blockOf(at(q, "x", 1)) === 0);
 }
 {
+  // Parenthèses en trop : chacune ouvre une requête, la plus extérieure donne la nature.
+  const kinds = (sql) => readQuery(sql).blocks.slice(1).map((b) => b.kind).join();
+  check("(((SELECT …)))", kinds("SELECT a FROM t WHERE a = (((SELECT b FROM u)))") === "sub,branch,branch");
+  check("((WITH …))", kinds("SELECT a FROM t WHERE a = ((WITH w AS (SELECT 1 b FROM u) SELECT b FROM w))") === "sub,branch,cte");
+  check("FROM (((SELECT …)))", kinds("SELECT a FROM (((SELECT b FROM u))) k") === "derived,branch,branch");
+  check("((SELECT …) + 1) n'est pas une requête", kinds("SELECT ((SELECT b FROM u) + 1) FROM t") === "sub");
+  check("FROM ((SELECT …) k JOIN t …) : table dérivée", kinds("SELECT a FROM ((SELECT b FROM u) k JOIN t ON a = b)") === "derived");
+  check("((SELECT …) UNION …)", kinds("SELECT a FROM t WHERE a IN ((SELECT b FROM u) UNION SELECT 1 FROM u)") === "sub,branch");
+}
+{
   const q = readQuery("SELECT a FROM t; SELECT b FROM u");
   check("deux instructions", q.statements.length === 2);
   check("instruction de b", q.statementOf(at(q, "b")) === 1);
