@@ -11,7 +11,7 @@ function check(label, cond, detail = "") {
 }
 // Position du n-ième jeton de texte `text` (insensible à la casse), à partir de 0.
 const at = (q, text, nth = 0) => {
-  const all = q.tokens.map(([, t], k) => [t.toUpperCase(), k]).filter(([t]) => t === text.toUpperCase());
+  const all = q.tokens.map(({ upper }, k) => [upper, k]).filter(([t]) => t === text.toUpperCase());
   if (!all[nth]) throw new Error(`jeton ${text} n°${nth} absent`);
   return all[nth][1];
 };
@@ -42,14 +42,14 @@ const at = (q, text, nth = 0) => {
   check("sous-requête", q.blocks[sub].kind === "sub" && q.blocks[sub].parent === 0);
   check("x revient au bloc principal", q.blockOf(at(q, "x")) === 0);
   check("u : FROM du bloc dérivé", q.clauseAt(at(q, "u")) === "from");
-  check("match : parenthèse fermante", q.tokens[q.match(q.blocks[derived].open)][1] === ")");
+  check("match : parenthèse fermante", q.tokens[q.match(q.blocks[derived].open)].text === ")");
 }
 {
   const q = readQuery("WITH w (x, y) AS ((SELECT a, b FROM t)), v AS (SELECT 1 FROM DUAL) SELECT x FROM w");
   check("deux CTE", q.ctes.length === 2);
   const [w, v] = q.ctes;
-  check("CTE w : nom et colonnes", q.tokens[w.name][1] === "w" && w.columns.map((k) => q.tokens[k][1]).join() === "x,y");
-  check("CTE v : sans colonnes", q.tokens[v.name][1] === "v" && v.columns.length === 0);
+  check("CTE w : nom et colonnes", q.tokens[w.name].text === "w" && w.columns.map((k) => q.tokens[k].text).join() === "x,y");
+  check("CTE v : sans colonnes", q.tokens[v.name].text === "v" && v.columns.length === 0);
   const body = q.blockOf(w.body + 1);
   check("corps de w : bloc cte", q.blocks[body].kind === "cte");
   const inner = q.blockOf(at(q, "a"));
@@ -60,7 +60,7 @@ const at = (q, text, nth = 0) => {
   // Jointure entre parenthèses : ses relations, dans un même élément du FROM.
   const read = (sql) => {
     const q = readQuery(sql);
-    return q.relations.map((r) => `${r.table === null ? "()" : q.tokens[r.table][1]} ${r.alias === null ? "-" : q.tokens[r.alias][1]} ${r.source}${r.joined ? "j" : ""}`).join();
+    return q.relations.map((r) => `${r.table === null ? "()" : q.tokens[r.table].text} ${r.alias === null ? "-" : q.tokens[r.alias].text} ${r.source}${r.joined ? "j" : ""}`).join();
   };
   check("FROM (a t1 JOIN b t2 …)", read("SELECT 1 FROM (a t1 JOIN b t2 ON t1.x = t2.x)") === "a t1 1j,b t2 1j");
   check("FROM ((SELECT …) t1 JOIN …)", read("SELECT 1 FROM ((SELECT x FROM a) t1 JOIN b t2 ON t1.x = t2.x)") === "() t1 1j,a - 2,b t2 1j");
@@ -120,17 +120,17 @@ const at = (q, text, nth = 0) => {
     "WHERE a IN (SELECT e FROM w) GROUP BY a ORDER BY 1 UNION SELECT f FROM z");
   check("quatre SELECT", q.selects.length === 4);
   const [s0, s1, s2, s3] = q.selects;
-  check("fin du 1er : UNION", q.tokens[s0.end][1] === "UNION");
+  check("fin du 1er : UNION", q.tokens[s0.end].text === "UNION");
   check("clauses du 1er", ["FROM", "WHERE", "GROUP", "ORDER"].every((c) => c in s0.clauses) && !("HAVING" in s0.clauses));
   check("éléments et alias", s0.items.map(([, , al]) => al).join() === "X,Y,");
-  check("région WHERE", q.tokens[s0.region("WHERE")[0]][1] === "a" && q.tokens[s0.region("WHERE")[1]][1] === "GROUP");
-  const tables = s0.from.map((it) => [it.table === null ? "()" : q.tokens[it.table][1], it.schema === null ? "" : q.tokens[it.schema][1],
-    it.alias === null ? "" : q.tokens[it.alias][1]].join("/"));
+  check("région WHERE", q.tokens[s0.region("WHERE")[0]].text === "a" && q.tokens[s0.region("WHERE")[1]].text === "GROUP");
+  const tables = s0.from.map((it) => [it.table === null ? "()" : q.tokens[it.table].text, it.schema === null ? "" : q.tokens[it.schema].text,
+    it.alias === null ? "" : q.tokens[it.alias].text].join("/"));
   check("tables du FROM", tables.join() === "t/app/T1,()//d,v//", tables.join());
-  check("ON de la jointure", s0.ons.length === 1 && q.tokens[s0.ons[0][0]][1] === "T1");
+  check("ON de la jointure", s0.ons.length === 1 && q.tokens[s0.ons[0][0]].text === "T1");
   check("SELECT de chaque jeton", q.selectOf(at(q, "c")) === s1 && q.selectOf(at(q, "e")) === s2 && q.selectOf(at(q, "f")) === s3);
   check("hors sous-requête : 1er SELECT", q.selectOf(at(q, "v")) === s0);
-  check("table dérivée : ses parenthèses", q.tokens[s0.from[1].open][1] === "(");
+  check("table dérivée : ses parenthèses", q.tokens[s0.from[1].open].text === "(");
 }
 
 {
@@ -138,18 +138,18 @@ const at = (q, text, nth = 0) => {
   // explications d'erreurs : AS admis devant l'alias, la liste s'arrête au premier élément illisible).
   const q = readQuery("INSERT INTO s.t SELECT a FROM (SELECT b FROM u) AS d, v w JOIN x ON 1 = 1; " +
     "UPDATE y z SET a = 1");
-  const show = (r) => [r.open === null ? q.tokens[r.table][1] : "()", r.schema === null ? "" : q.tokens[r.schema][1],
-    r.alias === null ? "" : q.tokens[r.alias][1]].join("/");
+  const show = (r) => [r.open === null ? q.tokens[r.table].text : "()", r.schema === null ? "" : q.tokens[r.schema].text,
+    r.alias === null ? "" : q.tokens[r.alias].text].join("/");
   check("relations", q.relations.map(show).join() === "t/s/,()//d,v//w,u//,x//,y//z", q.relations.map(show).join());
   const d = q.relations[1];
-  check("table dérivée : ses parenthèses", q.tokens[d.open][1] === "(" && q.tokens[d.close][1] === ")");
+  check("table dérivée : ses parenthèses", q.tokens[d.open].text === "(" && q.tokens[d.close].text === ")");
   check("élément illisible : fin de la liste", readQuery("SELECT a FROM t, 1, u").relations.length === 1);
   check("parenthèse non fermée : fin de la liste", readQuery("SELECT a FROM (SELECT b").relations.length === 0);
   // Éléments du FROM (source, joined) : une jointure ANSI en est un seul ; la liste reprend
   // après sa condition ON ou USING ; DELETE sans FROM en tête d'instruction ; at : le mot.
   const j = readQuery("SELECT 1 FROM a JOIN b ON a.x = (SELECT 1 FROM e) JOIN c USING (x), (SELECT 1 FROM f) g; DELETE h WHERE 1 = 1");
-  const name = (r) => (r.open === null ? j.tokens[r.table][1] : "()");
-  const got = j.relations.map((r) => `${name(r)}:${r.source}${r.joined ? "j" : ""}:${j.tokens[r.at][1]}`).join();
+  const name = (r) => (r.open === null ? j.tokens[r.table].text : "()");
+  const got = j.relations.map((r) => `${name(r)}:${r.source}${r.joined ? "j" : ""}:${j.tokens[r.at].text}`).join();
   check("éléments du FROM, jointures, DELETE", got === "a:1j:FROM,b:1j:JOIN,e:2:FROM,c:1j:JOIN,():3:JOIN,f:4:FROM,h:5:DELETE", got);
   const two = readQuery("SELECT * FROM a JOIN b ON a.x = b.x; SELECT * FROM c, d").relations.map((r) => r.table);
   check("condition ON : la liste s'arrête au « ; »", two.length === 4, two.length);
@@ -161,7 +161,7 @@ const at = (q, text, nth = 0) => {
   // Nom en plusieurs parties : la relation va jusqu'à la dernière, l'alias la suit.
   const q = readQuery("SELECT x FROM a.b.c d");
   const [it] = q.selects[0].from;
-  check("a.b.c : table c, alias d", q.tokens[it.table][1] === "c" && q.tokens[it.schema][1] === "b" && q.tokens[it.alias][1] === "d");
+  check("a.b.c : table c, alias d", q.tokens[it.table].text === "c" && q.tokens[it.schema].text === "b" && q.tokens[it.alias].text === "d");
 }
 
 console.log(`${ko ? "✗" : "✓"} ${ok}/${ok + ko} - lecture d'une requête`);
