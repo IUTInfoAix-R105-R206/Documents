@@ -30,7 +30,7 @@ import { SqlReader } from "../templates/web-td/js/query-reading.js";
 import { Session } from "../templates/web-td/js/oracle-session.js";
 import { Parser } from "../templates/web-td/js/session-parser.js";
 import { splitScript } from "../templates/web-td/js/session-script.js";
-import { family, conditionColumns } from "../templates/web-td/js/session-catalog.js";
+import { family, conditionColumns } from "../templates/web-td/js/session-names.js";
 import { hashResult, sha256Hex } from "../templates/web-td/js/canon.js";
 import { viewStatements, lastResult } from "../templates/web-td/js/session-grade.js";
 import { canonProblem } from "./canon-strict.mjs";

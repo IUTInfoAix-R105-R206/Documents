@@ -3,7 +3,7 @@
 import { schemaPrefixError } from "./oracle-checks.js";
 import { RESERVED } from "./oracle-functions.js";
 import { SqlReader } from "./query-reading.js";
-import { oracleName, unquote } from "./session-catalog.js";
+import { oracleName, unquote } from "./session-names.js";
 import { NOT_SIMULATED, fail } from "./session-errors.js";
 import { UNTYPED_COLUMN, KEYWORDS } from "./sql-tokens.js";
 
