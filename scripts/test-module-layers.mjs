@@ -18,6 +18,14 @@ const READING = new Map([
   ["query-reading.js", ["sql-tokens.js", "oracle-functions.js"]],
   ["expression-reading.js", []],
 ]);
+// Modules sur lesquels s'appuie la session : aucun ne l'importe, ni n'ouvre de base.
+const SESSION = new Map([
+  ["session-errors.js", []],
+  ["session-script.js", ["sql-tokens.js"]],
+  ["session-catalog.js", ["query-reading.js", "session-errors.js"]],
+  ["session-parser.js", ["oracle-checks.js", "oracle-functions.js", "query-reading.js", "session-catalog.js", "session-errors.js",
+    "sql-tokens.js"]],
+]);
 // Modules qui installent la simulation sur une base : seuls ceux qui ouvrent une base s'en servent.
 const INSTALL_USERS = ["engine.js", "oracle-session.js"];
 
@@ -38,7 +46,7 @@ for (const [rank, file] of VALUES.entries()) {
   check(`${file} n'importe que ${VALUES.slice(0, rank).join(", ") || "rien"}`,
     imports.get(file).filter((x) => !VALUES.slice(0, rank).includes(x)));
 }
-for (const [file, below] of READING) {
+for (const [file, below] of [...READING, ...SESSION]) {
   if (!imports.has(file)) { check(file, ["module absent"]); continue; }
   check(`${file} n'importe que ${below.join(", ") || "rien"}`, imports.get(file).filter((x) => !below.includes(x)));
 }
