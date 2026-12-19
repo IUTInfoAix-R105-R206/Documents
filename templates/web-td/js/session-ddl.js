@@ -639,6 +639,9 @@ export class DdlRunner {
         this.tableWriter.exists(table, `length(CAST(${name} AS BLOB)) > ${changed.size}`)) {
       fail("ORA-01441: cannot decrease column length because some value is too big");
     }
+    if (changed.type === "TIMESTAMP" && changed.scale < old.scale) {
+      fail("ORA-30082: datetime/interval column to be modified must be empty to decrease fractional second or leading field precision");
+    }
     if (changed.type === "NUMBER") {
       const { precision: p0, scale: s0 } = old;
       const { precision: p1, scale: s1 } = changed;
@@ -935,12 +938,15 @@ export class DdlRunner {
       : this.viewReader.selectOrigins(p.sub(a, b), names.length, joinStarColumns(p.text(a, b), this.catalog.catalogColumns()));
     const outer = this.viewReader.outerTables(p.text(a, b));
     const dates = dateItems(query, schema);
-    // Expression : type déduit comme pour CREATE TABLE … AS SELECT (columnType), sans NOT NULL.
+    // Expression : type déduit comme pour CREATE TABLE … AS SELECT (columnType), sans NOT NULL ; mais +c et
+    // (c) gardent celui de la colonne, clé primaire comprise (relevé sous Oracle).
     const q = p.sub(a, b);
     const items = this.columnReader.selectItems(q);
     const computed = (i) => {
       if (!items?.[i]) return null;
       try {
+        const bare = this.columnReader.bareColumn(q, items[i], items.sources);
+        if (bare) return bare;
         const spec = this.columnReader.columnType(q, items[i], items.sources);
         return spec ? { ...spec, notNull: false } : null;
       } catch (e) {
