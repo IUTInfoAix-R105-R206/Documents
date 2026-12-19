@@ -7,7 +7,7 @@ import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { Session } from "../templates/web-td/js/oracle-session.js";
 import { splitScript } from "../templates/web-td/js/session-script.js";
 import { highlightSQL } from "../templates/web-td/js/highlight.js";
-import { suggest } from "../templates/web-td/js/autocomplete.js";
+import { completionAction, suggest } from "../templates/web-td/js/autocomplete.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -35,7 +35,7 @@ const value = (expression, want) => {
 
 // Délimiteurs : crochets appariés, ou le même caractère des deux côtés.
 value("q'[l'eau]'", "l'eau"); value("q'{a}'", "a"); value("Q'(a)b)'", "a)b"); value("q'<a>'", "a"); value("q'!a'b!'", "a'b");
-value("q'|x|'", "x"); value("q'XabcX'", "abc"); value("q'a1a'", "1"); value("q'[a]]'", "a]"); value("q'[[a]]'", "[a]"); value("q'[a]b]'", "a]b");
+value("q'😀a'b😀'", "a'b"); value("q'éaé'", "a"); value("q'|x|'", "x"); value("q'XabcX'", "abc"); value("q'a1a'", "1"); value("q'[a]]'", "a]"); value("q'[[a]]'", "[a]"); value("q'[a]b]'", "a]b");
 value("nq'[é]'", "é"); value("NQ'[x'y]'", "x'y"); value("q'[L1\nL2]'", "L1\nL2"); value("q'[a;b]'", "a;b");
 value("q'[a -- b]'", "a -- b"); value("q'[a /* b]'", "a /* b"); value("q'[a\"b]'", 'a"b');
 // Chaîne vide : NULL. Apostrophes doublées : gardées telles quelles.
@@ -52,6 +52,8 @@ check("en-têtes", runOracle(db, "SELECT q'[l'eau]', nq'{ab}', q'[L  'x]' || 'b'
 // Erreurs.
 for (const open of ["q'[a'", "q'[l'eau'", "q'[a", "q'!a'"]) value(open, "ORA-01756");
 check("explication", /q'\[.*\]'/.test(query("SELECT q'[a' FROM dual")), true);
+// Deux chaînes accolées ne se fondent pas en une seule ('a''b').
+for (const pair of ["q'[a]'q'[b]'", "'a'q'[b]'", "q'[a]''b'", "'a'N'b'"]) value(pair, "ORA-00923");
 check("IS q'[b]'", query("SELECT 1 FROM dual WHERE 'a' IS q'[b]'"), "ORA-00908: Unexpected token b after IS or IS NOT");
 
 // Session : DEFAULT, CHECK, LMD, vue, CREATE TABLE … AS.
@@ -75,6 +77,9 @@ const SCHEMA = { tables: ["Pilote"], columns: { Pilote: ["numPil", "nomPil"] }, 
 const labels = (text) => suggest("sql", text, SCHEMA).items.map((i) => i.label);
 check("complétion après la chaîne", labels("SELECT q'[l'eau]' FROM Pilote WHERE nomP"), labels("SELECT 'x' FROM Pilote WHERE nomP"));
 check("complétion après FROM", labels("SELECT q'[l'eau]' FROM Pil").includes("PILOTE"), true);
+const offered = (text) => completionAction("sql", text, SCHEMA).items?.map((i) => i.label) ?? [];   // ce que l'éditeur appelle
+check("liste de l'éditeur après la chaîne", offered("SELECT q'[l'eau]' FROM Pil").includes("PILOTE"), true);
+check("pas de liste dans la chaîne", offered("SELECT q'[l'eau' FROM Pil"), []);
 check("complétion dans la chaîne", labels("SELECT q'[l'eau FROM Pil"), []);
 check("« ; » dans la chaîne", labels("SELECT q'[a;'b]' FROM Pil").includes("PILOTE"), true);
 

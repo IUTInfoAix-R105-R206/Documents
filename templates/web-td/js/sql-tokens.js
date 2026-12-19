@@ -13,13 +13,13 @@ import { RESERVED } from "./oracle-functions.js";
 // Chaîne au délimiteur choisi, où une apostrophe ne se double pas : q'[l'eau]', q'{…}', q'(…)', q'<…>',
 // q'!…!' (ou tout autre caractère, sauf un blanc) ; nq'…' : littéral national. Non refermée : jusqu'au bout.
 export const Q_STRING = "[Nn]?[Qq]'(?:\\[[\\s\\S]*?(?:\\]'|$)|\\{[\\s\\S]*?(?:\\}'|$)|\\([\\s\\S]*?(?:\\)'|$)|<[\\s\\S]*?(?:>'|$)" +
-  "|(?<delim>[^\\s'[{(<])[\\s\\S]*?(?:\\k<delim>'|$))";
+  "|(?<delim>[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\s'[{(<])[\\s\\S]*?(?:\\k<delim>'|$))";
 const IS_Q_STRING = /^[Nn]?[Qq]'/;
 
 // Littéral q'…' écrit comme une chaîne ordinaire ('l''eau') ; tel quel s'il n'est pas refermé.
 function plainString(literal) {
   if (!IS_Q_STRING.test(literal)) return literal;
-  const [, national, open, rest] = /^([Nn]?)[Qq]'([\s\S])([\s\S]*)$/.exec(literal);
+  const [, national, open, rest] = /^([Nn]?)[Qq]'([\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S])([\s\S]*)$/.exec(literal);
   const close = ({ "[": "]", "{": "}", "(": ")", "<": ">" }[open] ?? open) + "'";
   return rest.endsWith(close) ? `${national}'${rest.slice(0, -close.length).replace(/'/g, "''")}'` : literal;
 }
