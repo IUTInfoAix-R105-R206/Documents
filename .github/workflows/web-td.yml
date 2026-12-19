@@ -106,8 +106,9 @@ jobs:
         run: |
           git fetch -q --depth 1 origin "$GITHUB_BASE_REF"
           git worktree add -q --detach /tmp/cible FETCH_HEAD
-          make -s -C /tmp/cible web-${{ matrix.td }} > /dev/null
-          if diff -rq -x js "/tmp/cible/output/web/${{ matrix.td }}" "output/web/${{ matrix.td }}" > /tmp/diff.txt; then
+          if ! make -s -C /tmp/cible web-${{ matrix.td }} > /dev/null 2>&1; then
+            echo "${{ matrix.td }} : pas de site à comparer sur $GITHUB_BASE_REF (page nouvelle ?)" >> "$GITHUB_STEP_SUMMARY"
+          elif diff -rq -x js "/tmp/cible/output/web/${{ matrix.td }}" "output/web/${{ matrix.td }}" > /tmp/diff.txt; then
             echo "✓ ${{ matrix.td }} : identique à $GITHUB_BASE_REF (hors js/)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::notice title=Site modifié::${{ matrix.td }} diffère de $GITHUB_BASE_REF (hors js/)"
