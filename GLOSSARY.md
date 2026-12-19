@@ -59,7 +59,8 @@ Une instruction s'exécute comme Oracle par une seule suite d'étapes, `runOracl
 _À éviter_ : « jumeau Python », « parité Python/JS ».
 
 **Lecture d'une requête** : ce que la page sait de la structure d'un texte SQL, lu une seule
-fois sur les jetons communs (`js/query-reading.js`, `readQuery`) : instructions, blocs SELECT et
+fois sur les jetons communs (`js/sql-tokens.js`, classe `SqlTokens` ; `js/query-reading.js`,
+`readQuery` et classe `SqlReader`) : instructions, blocs SELECT et
 leurs parents (requête, WITH, table dérivée, branche, sous-requête), clause de chaque jeton
 (liste FROM, condition de jointure, arguments d'une fonction), sous-requêtes du WITH, et pour
 chaque requête SELECT ses clauses, les éléments de son SELECT et leurs alias, les relations de

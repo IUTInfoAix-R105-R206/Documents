@@ -6,8 +6,8 @@
 import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RESERVED, FUNCTIONS, AGGREGATES as CATALOG_AGGREGATES } from "../templates/web-td/js/oracle-functions.js";
-import { checkOracle, AGGREGATES } from "../templates/web-td/js/oracle-compat.js";
+import { RESERVED, FUNCTIONS, AGGREGATES as CATALOG_AGGREGATES, AGGREGATES } from "../templates/web-td/js/oracle-functions.js";
+import { checkOracle } from "../templates/web-td/js/oracle-compat.js";
 import { Session } from "../templates/web-td/js/oracle-session.js";
 import { suggest } from "../templates/web-td/js/autocomplete.js";
 import { highlightSQL } from "../templates/web-td/js/highlight.js";

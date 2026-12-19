@@ -107,7 +107,7 @@ def js_reserved_words():
     """RESERVED du catalogue et, comme témoins, les autres mots-clés de la page."""
     js = PROJECT_DIR / "templates" / "web-td" / "js"
     code = (f"const f = await import({json.dumps((js / 'oracle-functions.js').as_uri())});"
-            f"const c = await import({json.dumps((js / 'oracle-compat.js').as_uri())});"
+            f"const c = await import({json.dumps((js / 'sql-tokens.js').as_uri())});"
             "const r = [...f.RESERVED].sort();"
             "const o = [...new Set([...c.KEYWORDS, 'FIRST', 'KEY', 'NEXT'])]"
             ".filter((w) => !f.RESERVED.has(w)).sort();"

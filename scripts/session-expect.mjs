@@ -26,7 +26,7 @@
 // Une question vient de td_correction.py : { num, variants: [{ sql, label }], requires,
 // cols, rows, raw_expected }. La notation des réponses est dans session-grade.js.
 
-import { Rewriter } from "../templates/web-td/js/oracle-compat.js";
+import { SqlReader } from "../templates/web-td/js/query-reading.js";
 import { Session, Parser, splitScript, family, conditionColumns } from "../templates/web-td/js/oracle-session.js";
 import { hashResult, sha256Hex } from "../templates/web-td/js/canon.js";
 import { viewStatements, lastResult } from "../templates/web-td/js/session-grade.js";
@@ -106,7 +106,7 @@ function startSession(SQL, dataScript, prefix) {
 // Chaînes et nombres écrits dans un texte SQL.
 function literals(text) {
   const out = [];
-  for (const { kind, text: value } of new Rewriter(text).t) {
+  for (const { kind, text: value } of new SqlReader(text).t) {
     if (kind === "str" && value.length >= 2) out.push(value.slice(1, -1).replaceAll("''", "'"));
     else if (kind === "num") out.push(Number(value));
   }
