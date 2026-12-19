@@ -5941,6 +5941,49 @@
       ]
     },
     {
+      "name": "Dates : REPLACE, LTRIM et RTRIM d'une colonne DATE (convertie au format par défaut)",
+      "nls": "default",
+      "script": [
+        "CREATE TABLE ed (k NUMBER PRIMARY KEY, d DATE);",
+        "INSERT INTO ed VALUES (1, TO_DATE('2024-01-05', 'YYYY-MM-DD'));",
+        "SELECT LTRIM(d, '0') l, RTRIM(d, '4') r, REPLACE(d, '-', '/') p, RTRIM(d) t FROM ed;"
+      ]
+    },
+    {
+      "name": "Fonctions de texte qui rendent une chaîne vide : NULL comme sous Oracle (REPLACE, LTRIM, RTRIM)",
+      "script": [
+        "CREATE TABLE ev (id NUMBER PRIMARY KEY, s VARCHAR2(10), c CHAR(3));",
+        "INSERT INTO ev VALUES (1, 'aa', 'a');",
+        "INSERT INTO ev VALUES (2, 'ab', ' ');",
+        "INSERT INTO ev VALUES (3, 'xx', 'xx');",
+        "SELECT id, REPLACE(s, 'aa') r, NVL(REPLACE(s, 'aa'), 'N') n, LENGTH(REPLACE(s, 'aa')) l FROM ev ORDER BY id;",
+        "SELECT id, LTRIM(s, 'ax') l, RTRIM(s, 'abx') r, NVL(RTRIM(c), 'N') c FROM ev ORDER BY id;",
+        "SELECT REPLACE('a', 'a') r, REPLACE('a', 'a', '') r2, LTRIM('  ') l, RTRIM('  ') r3, LTRIM('xx', 'x') l2, RTRIM('xx', 'x') r4, TRIM('  ') t FROM DUAL;",
+        "SELECT CASE WHEN REPLACE('a', 'a') IS NULL THEN 1 ELSE 0 END a, CASE WHEN LTRIM('x', 'x') IS NULL THEN 1 ELSE 0 END b, CASE WHEN RTRIM(' ') IS NULL THEN 1 ELSE 0 END c FROM DUAL;",
+        "SELECT COUNT(REPLACE(s, 'aa')) a, COUNT(LTRIM(s, 'ax')) b, COUNT(RTRIM(c)) c, COUNT(DISTINCT RTRIM(s, 'abx')) d FROM ev;",
+        "SELECT MIN(RTRIM(s, 'abx')) m, MAX(LTRIM(s, 'ab')) x FROM ev;",
+        "SELECT RTRIM(s, 'abx') k, COUNT(*) n FROM ev GROUP BY RTRIM(s, 'abx') ORDER BY 1;",
+        "SELECT id FROM ev WHERE REPLACE(s, 'aa') = RTRIM(c) ORDER BY id;",
+        "SELECT id FROM ev WHERE LTRIM(s, 'abx') IS NULL ORDER BY id;",
+        "SELECT id, LPAD(REPLACE(s, 'aa'), 3, '*') p, LOWER(RTRIM(c)) w, REPLACE(RTRIM(c), ' ', 'z') z FROM ev ORDER BY id;",
+        "SELECT DECODE(REPLACE('a', 'a'), NULL, 'nul', 'vide') d FROM DUAL;",
+        "CREATE TABLE ev2 (id NUMBER, v VARCHAR2(10));",
+        "INSERT INTO ev2 SELECT id, REPLACE(s, 'aa') FROM ev;",
+        "INSERT INTO ev2 VALUES (9, RTRIM('  '));",
+        "SELECT COUNT(*) n, COUNT(v) v FROM ev2;",
+        "UPDATE ev2 SET v = LTRIM(v, 'abx');",
+        "SELECT id, v FROM ev2 WHERE v IS NULL ORDER BY id;",
+        "CREATE TABLE ev3 AS SELECT id, RTRIM(s, 'abx') v, REPLACE(s, 'xx') w FROM ev;",
+        "SELECT id, v, w FROM ev3 WHERE v IS NULL OR w IS NULL ORDER BY id;",
+        "CREATE VIEW evv AS SELECT id, LTRIM(s, 'a') v FROM ev;",
+        "SELECT id FROM evv WHERE v IS NULL;",
+        "SELECT REPLACE('abc', NULL) a, REPLACE('abc', NULL, 'x') b, REPLACE('abc', 'b', NULL) c, REPLACE('abc', '') d, REPLACE(NULL, 'a') e FROM DUAL;",
+        "SELECT LTRIM('abc', NULL) a, RTRIM(NULL, 'a') b, LTRIM('xyxa', 'yx') c, RTRIM('a  ') d, REPLACE(1212, 2) e, LTRIM(1100, 1) f, RTRIM(1100, 0) g FROM DUAL;",
+        "SELECT id, REPLACE(c, ' ') r, LENGTH(REPLACE(c, ' ')) l, RTRIM(c, 'x ') t FROM ev ORDER BY id;",
+        "SELECT id, REPLACE(s, 'a', 'éé') r, LTRIM('ééa', 'é') l FROM ev WHERE id = 1;"
+      ]
+    },
+    {
       "name": "CHAR : comparaisons quantifiées (ALL, ANY, SOME) complétées par des blancs",
       "script": [
         "CREATE TABLE qa (id NUMBER, c CHAR(3), v VARCHAR2(5));",
