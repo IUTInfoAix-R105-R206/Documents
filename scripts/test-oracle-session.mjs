@@ -83,6 +83,11 @@ const stable = (value) => JSON.stringify(value, (key, v) =>
   (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 const digest = (step) => createHash("sha256").update(stable(step).replace(CLOCK, "SYSDATE")).digest("hex").slice(0, 16);
 
+// Vues du dictionnaire relevées à chaque étape : sans User_Indexes ni User_Ind_Columns, qui ne
+// changeraient que les empreintes (User_Objects montre déjà chaque index ; leur contenu est fixé
+// par test-session-index.mjs et comparé à Oracle par verify-oracle-session).
+const SNAPSHOT = DICTIONARY.filter(([name]) => !["User_Indexes", "User_Ind_Columns"].includes(name));
+
 // Étapes d'un scénario : [instruction, erreur, lignes, colonnes, tables (, dictionnaire)],
 // puis [« canonique », état canonique, issues des sondes].
 function steps(job) {
@@ -93,7 +98,7 @@ function steps(job) {
     const step = [statement, r.error ?? null, r.rows ? cells(r.rows) : null, r.cols ?? null,
       Object.fromEntries(Object.entries(session.state()).map(([t, rows]) => [t, cells(rows)]))];
     if (!["INSERT", "SELECT"].includes(statement.trimStart().slice(0, 6).toUpperCase())) {
-      step.push(DICTIONARY.map(([name]) => cells(session.execute(`SELECT * FROM ${name}`).rows)));
+      step.push(SNAPSHOT.map(([name]) => cells(session.execute(`SELECT * FROM ${name}`).rows)));
     }
     out.push(step);
   }
