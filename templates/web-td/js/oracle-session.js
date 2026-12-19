@@ -34,20 +34,16 @@
 //   session.state();                    // { TABLE: lignes }
 //   session.close();
 
-import { translateOracle } from "./oracle-translate.js";
-import { expandJoinStars, joinStarColumns, oracleHeaders } from "./oracle-headers.js";
+import { joinStarColumns, oracleHeaders } from "./oracle-headers.js";
 import { checkOracle } from "./oracle-checks.js";
-import { scalarHeader, scalarMessage } from "./oracle-scalar.js";
+import { scalarMessage } from "./oracle-scalar.js";
 import { UNTYPED_COLUMN, KEYWORDS } from "./sql-tokens.js";
 import { setupOracle } from "./oracle-install.js";
-import { runOracle, viewNames } from "./oracle-run.js";
-import { rewriteArguments } from "./oracle-arguments.js";
-import { dateItems, rewriteBlankPadded, rewriteDateOperands, rewriteMixedOperands, outputKinds, TYPES } from "./oracle-types.js";
-import { deferConversions } from "./oracle-conditions.js";
+import { runOracle } from "./oracle-run.js";
+import { dateItems, outputKinds, TYPES } from "./oracle-types.js";
 import { canonCell } from "./canon.js";
 import { explainError, explainStrict, schemaOf } from "./error-explain.js";
 import { readDml } from "./oracle-dml.js";
-import { collect, withoutNational } from "./execute.js";
 import { AGGREGATES } from "./oracle-functions.js";
 import { readQuery, SqlReader } from "./query-reading.js";
 import { quoteNames, withoutQuotes } from "./name-words.js";
@@ -56,7 +52,7 @@ import { resultTypes, copyOf } from "./result-types.js";
 import { NOT_SIMULATED, SessionError, fail, unique } from "./session-errors.js";
 import { COMMAND_START, splitScript } from "./session-script.js";
 import {
-  quote, unquote, displayType, dataLength, family, find, named, column, conditionColumns,
+  quote, unquote, displayType, family, find, named, column, conditionColumns, raise,
 } from "./session-names.js";
 import { ViewReader } from "./session-views.js";
 import { Catalog, DICTIONARY, DICTIONARY_KEYS, SYNONYMS, CASE_ONLY, sortedKey } from "./session-catalog.js";
@@ -64,6 +60,9 @@ import {
   Parser, parseType, DEFAULT_STOPS, defaultEnd, COLUMN_OPTIONS, unexpectedInColumn, tableClauses, otherNames,
   bareQuery,
 } from "./session-parser.js";
+import { Database } from "./session-database.js";
+import { TableWriter } from "./session-tables.js";
+import { Dictionary } from "./session-dictionary.js";
 
 const DUAL = { key: "DUAL", name: "DUAL", cols: [{ key: "DUMMY", name: "DUMMY", type: "VARCHAR2", size: 1, precision: null, scale: null }] };
 // Calculées par Oracle dès la compilation quand leurs arguments sont constants.
@@ -137,14 +136,6 @@ function recopiedColumn([table, col, outer]) {
   return notNull === null ? null : { ...copyOf(col), notNull };
 }
 
-function literal(value) {
-  if (value === null || value === undefined) return "NULL";
-  if (typeof value === "number") return String(value);
-  return `'${String(value).replace(/'/g, "''")}'`;
-}
-
-const raise = (message) => `SELECT RAISE(ABORT, ${literal(message)})`;
-
 // Erreurs levées en lisant une ligne, jamais à l'analyse : conversions, division par zéro, sous-requête
 // de plusieurs lignes, texte lu comme un booléen.
 const ROW_ERROR = /\bORA-(?:01722|01427|01476|01426|018[3-6]\d|61800)\b/;
@@ -158,45 +149,28 @@ export class Session {
     this.controls = true;
     this.db.create_function("ORA__CONTROLES", () => (this.controls ? 1 : 0));
     this.db.create_function("ORA__CONTROLES_SET", (on) => { this.controls = Boolean(on); return on; });
-    this.sql("PRAGMA legacy_alter_table = ON");
     this.catalog = new Catalog(this.db);
     this.viewReader = new ViewReader(this.catalog);
+    this.database = new Database(this.db, this.catalog);
+    this.tableWriter = new TableWriter(this.catalog, this.database);
+    this.dictionary = new Dictionary(this.catalog, this.database);
+    this.database.sql("PRAGMA legacy_alter_table = ON");
     // Noms écrits entre guillemets avec des minuscules ("Tq", "Col") dans un CREATE ou un ALTER
     // réussi : la session les connaît ensuite avec cette casse (checkOracle, known).
     this.quoted = new Set();
-    // Compteur des garde-fous (execute.js) partagé par les instructions d'un script, s'il est
-    // fixé (runDdlScript) ; sinon chaque instruction a le sien.
-    this.spent = undefined;
     this.inTransaction = false;
     for (const [name, cols] of DICTIONARY) {
-      this.sql(`CREATE TEMP TABLE ${name} (${cols.map(quote).join(", ")})`);
+      this.database.sql(`CREATE TEMP TABLE ${name} (${cols.map(quote).join(", ")})`);
     }
-    this.sql("PRAGMA foreign_keys = ON");
+    this.database.sql("PRAGMA foreign_keys = ON");
   }
 
   // Tables et vues de la session, en lecture : panneau du bac à sable, notation, tests.
   get tables() { return this.catalog.tables; }
   get views() { return this.catalog.views; }
-
-  // ── Accès à SQLite ─────────────────────────────────────────────────────────
-
-  sql(text) {
-    let stmt = null;
-    try {
-      stmt = this.db.prepare(withoutNational(text));
-      const rows = collect(stmt, this.spent);
-      return [stmt.getColumnNames().map(scalarHeader), rows];
-    } catch (e) {
-      if (e instanceof SessionError) throw e;
-      throw new SessionError(String(e.message ?? e), Boolean(e.interrupted));
-    } finally {
-      stmt?.free();
-    }
-  }
-
-  rows(text) {
-    return this.sql(text)[1];
-  }
+  // Texte SQLite exécuté tel quel ; garde-fous partagés par les instructions d'un script.
+  sql(text) { return this.database.sql(text); }
+  set spent(budget) { this.database.spent = budget; }
 
   close() {
     this.db.close();
@@ -235,7 +209,7 @@ export class Session {
     if (COMMAND_START.test(statement)) {
       // Nom entre guillemets : espaces admises ("d e") ; guillemet non fermé : SP2-0312.
       const m = /^DESC(?:RIBE)?\s+("[^"]+"|[^\s"]+?)\s*;?$/i.exec(statement);
-      if (m) return this.describe(m[1].startsWith('"') ? unquote(m[1]) : m[1].toUpperCase());
+      if (m) return this.dictionary.describe(m[1].startsWith('"') ? unquote(m[1]) : m[1].toUpperCase());
       if (/^DESC(?:RIBE)?\s+"[^"]*$/i.test(statement)) fail('SP2-0312: missing terminating quote (").');
       if (/^DESC/i.test(statement)) fail("SP2-0565: Illegal identifier.");
       // START fichier : lance un fichier de commandes, absent de la page (START TRANSACTION
@@ -267,7 +241,7 @@ export class Session {
         const never = `ORA-01086: savepoint '${name.toUpperCase()}' never established`;
         if (!this.inTransaction) fail(never);
         try {
-          this.sql(`ROLLBACK TO ${quote(name.toUpperCase())}`);
+          this.database.sql(`ROLLBACK TO ${quote(name.toUpperCase())}`);
         } catch {
           fail(never);
         }
@@ -281,7 +255,7 @@ export class Session {
       const name = p.name();
       p.finish();
       this.begin();
-      this.sql(`SAVEPOINT ${quote(name.toUpperCase())}`);
+      this.database.sql(`SAVEPOINT ${quote(name.toUpperCase())}`);
       return null;
     }
     if (p.peek("BEGIN")) return this.block(p);
@@ -320,7 +294,7 @@ export class Session {
 
   begin() {
     if (!this.inTransaction) {
-      this.sql("BEGIN");
+      this.database.sql("BEGIN");
       this.inTransaction = true;
     }
   }
@@ -328,9 +302,9 @@ export class Session {
   commit() {
     if (this.inTransaction) {
       try {
-        this.sql("COMMIT");
+        this.database.sql("COMMIT");
       } catch (e) {
-        this.sql("ROLLBACK");
+        this.database.sql("ROLLBACK");
         this.inTransaction = false;
         this.refreshViews();
         if (e.message.includes("FOREIGN KEY constraint failed")) {
@@ -345,7 +319,7 @@ export class Session {
 
   rollback() {
     if (this.inTransaction) {
-      this.sql("ROLLBACK");
+      this.database.sql("ROLLBACK");
       this.inTransaction = false;
       this.refreshViews();
     }
@@ -355,7 +329,7 @@ export class Session {
   // Le dictionnaire est une table de la base : une annulation y défait aussi la revalidation
   // d'une vue, qu'Oracle garde. On le réécrit d'après le catalogue.
   refreshViews() {
-    if (this.catalog.views.length) this.refreshDictionary();
+    if (this.catalog.views.length) this.dictionary.refreshDictionary();
   }
 
   block(p) {
@@ -396,21 +370,21 @@ export class Session {
       }
     }
     this.begin();
-    this.sql("SAVEPOINT ora__block");
+    this.database.sql("SAVEPOINT ora__block");
     try {
       for (const [a, b] of statements) {
         if (p.isWord(a, "NULL")) continue;
         this.dispatch(p.text(a, b));
         if (!this.inTransaction) {            // COMMIT ou ROLLBACK : le travail suivant repart de là
           this.begin();
-          this.sql("SAVEPOINT ora__block");
+          this.database.sql("SAVEPOINT ora__block");
         }
       }
     } catch (e) {
       if (this.inTransaction) {
         try {
-          this.sql("ROLLBACK TO ora__block");
-          this.sql("RELEASE ora__block");
+          this.database.sql("ROLLBACK TO ora__block");
+          this.database.sql("RELEASE ora__block");
           this.refreshViews();
         } catch {
           this.rollback();
@@ -418,7 +392,7 @@ export class Session {
       }
       throw e;
     }
-    this.sql("RELEASE ora__block");
+    this.database.sql("RELEASE ora__block");
     return null;
   }
 
@@ -436,7 +410,7 @@ export class Session {
       // ("Col" tel quel, les autres en majuscules) ; une table du dictionnaire : en majuscules.
       columns: this.catalog.catalogColumns(),
       explain,
-      spent: this.spent,
+      spent: this.database.spent,
       chars: () => this.catalog.charColumns(),
       types: (schema) => this.catalog.oracleTypes(schema),
     });
@@ -553,7 +527,7 @@ export class Session {
   recompute(table, copy) {
     const virtual = table.cols.filter((c) => c.virtual);
     if (!virtual.length) return;
-    this.sql(`UPDATE ${copy} SET ${virtual.map((c) => `${quote(c.name)} = (${this.translate(c.virtual, table)})`).join(", ")}`);
+    this.database.sql(`UPDATE ${copy} SET ${virtual.map((c) => `${quote(c.name)} = (${this.database.translate(c.virtual, table)})`).join(", ")}`);
   }
 
   // Colonnes virtuelles d'une table, ou colonnes d'une vue qui en viennent (readView) :
@@ -596,30 +570,19 @@ export class Session {
   // leurs noms : elles les masquent. Rend ce qu'il faudra retirer (thaw).
   freeze({ table, views }) {
     const made = { table, views: [] };
-    this.copyTable(table);
+    this.tableWriter.copyTable(table);
     for (const v of views) {
-      const [, rows] = this.sql(`SELECT sql FROM main.sqlite_master WHERE type = 'view' AND lower(name) = lower('${v.name.replace(/'/g, "''")}')`);
+      const [, rows] = this.database.sql(`SELECT sql FROM main.sqlite_master WHERE type = 'view' AND lower(name) = lower('${v.name.replace(/'/g, "''")}')`);
       if (!rows.length) continue;
-      this.sql(String(rows[0][0]).replace(/^CREATE\s+VIEW/i, "CREATE TEMP VIEW"));
+      this.database.sql(String(rows[0][0]).replace(/^CREATE\s+VIEW/i, "CREATE TEMP VIEW"));
       made.views.push(v);
     }
     return made;
   }
 
   thaw({ table, views }) {
-    for (const v of [...views].reverse()) this.sql(`DROP VIEW IF EXISTS temp.${quote(v.name)}`);
-    this.sql(`DROP TABLE IF EXISTS temp.${quote(table.name)}`);
-  }
-
-  // Copie TEMP d'une table, sans contraintes ni déclencheurs, rowid compris (name : son nom) ;
-  // ses clés primaire et UNIQUE deviennent des index simples (sous-requêtes par la clé).
-  copyTable(table, name = table.name) {
-    const cols = table.cols.map((c) => quote(c.name)).join(", ");
-    this.sql(this.tableSql({ ...table, cons: [] }, name).replace(/^CREATE TABLE/, "CREATE TEMP TABLE"));
-    this.sql(`INSERT INTO temp.${quote(name)} (rowid, ${cols}) SELECT rowid, ${cols} FROM main.${quote(table.name)}`);
-    this.catalog.uniqueKeys(table).forEach((c, i) => {
-      this.sql(`CREATE INDEX temp.${quote(`ora__i${i}_${name}`)} ON ${quote(name)} (${c.cols.map(quote).join(", ")})`);
-    });
+    for (const v of [...views].reverse()) this.database.sql(`DROP VIEW IF EXISTS temp.${quote(v.name)}`);
+    this.database.sql(`DROP TABLE IF EXISTS temp.${quote(table.name)}`);
   }
 
   // UPDATE traduit (sql) dont la table cible devient name(texte de la cible) ; sans alias, la
@@ -645,23 +608,23 @@ export class Session {
     this.atomic(() => {
       // Copie de travail, de nom distinct : la table, et une éventuelle copie figée, gardent
       // l'état d'avant pour les sous-requêtes.
-      this.copyTable(table, "ora__work");
+      this.tableWriter.copyTable(table, "ora__work");
       this.asOracle(statement, prepare, explain, (sql) => this.retarget(sql, () => "ora__work"));
       this.recompute(table, work);
       const differs = (c) => `m.${c} IS NOT s.${c}`;
-      this.sql(`CREATE TEMP TABLE ora__keys AS SELECT s.rowid AS ora__r, ${cols.map((c) => `s.${c} AS ${c}`).join(", ")}` +
+      this.database.sql(`CREATE TEMP TABLE ora__keys AS SELECT s.rowid AS ora__r, ${cols.map((c) => `s.${c} AS ${c}`).join(", ")}` +
         ` FROM ${work} s JOIN main.${name} m ON m.rowid = s.rowid WHERE ${cols.map(differs).join(" OR ")}`);
-      this.sql("CREATE INDEX temp.ora__keys_r ON ora__keys (ora__r)");
-      const [, [flags]] = this.sql(`SELECT ${cols.map((c) => `COALESCE(MAX(${differs(c)}), 0)`).join(", ")}` +
+      this.database.sql("CREATE INDEX temp.ora__keys_r ON ora__keys (ora__r)");
+      const [, [flags]] = this.database.sql(`SELECT ${cols.map((c) => `COALESCE(MAX(${differs(c)}), 0)`).join(", ")}` +
         ` FROM ${work} s JOIN main.${name} m ON m.rowid = s.rowid`);
-      this.sql(`DROP TABLE ${work}`);
+      this.database.sql(`DROP TABLE ${work}`);
       const changed = table.cols.filter((_, i) => flags[i]);
       if (changed.length) {
         const set = changed.map((c) => `${quote(c.name)} = (SELECT ${quote(c.name)} FROM ora__keys WHERE ora__r = ${name}.rowid)`);
         this.keysAtEnd(table, changed.map((c) => c.key), "SELECT ora__r FROM ora__keys", explain,
           `UPDATE ${name} SET ${set.join(", ")} WHERE rowid IN (SELECT ora__r FROM ora__keys)`);
       }
-      this.sql("DROP TABLE temp.ora__keys");
+      this.database.sql("DROP TABLE temp.ora__keys");
     });
     return null;
   }
@@ -678,18 +641,18 @@ export class Session {
       .filter((k) => changed.includes(k));
     const provisional = moved.length ? `UPDATE ${name} SET ` +
       `${moved.map((k) => `${quote(find(table.cols, k).name)} = CAST('ora__' || rowid AS BLOB)`).join(", ")} WHERE rowid IN (${rows}); ` : "";
-    this.sql("CREATE TEMP TABLE ora__go (x)");
-    this.sql("CREATE TEMP TRIGGER ora__go AFTER INSERT ON ora__go BEGIN SELECT ORA__CONTROLES_SET(0); " +
+    this.database.sql("CREATE TEMP TABLE ora__go (x)");
+    this.database.sql("CREATE TEMP TRIGGER ora__go AFTER INSERT ON ora__go BEGIN SELECT ORA__CONTROLES_SET(0); " +
       `${provisional}SELECT ORA__CONTROLES_SET(1); ${update}; END`);
     try {
-      this.sql("INSERT INTO ora__go VALUES (1)");
+      this.database.sql("INSERT INTO ora__go VALUES (1)");
     } catch (e) {
       if (!(e instanceof SessionError) || e.interrupted) throw e;
       fail(explain(e.message));
     } finally {
       this.controls = true;
       try {
-        this.sql("DROP TABLE temp.ora__go");
+        this.database.sql("DROP TABLE temp.ora__go");
       } catch {
         // l'annulation de l'instruction (atomic) la retire
       }
@@ -785,7 +748,7 @@ export class Session {
     const view = t[k] && ["id", "qid"].includes(t[k].kind) ? find(this.catalog.views, unquote(t[k].text)) : null;
     if (!view) return undefined;
     try {
-      this.sql(`SELECT * FROM ${quote(view.name)} LIMIT 0`);
+      this.database.sql(`SELECT * FROM ${quote(view.name)} LIMIT 0`);
     } catch (e) {
       if (!(e instanceof SessionError) || e.interrupted) throw e;
       return undefined;                            // vue invalide : ORA-04063, par explain
@@ -810,7 +773,7 @@ export class Session {
     const unknown = () => {                        // colonne inconnue du WHERE, d'un SET ou du SELECT : avant tout autre refus
       const exprs = sets.map(([, e]) => `, ${e}`).join("");
       try {
-        this.sql(this.translate(selecting ? `SELECT 1 FROM (${bareQuery(p.text(at, t.length))}) ora__s FETCH FIRST 1 ROWS ONLY`
+        this.database.sql(this.database.translate(selecting ? `SELECT 1 FROM (${bareQuery(p.text(at, t.length))}) ora__s FETCH FIRST 1 ROWS ONLY`
           : `SELECT 1${exprs} FROM ${quote(view.name)} ${alias} ${p.text(where, t.length)} FETCH FIRST 1 ROWS ONLY`));
       } catch (e) {
         if (!(e instanceof SessionError) || e.interrupted) throw e;
@@ -951,7 +914,7 @@ export class Session {
       const insert = `INSERT INTO ${ident(table.name)} (${kept.map((i) => ident(join.origins[i][1].name)).join(", ")}) ${given}`;
       if (!checks.length) return this.dml(insert);
       this.atomic(() => {
-        const [[before]] = this.rows(`SELECT COALESCE(MAX(rowid), 0) FROM ${quote(table.name)}`);
+        const [[before]] = this.database.rows(`SELECT COALESCE(MAX(rowid), 0) FROM ${quote(table.name)}`);
         this.dml(insert);
         this.verifyChecks(checks, `SELECT rowid FROM ${quote(table.name)} WHERE rowid > ${before}`);
       });
@@ -967,7 +930,7 @@ export class Session {
     schema[TYPES] = this.catalog.oracleTypes(schema);
     const run = (text) => {
       try {
-        return this.sql(this.translate(text, null, schema));
+        return this.database.sql(this.database.translate(text, null, schema));
       } catch (e) {
         if (!(e instanceof SessionError) || e.interrupted) throw e;
         const changed = new Parser(`UPDATE t SET ${sets.map(([i]) => `${join.origins[i][1].key} = 0`).join(", ")}`);
@@ -984,16 +947,16 @@ export class Session {
       const picks = `${rows}SELECT ${picked} FROM ora__j ${alias} ${p.text(where, t.length)}`;
       let source;
       try {
-        source = this.translate(picks, null, schema);
-        this.sql(`CREATE TEMP TABLE ora__upd AS ${source}`);
-        this.sql("CREATE INDEX temp.ora__upd_r ON ora__upd (ora__r)");
+        source = this.database.translate(picks, null, schema);
+        this.database.sql(`CREATE TEMP TABLE ora__upd AS ${source}`);
+        this.database.sql("CREATE INDEX temp.ora__upd_r ON ora__upd (ora__r)");
       } catch (e) {
         if (!(e instanceof SessionError) || e.interrupted) throw e;
         fail(this.explain(scalarMessage(e.message, statement), statement, verb, view.name));
       }
       if (verb === "DELETE") run(`DELETE FROM ${quote(table.name)} WHERE rowid IN (SELECT ora__r FROM ora__upd)`);
       else {
-        const [, [[twice]]] = this.sql("SELECT COUNT(*) > COUNT(DISTINCT ora__r) FROM ora__upd");
+        const [, [[twice]]] = this.database.sql("SELECT COUNT(*) > COUNT(DISTINCT ora__r) FROM ora__upd");
         if (twice) {
           fail(`ORA-30926: The operation attempted to update the same row twice - une ligne de ${table.key} apparaît ` +
             "plusieurs fois parmi les lignes choisies de la vue : modifiez la table elle-même, ou précisez le WHERE.");
@@ -1014,11 +977,11 @@ export class Session {
           // Doublon passager (SET id = id + 1, échange) : unicité contrôlée en fin d'instruction.
           const keys = sets.map(([i]) => join.origins[i][1].key);
           this.keysAtEnd(table, keys, "SELECT ora__r FROM ora__upd", (message) => this.explain(message, statement, verb, table.name,
-            new Parser(`UPDATE t SET ${keys.map((k) => `${k} = 0`).join(", ")}`)), this.translate(update, null, schema));
+            new Parser(`UPDATE t SET ${keys.map((k) => `${k} = 0`).join(", ")}`)), this.database.translate(update, null, schema));
         }
         this.verifyChecks(checks, "SELECT ora__r FROM ora__upd");
       }
-      this.sql("DROP TABLE temp.ora__upd");
+      this.database.sql("DROP TABLE temp.ora__upd");
     });
     this.revalidate(statement);
     return null;
@@ -1098,14 +1061,14 @@ export class Session {
     try {
       write();
       this.recompute(table, `temp.${name}`);
-      this.sql(`CREATE TEMP TABLE ora__final AS SELECT rowid AS ora__r, ${cols.join(", ")} FROM temp.${name}` +
+      this.database.sql(`CREATE TEMP TABLE ora__final AS SELECT rowid AS ora__r, ${cols.join(", ")} FROM temp.${name}` +
         " WHERE rowid IN (SELECT ora__r FROM ora__upd)");
       lost = this.checkViolations(checks, "SELECT ora__r FROM ora__upd", 1);
     } finally {
       this.thaw(made);
     }
     if (!lost.length) {
-      this.sql("DROP TABLE temp.ora__final");
+      this.database.sql("DROP TABLE temp.ora__final");
       return;
     }
     const keyed = this.catalog.uniqueKeys(table);
@@ -1119,16 +1082,16 @@ export class Session {
       }
     };
     if (moved.length) {
-      toggle(false, () => this.sql(`UPDATE ${name} SET ${moved.map((c) => `${c} = CAST('ora__' || rowid AS BLOB)`).join(", ")}` +
+      toggle(false, () => this.database.sql(`UPDATE ${name} SET ${moved.map((c) => `${c} = CAST('ora__' || rowid AS BLOB)`).join(", ")}` +
         " WHERE rowid IN (SELECT ora__r FROM ora__final)"));
     }
     // Doublon envers une ligne déjà traitée : mêmes valeurs non toutes NULL d'une clé.
-    const twin = (r) => keyed.some((c) => this.rows(`SELECT 1 FROM ora__final a JOIN ora__final b ON b.ora__r = ${r}` +
+    const twin = (r) => keyed.some((c) => this.database.rows(`SELECT 1 FROM ora__final a JOIN ora__final b ON b.ora__r = ${r}` +
       ` WHERE a.ora__r < ${r} AND (${c.cols.map((k) => `b.${column(k)} IS NOT NULL`).join(" OR ")})` +
       ` AND ${c.cols.map((k) => `a.${column(k)} IS b.${column(k)}`).join(" AND ")} LIMIT 1`).length > 0);
-    for (const [r] of this.rows("SELECT ora__r FROM ora__final ORDER BY ora__r")) {
+    for (const [r] of this.database.rows("SELECT ora__r FROM ora__final ORDER BY ora__r")) {
       const set = cols.map((c) => `${c} = (SELECT ${c} FROM ora__final WHERE ora__r = ${r})`).join(", ");
-      const update = () => this.sql(`UPDATE ${name} SET ${set} WHERE rowid = ${r}`);
+      const update = () => this.database.sql(`UPDATE ${name} SET ${set} WHERE rowid = ${r}`);
       const message = (e) => {
         if (!(e instanceof SessionError) || e.interrupted) throw e;
         return explain(e.message);
@@ -1167,10 +1130,10 @@ export class Session {
       const schema = schemaOf(this.db);
       schema[TYPES] = this.catalog.oracleTypes(schema);
       const names = Array.from({ length: size }, (_, i) => `ora__c${i}`);
-      const visible = this.translate(`WITH ora__v (${names.join(", ")}) AS (${rows}) SELECT ora__c${width} FROM ora__v`, null, schema);
+      const visible = this.database.translate(`WITH ora__v (${names.join(", ")}) AS (${rows}) SELECT ora__c${width} FROM ora__v`, null, schema);
       const message = "ORA-01402: view WITH CHECK OPTION where-clause violation - la ligne écrite " +
         `ne vérifierait pas la condition de la vue ${view.spelling ?? view.name} (WITH CHECK OPTION) : elle n'y serait plus visible.`;
-      const found = this.rows(`WITH ora__n (ora__k) AS (${written}) SELECT ora__k FROM ora__n WHERE ora__k NOT IN (${visible})` +
+      const found = this.database.rows(`WITH ora__n (ora__k) AS (${written}) SELECT ora__k FROM ora__n WHERE ora__k NOT IN (${visible})` +
         (Number.isFinite(limit) ? ` LIMIT ${limit}` : ""));
       for (const [rowid] of found) {
         if (seen.has(rowid)) continue;
@@ -1267,7 +1230,7 @@ export class Session {
     const chosen = () => `CASE ${conditions.map((c, j) => `WHEN ${c} THEN ${first ? j + 1 : 1}`).join(" ")} ELSE 0 END`;
     const run = (sql, target) => {
       try {
-        this.sql(sql);
+        this.database.sql(sql);
       } catch (e) {
         if (!(e instanceof SessionError) || e.interrupted) throw e;
         fail(this.explain(scalarMessage(e.message, statement), statement, "INSERT", target));
@@ -1276,7 +1239,7 @@ export class Session {
     this.atomic(() => {
       const typed = schemaOf(this.db);
       typed[TYPES] = this.catalog.oracleTypes(typed);
-      const rows = this.translate(source, null, typed);
+      const rows = this.database.translate(source, null, typed);
       run(`CREATE TEMP TABLE ora__src AS ${rows}`, null);
       // Types des lignes lues, pour les conversions implicites des WHEN et des VALUES.
       const cols = this.db.exec("PRAGMA temp.table_info(ora__src)")[0].values.map((c) => c[1]);
@@ -1289,11 +1252,11 @@ export class Session {
         else if (when !== null) where = first ? ` WHERE ${chosen()} = ${++index}` : ` WHERE ${when}`;
         for (const { table, columns, values } of intos) {
           const given = values === null ? "*" : this.multiDefaults(table, columns, values);
-          const select = this.translate(`SELECT ${given} FROM ora__src${where}`, null, typed);
+          const select = this.database.translate(`SELECT ${given} FROM ora__src${where}`, null, typed);
           run(`INSERT INTO ${table}${columns === null ? "" : ` (${columns})`} ${select}`, table);
         }
       }
-      this.sql("DROP TABLE temp.ora__src");
+      this.database.sql("DROP TABLE temp.ora__src");
     });
     this.revalidate(statement);
     return null;
@@ -1302,14 +1265,14 @@ export class Session {
   // Plusieurs instructions SQLite pour une seule d'Oracle : tout ou rien, dans la transaction.
   atomic(work) {
     this.begin();
-    this.sql("SAVEPOINT ora__multi");
+    this.database.sql("SAVEPOINT ora__multi");
     try {
       work();
     } catch (e) {
       if (this.inTransaction) {
         try {
-          this.sql("ROLLBACK TO ora__multi");
-          this.sql("RELEASE ora__multi");
+          this.database.sql("ROLLBACK TO ora__multi");
+          this.database.sql("RELEASE ora__multi");
           this.refreshViews();
         } catch {
           this.rollback();
@@ -1317,7 +1280,7 @@ export class Session {
       }
       throw e;
     }
-    this.sql("RELEASE ora__multi");
+    this.database.sql("RELEASE ora__multi");
   }
 
   // VALUES d'un INTO d'INSERT ALL | FIRST, DEFAULT remplacé par la valeur par défaut de la colonne.
@@ -1493,7 +1456,7 @@ export class Session {
   revalidate(text) {
     const repaired = this.viewsRead(text).filter((v) => v.invalid || v.undefined);
     for (const v of repaired) v.invalid = v.undefined = false;
-    if (repaired.length) this.refreshDictionary();
+    if (repaired.length) this.dictionary.refreshDictionary();
   }
 
   // ORA-04063 : l'instruction text lit une vue qui ne se compile plus (directement, ou par une
@@ -1508,7 +1471,7 @@ export class Session {
     // Lecture manquée : Oracle a tenté de recompiler ces vues et celles qu'elles lisent.
     const failed = this.viewsRead(text).filter((v) => !v.undefined && this.compileError(v));
     for (const v of failed) v.invalid = v.undefined = true;
-    if (failed.length) this.refreshDictionary();
+    if (failed.length) this.dictionary.refreshDictionary();
     if (broken.length === 1) return `ORA-04063: view "${broken[0].name}" has errors - ${this.whyInvalid(broken[0])}`;
     return "ORA-04063: view has errors - " + (m
       ? `une vue lue par la requête lit ${m[1].toUpperCase()}, qui n'existe plus : recréez-la ou supprimez la vue (DROP VIEW).`
@@ -1554,11 +1517,11 @@ export class Session {
           // vues qui ne trient ni n'agrègent : sous un ORDER BY, un GROUP BY ou un agrégat, SQLite
           // lit tout avant la première ligne, et une vue sans fin n'est arrêtée qu'avec
           // l'exécutant (interruptible.js), comme toute requête qui ne rend pas la main.
-          const rows = this.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit) + 1}`);
+          const rows = this.database.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit) + 1}`);
           return rows.length > limit ? { ...info, count: null, rows: rows.slice(0, limit) } : { ...info, count: rows.length, rows };
         }
-        const count = Number(this.rows(`SELECT COUNT(*) FROM ${quote(obj.name)}`)[0][0]);
-        const rows = this.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit)}`);
+        const count = Number(this.database.rows(`SELECT COUNT(*) FROM ${quote(obj.name)}`)[0][0]);
+        const rows = this.database.rows(`SELECT * FROM ${quote(obj.name)} LIMIT ${Number(limit)}`);
         return { ...info, count, rows };
       } catch (e) {
         if (!(e instanceof SessionError)) throw e;
@@ -1579,13 +1542,13 @@ export class Session {
   ddl(action, created = null) {
     this.commit();
     const saved = clone([this.catalog.tables, this.catalog.views, this.catalog.serial]);
-    this.sql("PRAGMA foreign_keys = OFF");
-    this.sql("BEGIN");
+    this.database.sql("PRAGMA foreign_keys = OFF");
+    this.database.sql("BEGIN");
     try {
       action();
       for (const v of this.catalog.views) if (!v.invalid && this.compileError(v)) v.invalid = true;
-      this.refreshDictionary();
-      this.sql("COMMIT");
+      this.dictionary.refreshDictionary();
+      this.database.sql("COMMIT");
       // Seuls les noms créés (table, vue et leurs colonnes) : pas un alias ou un WITH du corps.
       // Un nom supprimé (DROP TABLE, DROP VIEW, DROP COLUMN, RENAME) n'est plus connu.
       const names = new Set([...this.catalog.tables, ...this.catalog.views].flatMap((o) => [o.name, ...o.cols.map((c) => c.name)]));
@@ -1595,49 +1558,14 @@ export class Session {
         if (kind === "qid" && text.startsWith('"') && inner !== inner.toUpperCase() && names.has(inner)) this.quoted.add(text);
       }
     } catch (e) {
-      this.sql("ROLLBACK");
+      this.database.sql("ROLLBACK");
       [this.catalog.tables, this.catalog.views, this.catalog.serial] = saved;
       if (!(e instanceof SessionError)) throw e;
       fail(this.explain(e.message), e.interrupted);
     } finally {
-      this.sql("PRAGMA foreign_keys = ON");
+      this.database.sql("PRAGMA foreign_keys = ON");
     }
     return null;
-  }
-
-  // Traduction d'un texte Oracle écrit par l'étudiant (CHECK, vue, CREATE TABLE … AS SELECT…),
-  // valeurs CHAR comparées comme Oracle.
-  // schema (avec ses TYPES) : conversions implicites des dates et des textes comparés à un nombre
-  // aussi (rewriteDateOperands, rewriteMixedOperands), arguments et conditions typés (rewriteArguments).
-  translate(sql, table = null, schema = null) {
-    const oracle = translateOracle(expandJoinStars(sql, this.catalog.catalogColumns()), { views: viewNames(this.db, sql) });
-    let translated = schema
-      ? deferConversions(rewriteMixedOperands(rewriteDateOperands(oracle, schema), schema), schema) : oracle;
-    if (schema) {
-      const typed = rewriteArguments(translated, schema);
-      if (typed.error && this.prepares(translated)) fail(typed.error);
-      translated = typed.sql ?? translated;
-    }
-    return rewriteBlankPadded(translated, this.catalog.charColumns(table ? [table] : undefined));
-  }
-
-  // SQLite lit-il le texte (noms connus) ? Sinon, son erreur passe avant un refus de types, comme sous Oracle.
-  prepares(sql) {
-    try {
-      this.db.prepare(sql).free();
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  // Condition CHECK d'une table : un texte comparé à un nombre y est converti comme dans une requête.
-  // Elle n'a pas de FROM : on lui prête celui de sa table, le temps de lire les types.
-  translateCheck(cond, table) {
-    const schema = { ORA__CHECK: table.cols.map((c) => c.name) };
-    schema[TYPES] = { ORA__CHECK: table.cols.map((c) => c.type) };
-    const select = "SELECT 1 FROM ORA__CHECK WHERE ";
-    return rewriteMixedOperands(select + this.translate(cond, table), schema).slice(select.length);
   }
 
   checkFreeName(name) {
@@ -1650,7 +1578,7 @@ export class Session {
     // Synonyme masqué par l'objet créé : retiré tout de suite (dans la transaction du LDD), sinon
     // SQLite lirait encore la table temporaire en lisant le nouvel objet.
     const synonym = DICTIONARY.find(([n]) => n.toUpperCase() === key && SYNONYMS.includes(key));
-    if (synonym) this.sql(`DROP TABLE IF EXISTS temp.${synonym[0]}`);
+    if (synonym) this.database.sql(`DROP TABLE IF EXISTS temp.${synonym[0]}`);
   }
 
   // ── Colonnes et contraintes ────────────────────────────────────────────────
@@ -2022,206 +1950,6 @@ export class Session {
 
   // ── Catalogue → SQLite ─────────────────────────────────────────────────────
 
-  tableSql(table, name) {
-    const items = table.cols.map((col) => {
-      const affinity = family(col) === "number" ? "NUMERIC" : "TEXT";
-      const value = col.default ? ` DEFAULT (${translateOracle(col.default)})` : "";
-      return `${quote(col.spelling ?? col.name)} ${affinity}${value}`;
-    });
-    for (const c of table.cons) {
-      const cols = c.cols.map(quote).join(", ");
-      if (c.type === "P") items.push(`PRIMARY KEY (${cols})`);
-      else if (c.type === "U") items.push(`UNIQUE (${cols})`);
-      else if (c.type === "R") {
-        let item = `FOREIGN KEY (${cols}) REFERENCES ${quote(c.ref)} (${c.refcols.map(quote).join(", ")})`;
-        if (c.action) item += ` ON DELETE ${c.action}`;
-        if (c.deferred) item += " DEFERRABLE INITIALLY DEFERRED";
-        items.push(item);
-      }
-    }
-    return `CREATE TABLE ${quote(name)} (${items.join(", ")})`;
-  }
-
-  triggerName(obj, event) {
-    return quote(`ora__${obj.key}_${event}`);
-  }
-
-  // Contrôles d'une ligne, dans l'ordre d'Oracle : type, taille, NOT NULL et CHECK passent
-  // avant l'unicité. Ils vont dans un déclencheur BEFORE (SQLite vérifie ses clés primaires et
-  // UNIQUE avant un déclencheur AFTER), sur la valeur que la ligne aura (arrondie, complétée) ;
-  // l'arrondi, le remplissage des CHAR et l'unicité de plusieurs colonnes restent en AFTER.
-  tableTriggers(table) {
-    const name = quote(table.name);
-    // CHAR(n) (en octets) : complété jusqu'à n octets, comme Oracle ('é' remplit un CHAR(2)) ;
-    // NCHAR et CHAR(n CHAR) : jusqu'à n caractères. [taille actuelle, longueur visée en caractères]
-    const padding = (col, value) => (col.type === "CHAR" && !col.chars
-      ? [`length(CAST(${value} AS BLOB))`, `length(${value}) + ${col.size} - length(CAST(${value} AS BLOB))`]
-      : [`length(${value})`, `${col.size}`]);
-    // Valeur stockée d'une colonne (value : son expression SQL, NEW.col par défaut) : NUMBER(p, s)
-    // arrondi, CHAR complété par des espaces.
-    const storedAs = (col, value) => {
-      if (family(col) === "number" && col.type === "NUMBER" && col.scale !== null) {
-        return `CASE WHEN typeof(${value}) IN ('integer', 'real') THEN ORA_ROUND(${value}, ${col.scale}) ELSE ${value} END`;
-      }
-      if (col.size !== null && (col.type === "CHAR" || col.type === "NCHAR")) {
-        const [length, target] = padding(col, value);
-        return `CASE WHEN ${length} < ${col.size} THEN ORA_RPAD(${value}, ${target}, ' ') ELSE ${value} END`;
-      }
-      return value;
-    };
-    // Colonne virtuelle : son expression, calculée sur les valeurs stockées de la nouvelle ligne
-    // (contrôles BEFORE) ; les autres colonnes : NEW.col.
-    const base = table.cols.filter((col) => !col.virtual);
-    const newRow = `(SELECT ${base.map((col) => `${storedAs(col, `NEW.${quote(col.name)}`)} AS ${quote(col.name)}`).join(", ")}) AS ${name}`;
-    const valueOf = (col) => (col.virtual
-      ? `(SELECT ${this.translate(col.virtual, table)} FROM ${newRow})`
-      : `NEW.${quote(col.name)}`);
-    const stored = (col) => storedAs(col, valueOf(col));
-    // Aliasée du nom de la table : un CHECK peut écrire t.col.
-    const row = `(SELECT ${table.cols.map((col) => `${stored(col)} AS ${quote(col.name)}`).join(", ")}) AS ${name}`;
-    for (const event of ["INSERT", "UPDATE"]) {
-      const trigger = this.triggerName(table, event);
-      const checker = this.triggerName(table, `${event}_CONTROLES`);
-      const self = "rowid = NEW.rowid";
-      const early = [];
-      const body = [];
-      // Type et taille d'une colonne virtuelle : contrôlés après NOT NULL et CHECK (relevé sous Oracle).
-      const late = [];
-      for (const col of table.cols) {
-        const c = quote(col.name);
-        const kind = col.type;
-        const value = valueOf(col);
-        const checks = col.virtual ? late : early;
-        if (family(col) === "number") {
-          checks.push(`${raise(`ORA-01722: invalid number - la colonne ${col.key} est numérique : ` +
-            "la valeur doit être un nombre, pas un texte")} WHERE typeof(${value}) = 'text'`);
-          if (kind === "NUMBER" && col.scale !== null && !col.virtual) {
-            const rounded = `ORA_ROUND(${c}, ${col.scale})`;
-            body.push(`UPDATE ${name} SET ${c} = ${rounded} WHERE ${self} AND ${c} <> ${rounded}`);
-          }
-          if (kind === "NUMBER" && col.precision !== null) {
-            const message = raise("ORA-01438: value larger than specified precision allowed for this column - " +
-              `la colonne ${col.key} est ${kind}(${col.precision}${col.scale ? `, ${col.scale}` : ""}) : ` +
-              `au plus ${col.precision - col.scale} chiffre(s) avant la virgule`);
-            checks.push(`${message} WHERE abs(${stored(col)}) >= 1e${col.precision - col.scale}`);
-          }
-        } else if (family(col) === "date") {
-          checks.push(`${raise(`ORA-01861: literal does not match format string - la colonne ${col.key} est ` +
-            "de type DATE : écrivez TO_DATE('texte', 'format') ou DATE 'AAAA-MM-JJ'")} WHERE ${value} IS NOT NULL AND NOT` +
-            ` (${value} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*')`);
-        } else if (col.size !== null) {
-          const length = kind.startsWith("N") || col.chars ? `length(${value})` : `length(CAST(${value} AS BLOB))`;
-          const message = raise(`ORA-12899: value too large for column "${table.key}"."${col.key}"` +
-            ` (maximum: ${col.size})`);
-          checks.push(`${message} WHERE ${length} > ${col.size}`);
-          if ((kind === "CHAR" || kind === "NCHAR") && !col.virtual) {
-            const [now, target] = padding(col, c);
-            body.push(`UPDATE ${name} SET ${c} = ORA_RPAD(${c}, ${target}, ' ')` +
-              ` WHERE ${self} AND ${now} < ${col.size}`);
-          }
-        }
-      }
-      const checks = early;
-      const required = [];
-      for (const c of table.cons) {
-        if (c.type === "P" || c.notnull) for (const k of c.cols) if (!required.includes(k)) required.push(k);
-      }
-      for (const key of required) {
-        const where = `("${table.key}"."${key}")`;
-        const message = event === "INSERT"
-          ? `ORA-01400: cannot insert NULL into ${where} - la colonne ${key} est obligatoire ` +
-            "(NOT NULL ou clé primaire) : donnez-lui une valeur, ou nommez les colonnes de l'INSERT"
-          : `ORA-01407: cannot update ${where} to NULL - la colonne ${key} est obligatoire ` +
-            "(NOT NULL ou clé primaire)";
-        checks.push(`${raise(message)} WHERE ${valueOf(find(table.cols, key))} IS NULL`);
-      }
-      for (const c of table.cons) {
-        if (c.type === "C" && !c.notnull) {
-          checks.push(`${raise(`ORA-02290: check constraint (${c.name ?? c.key}) violated - la ligne ne vérifie ` +
-            `pas la condition CHECK (${c.shown ?? c.cond})`)} WHERE EXISTS` +
-            ` (SELECT 1 FROM ${row} WHERE NOT (${this.translateCheck(c.cond, table)}))`);
-        }
-      }
-      for (const c of this.catalog.uniqueKeys(table)) {
-        if (c.type === "U" && c.cols.length > 1) {
-          // Oracle : (A, NULL) deux fois viole l'unicité ; SQLite l'accepte.
-          const same = c.cols.map((k) => `${quote(k)} IS ${valueOf(find(table.cols, k))}`).join(" AND ");
-          const some = c.cols.map((k) => `${valueOf(find(table.cols, k))} IS NOT NULL`).join(" OR ");
-          body.push(`${raise(`ORA-00001: unique constraint (${c.name ?? c.key}) violated - une ligne de ${table.name} ` +
-            `a déjà ces valeurs de (${c.cols.map((k) => find(table.cols, k)?.name ?? k).join(", ")}) : ${c.index === true ? "un index" : "une contrainte"} UNIQUE n'admet pas de doublon`)} WHERE (${some}) AND EXISTS` +
-            ` (SELECT 1 FROM ${name} WHERE rowid <> NEW.rowid AND ${same})`);
-        }
-      }
-      checks.push(...late);
-      // Valeur des colonnes virtuelles, recalculée sur la ligne écrite (arrondie, complétée).
-      const virtual = table.cols.filter((col) => col.virtual);
-      if (virtual.length) {
-        body.push(`UPDATE ${name} SET ${virtual.map((col) => `${quote(col.name)} = ` +
-          `${storedAs(col, `(${this.translate(col.virtual, table)})`)}`).join(", ")} WHERE ${self}`);
-      }
-      this.sql(`DROP TRIGGER IF EXISTS ${checker}`);
-      if (checks.length) this.sql(`CREATE TRIGGER ${checker} BEFORE ${event} ON ${name} WHEN ORA__CONTROLES() BEGIN ${checks.join("; ")}; END`);
-      this.sql(`DROP TRIGGER IF EXISTS ${trigger}`);
-      if (body.length) this.sql(`CREATE TRIGGER ${trigger} AFTER ${event} ON ${name} WHEN ORA__CONTROLES() BEGIN ${body.join("; ")}; END`);
-    }
-  }
-
-  exists(table, where) {
-    return this.rows(`SELECT 1 FROM ${quote(table.name)} WHERE ${where} LIMIT 1`).length > 0;
-  }
-
-  duplicates(table, c) {
-    const cols = c.cols.map(quote).join(", ");
-    const some = c.cols.map((k) => `${quote(k)} IS NOT NULL`).join(" OR ");
-    return this.rows(`SELECT 1 FROM ${quote(table.name)} WHERE ${some}` +
-      ` GROUP BY ${cols} HAVING COUNT(*) > 1 LIMIT 1`).length > 0;
-  }
-
-  // Recrée la table d'après le catalogue ; valide les contraintes ajoutées sur les données.
-  rebuild(table, before, added) {
-    for (const c of added) {
-      // Avant recréation : contrôles qui, sinon, échoueraient à la copie des données.
-      if ((c.type === "P" || c.type === "U") && c.cols.every((k) => find(before.cols, k)) &&
-          this.duplicates(before, c)) {
-        fail(c.type === "P" ? "ORA-02437: cannot validate primary key - duplicates"
-          : "ORA-02299: cannot validate - duplicate keys found");
-      }
-    }
-    const kept = before.cols.filter((x) => find(table.cols, x.key));
-    const name = quote(table.name);
-    const temp = quote("ora__new");
-    this.sql(this.tableSql(table, "ora__new"));
-    if (kept.length) {
-      const cols = kept.map((x) => quote(x.name)).join(", ");
-      this.sql(`INSERT INTO ${temp} (${cols}) SELECT ${cols} FROM ${name} ORDER BY rowid`);
-    }
-    this.sql(`DROP TABLE ${name}`);
-    this.sql(`ALTER TABLE ${temp} RENAME TO ${quote(table.spelling ?? table.name)}`);
-    for (const ix of table.indexes ?? []) this.sql(this.indexSql(table, ix));
-    for (const c of added) {
-      if (c.notnull || c.type === "P") {
-        for (const key of c.cols) {
-          // Colonne virtuelle ajoutée : calculée après (alterTable), contrôlée par les déclencheurs.
-          if (find(table.cols, key)?.virtual && !find(before.cols, key)) continue;
-          if (this.exists(table, `${quote(key)} IS NULL`)) {
-            if (!find(before.cols, key)) fail("ORA-01758: table must be empty to add mandatory (NOT NULL) column");
-            fail(c.type === "P" ? "ORA-01449: column contains NULL values; cannot alter to NOT NULL"
-              : "ORA-02296: cannot enable - null values found");
-          }
-        }
-      } else if (c.type === "C") {
-        if (this.exists(table, `NOT (${this.translateCheck(c.cond, table)})`)) {
-          fail(`ORA-02293: cannot validate (${c.name ?? c.key}) - check constraint violated`);
-        }
-      } else if (c.type === "R") {
-        if (this.rows(`PRAGMA foreign_key_check(${name})`).length) {
-          fail(`ORA-02298: cannot validate (${c.key}) - parent keys not found`);
-        }
-      }
-    }
-    this.tableTriggers(table);
-  }
-
   // ── Instructions LDD ───────────────────────────────────────────────────────
 
   createTable(p) {
@@ -2248,12 +1976,12 @@ export class Session {
     this.addConstraints(table, constraints);
     table.created = true;
     this.catalog.tables.push(table);
-    this.sql(this.tableSql(table, spelling));
+    this.database.sql(this.tableWriter.tableSql(table, spelling));
     for (const c of table.cons) {
       // colonne ou fonction inconnue : erreur dès le LDD
-      if (c.type === "C" && !c.notnull) this.exists(table, `NOT (${this.translateCheck(c.cond, table)})`);
+      if (c.type === "C" && !c.notnull) this.tableWriter.exists(table, `NOT (${this.database.translateCheck(c.cond, table)})`);
     }
-    this.tableTriggers(table);
+    this.tableWriter.tableTriggers(table);
   }
 
   // CREATE TABLE t [(colonnes [contraintes])] [clauses] AS requête : chaque colonne prend le
@@ -2330,12 +2058,12 @@ export class Session {
     this.addConstraints(table, constraints);
     table.created = true;
     this.catalog.tables.push(table);
-    this.sql(this.tableSql(table, spelling));
-    this.tableTriggers(table);
+    this.database.sql(this.tableWriter.tableSql(table, spelling));
+    this.tableWriter.tableTriggers(table);
     // Conversions implicites des dates (oracle-types.js), comme une requête de la session.
     const schema = schemaOf(this.db);
     schema[TYPES] = this.catalog.oracleTypes(schema);
-    this.sql(`INSERT INTO ${quote(name)} SELECT * FROM (${this.translate(query, null, schema)})`);
+    this.database.sql(`INSERT INTO ${quote(name)} SELECT * FROM (${this.database.translate(query, null, schema)})`);
   }
 
   // Éléments de la liste d'un SELECT simple (sans opérateur ensembliste) : { start, end, alias,
@@ -2557,11 +2285,11 @@ export class Session {
       fail("ORA-01735: invalid ALTER TABLE option" + (p.peek("ALTER")
         ? " - sous Oracle, un type se change par MODIFY (colonne nouveau_type)" : ""));
     }
-    this.rebuild(table, before, added);
+    this.tableWriter.rebuild(table, before, added);
     // Colonne virtuelle ajoutée : calculée pour les lignes déjà là (déclencheurs de la table).
     const fresh = table.cols.filter((c) => c.virtual && !find(before.cols, c.key));
     const first = table.cols.find((c) => !c.virtual);
-    if (fresh.length) this.sql(`UPDATE ${quote(table.name)} SET ${quote(first.name)} = ${quote(first.name)}`);
+    if (fresh.length) this.database.sql(`UPDATE ${quote(table.name)} SET ${quote(first.name)} = ${quote(first.name)}`);
   }
 
   modifyColumn(table, p, added) {
@@ -2588,10 +2316,10 @@ export class Session {
 
   checkTypeChange(table, old, changed) {
     const name = quote(old.name);
-    if (!this.exists(table, `${name} IS NOT NULL`)) return;
+    if (!this.tableWriter.exists(table, `${name} IS NOT NULL`)) return;
     if (old.type !== changed.type) fail("ORA-01439: column to be modified must be empty to change datatype");
     if (changed.size !== null && changed.size < old.size &&
-        this.exists(table, `length(CAST(${name} AS BLOB)) > ${changed.size}`)) {
+        this.tableWriter.exists(table, `length(CAST(${name} AS BLOB)) > ${changed.size}`)) {
       fail("ORA-01441: cannot decrease column length because some value is too big");
     }
     if (changed.type === "NUMBER") {
@@ -2672,7 +2400,7 @@ export class Session {
     for (const [child, c] of children) {
       const before = clone(child);
       if (child.cons.includes(c)) remove(child.cons, c);
-      if (child !== table) this.rebuild(child, before, []);
+      if (child !== table) this.tableWriter.rebuild(child, before, []);
     }
   }
 
@@ -2689,7 +2417,7 @@ export class Session {
       fail("ORA-02449: unique/primary keys in table referenced by foreign keys");
     }
     this.dropReferences(table, children);
-    this.sql(`DROP TABLE ${quote(table.name)}`);
+    this.database.sql(`DROP TABLE ${quote(table.name)}`);
     remove(this.catalog.tables, table);
   }
 
@@ -2699,15 +2427,10 @@ export class Session {
     if (this.catalog.referencing(table).some(([t]) => t !== table)) {
       fail("ORA-02266: unique/primary keys in table referenced by enabled foreign keys");
     }
-    this.sql(`DELETE FROM ${quote(table.name)}`);
+    this.database.sql(`DELETE FROM ${quote(table.name)}`);
   }
 
   // ── Index ──────────────────────────────────────────────────────────────────
-
-  indexSql(table, ix) {
-    const cols = ix.cols.map((k) => quote(find(table.cols, k).spelling ?? find(table.cols, k).name)).join(", ");
-    return `CREATE ${ix.unique ? "UNIQUE " : ""}INDEX ${quote(`ora__ix_${ix.key}`)} ON ${quote(table.spelling ?? table.name)} (${cols})`;
-  }
 
   // CREATE [UNIQUE] INDEX [IF NOT EXISTS] nom ON table (col [ASC], …), comme Oracle 23ai : nom
   // libre parmi les index (ORA-00955), liste de colonnes pas déjà indexée dans cet ordre (ORA-01408,
@@ -2745,13 +2468,13 @@ export class Session {
     if (unique) {
       const list = cols.map((k) => quote(find(table.cols, k).name)).join(", ");
       const some = cols.map((k) => `${quote(find(table.cols, k).name)} IS NOT NULL`).join(" OR ");
-      if (this.rows(`SELECT 1 FROM ${quote(table.name)} WHERE ${some} GROUP BY ${list} HAVING COUNT(*) > 1 LIMIT 1`).length) {
+      if (this.database.rows(`SELECT 1 FROM ${quote(table.name)} WHERE ${some} GROUP BY ${list} HAVING COUNT(*) > 1 LIMIT 1`).length) {
         fail("ORA-01452: cannot CREATE UNIQUE INDEX; duplicate keys found");
       }
     }
     table.indexes = [...(table.indexes ?? []), ix];
-    this.sql(this.indexSql(table, ix));
-    this.tableTriggers(table);
+    this.database.sql(this.tableWriter.indexSql(table, ix));
+    this.tableWriter.tableTriggers(table);
   }
 
   // DROP INDEX [IF EXISTS] nom : ORA-01418 s'il n'existe pas (rien avec IF EXISTS) ; ORA-02429
@@ -2769,8 +2492,8 @@ export class Session {
         fail("ORA-02429: cannot drop index used for enforcement of unique/primary key");
       }
       remove(table.indexes, table.indexes.find((x) => x.key === key));
-      this.sql(`DROP INDEX ${quote(`ora__ix_${key}`)}`);
-      this.tableTriggers(table);
+      this.database.sql(`DROP INDEX ${quote(`ora__ix_${key}`)}`);
+      this.tableWriter.tableTriggers(table);
       return;
     }
     if (!ifExists) fail("ORA-01418: specified index does not exist");
@@ -2818,7 +2541,7 @@ export class Session {
     const error = checkOracle(body, this.quoted, () => schemaOf(this.db));
     if (error) fail(error);
     if (existing) {
-      this.sql(`DROP VIEW ${quote(existing.name)}`);
+      this.database.sql(`DROP VIEW ${quote(existing.name)}`);
       remove(this.catalog.views, existing);
     }
 
@@ -2837,12 +2560,12 @@ export class Session {
     // Conversions implicites des dates (oracle-types.js), comme une requête de la session.
     const schema = schemaOf(this.db);
     schema[TYPES] = this.catalog.oracleTypes(schema);
-    const query = this.translate(source, null, schema);
-    this.sql(`CREATE VIEW ${quote(spelling)}${listing} AS ${query}`);
+    const query = this.database.translate(source, null, schema);
+    this.database.sql(`CREATE VIEW ${quote(spelling)}${listing} AS ${query}`);
     let names;
     let rows;
     try {
-      [names, rows] = this.sql(`SELECT * FROM ${quote(name)} LIMIT 1`);
+      [names, rows] = this.database.sql(`SELECT * FROM ${quote(name)} LIMIT 1`);
     } catch (e) {
       if (e.message.includes("columns") && aliases.length) {
         fail("ORA-01730: invalid number of column names specified");
@@ -2940,11 +2663,11 @@ export class Session {
     if (readOnly) {
       const message = raise("ORA-42399: cannot perform a DML operation on a read-only view");
       for (const event of ["INSERT", "UPDATE", "DELETE"]) {
-        this.sql(`CREATE TRIGGER ${this.triggerName(view, event)} INSTEAD OF ${event}` +
+        this.database.sql(`CREATE TRIGGER ${this.tableWriter.triggerName(view, event)} INSTEAD OF ${event}` +
           ` ON ${quote(name)} BEGIN ${message}; END`);
       }
     } else if (simple && bases) {
-      this.viewTriggers(view, simple);
+      this.tableWriter.viewTriggers(view, simple);
     }
     // Sinon, vue non modifiable par la page (jointure, DISTINCT sans la clé, GROUP BY, opération
     // ensembliste…) : créée, WITH CHECK OPTION compris ; son LMD est refusé (explain).
@@ -3018,60 +2741,6 @@ export class Session {
     return bound === undefined ? null : virtual(`${view.cols[bound].key} sert à la jointure d'une vue WITH CHECK OPTION : elle ne s'y modifie pas.`);
   }
 
-  viewTriggers(view, simple) {
-    const name = quote(view.name);
-    const base = quote(simple.table.name);
-    const alias = quote(simple.alias);
-    const shown = new Map(simple.cols.map((b, i) => [b.key, quote(view.cols[i].name)]));
-    // Une colonne de vue perd l'affinité de sa colonne : on la redonne avant de comparer.
-    const typed = (col) => (family(col) === "number"
-      ? `ORA_TO_NUMBER(NEW.${shown.get(col.key)})`
-      : `CAST(NEW.${shown.get(col.key)} AS TEXT)`);
-    const cond = simple.cond ? this.translate(simple.cond) : null;
-    const found = [
-      ...simple.cols.map((b) => `${quote(b.name)} IS OLD.${shown.get(b.key)}`),
-      ...(cond ? [`(${cond})`] : []),
-    ].join(" AND ");
-    const row = `(SELECT ${alias}.rowid FROM ${base} AS ${alias} WHERE ${found} LIMIT 1)`;
-    let check = "";
-    let after = "";
-    if (view.check && cond) {
-      const message = raise("ORA-01402: view WITH CHECK OPTION where-clause violation - la ligne écrite " +
-        `ne vérifierait pas la condition de la vue ${view.spelling ?? view.name} (WITH CHECK OPTION) : elle n'y serait plus visible.`);
-      // Colonne virtuelle : calculée sur les autres valeurs de la ligne écrite.
-      const given = simple.table.cols.filter((col) => !col.virtual).map((col) =>
-        `${shown.has(col.key) ? typed(col) : col.default ? `(${this.translate(col.default)})` : "NULL"} AS ${quote(col.name)}`);
-      const fields = simple.table.cols.map((col) => (col.virtual
-        ? `(SELECT ${this.translate(col.virtual, simple.table)} FROM (SELECT ${given.join(", ")}) AS ${alias}) AS ${quote(col.name)}`
-        : given.find((f) => f.endsWith(` AS ${quote(col.name)}`))));
-      check = `${message} WHERE NOT EXISTS (SELECT 1 FROM (SELECT ${fields.join(", ")}) AS ${alias} WHERE ${cond}); `;
-      // En UPDATE, Oracle contrôle la ligne de base (types, CHECK, clés étrangères) avant
-      // WITH CHECK OPTION ; en INSERT, WITH CHECK OPTION d'abord.
-      const byKey = new Map(simple.cols.map((b) => [b.key, b]));
-      for (const c of simple.table.cons) {
-        if (c.type !== "R" || c.deferred || !c.cols.every((k) => shown.has(k))) continue;
-        const given = c.cols.map((k) => `${typed(byKey.get(k))} IS NOT NULL`).join(" AND ");
-        const match = c.cols.map((k, i) => `${quote(c.refcols[i])} = ${typed(byKey.get(k))}`).join(" AND ");
-        after += `; ${raise("ORA-02291: integrity constraint violated - parent key not found")} WHERE ${given}` +
-          ` AND NOT EXISTS (SELECT 1 FROM ${quote(c.ref)} WHERE ${match})`;
-      }
-      const same = simple.cols.filter((b) => !b.virtual).map((b) => `${quote(b.name)} IS ${typed(b)}`).join(" AND ");
-      after += `; ${message} WHERE NOT EXISTS (SELECT 1 FROM ${base} AS ${alias} WHERE ${same} AND (${cond}))`;
-    }
-    // Une colonne virtuelle n'est pas écrite : la table la calcule (readDml refuse d'y écrire).
-    const written = simple.cols.filter((b) => !b.virtual);
-    const cols = written.map((b) => quote(b.name)).join(", ");
-    const values = written.map((b) => `NEW.${shown.get(b.key)}`).join(", ");
-    const sets = written.map((b) => `${quote(b.name)} = NEW.${shown.get(b.key)}`).join(", ");
-    for (const [event, body] of [
-      ["INSERT", `${check}INSERT INTO ${base} (${cols}) VALUES (${values})`],
-      ["UPDATE", `UPDATE ${base} SET ${sets} WHERE rowid = ${row}${after}`],
-      ["DELETE", `DELETE FROM ${base} WHERE rowid = ${row}`],
-    ]) {
-      this.sql(`CREATE TRIGGER ${this.triggerName(view, event)} INSTEAD OF ${event} ON ${name} BEGIN ${body}; END`);
-    }
-  }
-
   dropView(p) {
     const ifExists = p.accept("IF", "EXISTS");
     const name = p.objectName(false, ifExists);
@@ -3082,97 +2751,29 @@ export class Session {
       if (ifExists) return;
       fail(this.catalog.noTable(name));
     }
-    this.sql(`DROP VIEW ${quote(view.name)}`);
+    this.database.sql(`DROP VIEW ${quote(view.name)}`);
     remove(this.catalog.views, view);
   }
 
   dropAllViews() {
-    for (const view of this.catalog.views) this.sql(`DROP VIEW ${quote(view.name)}`);
+    for (const view of this.catalog.views) this.database.sql(`DROP VIEW ${quote(view.name)}`);
     this.catalog.views = [];
   }
 
   // ── Dictionnaire de données ────────────────────────────────────────────────
-
-  refreshDictionary() {
-    const rows = Object.fromEntries(DICTIONARY.map(([name]) => [name, []]));
-    for (const [obj, isTable] of [...this.catalog.tables.map((t) => [t, true]), ...this.catalog.views.map((v) => [v, false])]) {
-      // Noms d'Oracle : entre guillemets tels quels ("MiXeD"), les autres en majuscules.
-      const key = obj.name;
-      const colName = (k) => find(obj.cols, k)?.name ?? k;
-      rows.User_Objects.push([key, isTable ? "TABLE" : "VIEW", obj.invalid ? "INVALID" : "VALID"]);
-      rows.Tab.push([key, isTable ? "TABLE" : "VIEW", null]);
-      obj.cols.forEach((col, i) => {
-        if (obj.undefined) {                      // vue invalide déjà lue : Oracle n'en connaît plus les types
-          rows.User_Tab_Columns.push([key, col.name, "UNDEFINED", 0, null, null, "Y", i + 1, null, null]);
-          return;
-        }
-        const required = isTable ? this.catalog.notNull(obj, col.key) : col.notNull;
-        rows.User_Tab_Columns.push([key, col.name, col.type, dataLength(col),
-          col.precision, col.scale, required ? "N" : "Y", i + 1, null, null]);
-      });
-      if (!isTable) {
-        rows.User_Views.push([key, obj.shown ?? obj.text]);
-        if (obj.option) {
-          rows.User_Constraints.push([obj.option, obj.check ? "V" : "O", key, null,
-            null, "ENABLED", "NOT DEFERRABLE", "IMMEDIATE"]);
-        }
-        continue;
-      }
-      rows.User_Tables.push([key, "USERS"]);
-      for (const c of obj.cons) {
-        const cond = c.notnull ? `"${colName(c.cols[0])}" IS NOT NULL` : c.shown ?? c.cond;
-        let ref = null;
-        if (c.type === "R") {
-          for (const x of find(this.catalog.tables, c.ref).cons) {
-            if ((x.type === "P" || x.type === "U") && sortedKey(x.cols) === sortedKey(c.refcols)) ref = x.name ?? x.key;
-          }
-        }
-        rows.User_Constraints.push([c.name ?? c.key, c.type, key, cond, ref, "ENABLED",
-          c.deferrable ? "DEFERRABLE" : "NOT DEFERRABLE", c.deferred ? "DEFERRED" : "IMMEDIATE"]);
-        c.cols.forEach((col, i) => {
-          rows.User_Cons_Columns.push([c.name ?? c.key, key, colName(col), c.type === "C" ? null : i + 1, null, null]);
-        });
-      }
-      // Index : ceux de CREATE INDEX et ceux des clés qui n'en reprennent pas un.
-      for (const ix of this.catalog.allIndexes(obj)) {
-        const ixName = ix.cons ? ix.cons.name ?? ix.cons.key : ix.name;
-        rows.User_Objects.push([ixName, "INDEX", "VALID"]);
-        rows.User_Indexes.push([ixName, "NORMAL", key, "TABLE", ix.unique ? "UNIQUE" : "NONUNIQUE", "VALID"]);
-        ix.cols.forEach((col, i) => rows.User_Ind_Columns.push([ixName, key, colName(col), i + 1, "ASC"]));
-      }
-    }
-    for (const [name, cols] of DICTIONARY) {
-      if (SYNONYMS.includes(name.toUpperCase())) {
-        if (this.catalog.ownSynonym(name.toUpperCase())) { this.sql(`DROP TABLE IF EXISTS temp.${name}`); continue; }
-        this.sql(`CREATE TEMP TABLE IF NOT EXISTS ${name} (${cols.map(quote).join(", ")})`);
-      }
-      this.sql(`DELETE FROM temp.${name}`);
-      for (const row of rows[name]) this.sql(`INSERT INTO temp.${name} VALUES (${row.map(literal).join(", ")})`);
-    }
-  }
-
-  describe(name) {
-    const table = named(this.catalog.tables, name);
-    const obj = table ?? named(this.catalog.views, name) ?? fail(`ORA-04043: object ${name} does not exist`);
-    const rows = obj.cols.map((c) => {
-      const required = table ? this.catalog.notNull(table, c.key) : c.notNull;
-      return [c.name, required ? "NOT NULL" : null, displayType(c)];
-    });
-    return [["Name", "Null?", "Type"], rows];
-  }
 
   // ── État, pour les tests et la notation ────────────────────────────────────
 
   // Contenu de chaque table : { NOM: lignes }, dans l'ordre d'insertion.
   state() {
     return Object.fromEntries(
-      this.catalog.tables.map((t) => [t.key, this.rows(`SELECT * FROM ${quote(t.name)} ORDER BY rowid`)]));
+      this.catalog.tables.map((t) => [t.key, this.database.rows(`SELECT * FROM ${quote(t.name)} ORDER BY rowid`)]));
   }
 
   // État noté d'une question LDD/LMD : { OBJET: texte canonique } (voir scripts/session-expect.mjs).
   canonicalState() {
-    const today = String(this.rows("SELECT ORA_SYSDATE()")[0][0]).slice(0, 10);
-    const rows = (name) => this.rows(`SELECT * FROM ${quote(name)}`)
+    const today = String(this.database.rows("SELECT ORA_SYSDATE()")[0][0]).slice(0, 10);
+    const rows = (name) => this.database.rows(`SELECT * FROM ${quote(name)}`)
       .map((row) => row.map((v) => (typeof v === "string" && v.slice(0, 10) === today ? "\x00SYSDATE" : canonCell(v)))
         .join(US))
       .sort()

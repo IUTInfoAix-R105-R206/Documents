@@ -27,6 +27,10 @@ const SESSION = new Map([
     "sql-tokens.js"]],
   ["session-catalog.js", ["error-explain.js", "oracle-headers.js", "session-errors.js", "session-names.js", "session-parser.js"]],
   ["session-views.js", ["oracle-functions.js", "oracle-headers.js", "session-names.js", "session-parser.js"]],
+  ["session-database.js", ["execute.js", "oracle-arguments.js", "oracle-conditions.js", "oracle-headers.js", "oracle-run.js",
+    "oracle-scalar.js", "oracle-translate.js", "oracle-types.js", "session-errors.js"]],
+  ["session-tables.js", ["oracle-translate.js", "session-errors.js", "session-names.js"]],
+  ["session-dictionary.js", ["session-catalog.js", "session-errors.js", "session-names.js"]],
 ]);
 // Modules qui installent la simulation sur une base : seuls ceux qui ouvrent une base s'en servent.
 const INSTALL_USERS = ["engine.js", "oracle-session.js"];

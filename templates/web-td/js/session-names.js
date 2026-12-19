@@ -54,3 +54,12 @@ export function conditionColumns(table, cond) {
     .map(({ text }) => unquote(text).toUpperCase());
   return table.cols.map((c) => c.key).filter((key) => used.includes(key));
 }
+
+// Texte SQLite : valeur littérale, refus levé par un déclencheur.
+export function literal(value) {
+  if (value === null || value === undefined) return "NULL";
+  if (typeof value === "number") return String(value);
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+export const raise = (message) => `SELECT RAISE(ABORT, ${literal(message)})`;
