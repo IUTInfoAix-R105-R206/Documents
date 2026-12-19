@@ -28,6 +28,11 @@ export function resultTypes({ column, constant, subquery, cast, family }) {
   const isText = (t) => t && family(t) === "text" && t.size !== null && !t.chars && ["CHAR", "VARCHAR2"].includes(t.type);
   const isNull = (node) => node.kind === "null" || constant(node) === null;
   const isEmpty = (node) => isUntyped(typeOf(node)) || typeOf(node)?.empty === true;
+  // Toujours NULL pour Oracle : une constante, une colonne de vue qui l'est, un calcul fait des deux.
+  // CASE WHEN … THEN NULL END + 1 ne l'est pas.
+  const alwaysNull = (node) => constant(node) === null || (node.kind === "name" && isEmpty(node)) ||
+    (node.kind === "arithmetic" && node.operands.some(alwaysNull) &&
+      node.operands.every((n) => alwaysNull(n) || constant(n) !== undefined));
   const typed = (nodes) => nodes.filter((n) => !isUntyped(typeOf(n)));
 
   // Type d'un nœud, lu une seule fois (sinon le coût double à chaque NVL imbriqué).
@@ -85,11 +90,11 @@ export function resultTypes({ column, constant, subquery, cast, family }) {
     const types = operands.map((n) => (isUntyped(typeOf(n)) ? NUMBER : typeOf(n)));
     if (types.some((t) => !t)) return null;
     const families = types.map(family);
-    if (!families.includes("date")) return constant(node) === null ? empty(NUMBER) : calculation(types);
+    if (!families.includes("date")) return alwaysNull(node) ? empty(NUMBER) : calculation(types);
     if (operands.length !== 2) return null;
     switch (`${families[0]} ${operators[0]} ${families[1]}`) {
       case "date + number": case "date - number": case "date + text": case "date - text": case "number + date":
-        return constant(node) === null ? empty(DATE) : DATE;
+        return alwaysNull(node) ? empty(DATE) : DATE;
       case "date - date": return NUMBER;
       default: return null;
     }

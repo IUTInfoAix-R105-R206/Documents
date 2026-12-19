@@ -941,7 +941,7 @@ export class DdlRunner {
       if (!items?.[i]) return null;
       try {
         const spec = this.columnReader.columnType(q, items[i], items.sources);
-        return spec ? { ...spec, notNull: false, empty: undefined } : null;
+        return spec ? { ...spec, notNull: false } : null;
       } catch (e) {
         if (e instanceof SessionError && !e.interrupted) return null;
         throw e;

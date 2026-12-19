@@ -399,7 +399,8 @@ export function operandTypes(r, schema) {
   // Famille d'un nœud (expression-reading.js), lue sur le SQL traduit.
   const familyOf = (node) => BY_KIND[node.kind]?.(node) ?? null;
   // NULL seul, ou un texte qui n'en contient pas d'autre (NULL || NULL, UPPER(NULL)) : sans type pour Oracle.
-  const untyped = ({ kind, name, args }) => kind === "null" || (kind === "call" && CHAR_CALLS.has(name) && !/TO_CHAR/.test(name) && args.length > 0 &&
+  // TO_CHAR(NULL) et CAST(NULL AS VARCHAR2(5)) ont le type que leur nom donne.
+  const untyped = ({ kind, name, args }) => kind === "null" || (kind === "call" && CHAR_CALLS.has(name) && !/TO_CHAR|CAST_TEXT/.test(name) && args.length > 0 &&
     (/CONCAT$/.test(name) ? args : args.slice(0, 1)).every(untyped));
   const firstOf = (nodes) => { for (const n of nodes) { const k = familyOf(n); if (k) return k; } return null; };
   const BY_KIND = {
@@ -419,9 +420,13 @@ export function operandTypes(r, schema) {
     call: (node) => (untyped(node) ? null : CALL_FAMILY[node.name]?.(node.args) ?? null),
   };
   const kind = (a, b) => familyOf(readExpression(r, a, b));
-  // NULL + 1 : un nombre, qui prend le type d'une valeur placée avant lui.
-  const isNullSum = ({ kind, name, args }) => kind === "call" && ["ORA_ADD", "ORA_SUB"].includes(name) &&
-    args.some((x) => untyped(x) || isNullSum(x)) && args.every((x) => untyped(x) || isNullSum(x) || x.kind === "number");
+  // NULL + 1, NULL * 2 : un nombre, qui prend le type d'une valeur placée avant lui.
+  const isNullSum = (node) => {
+    const { name, args } = node.kind === "cast" ? node.operand : node;   // * est traduit en CAST(ORA_MUL(…) AS NUMERIC)
+    const operands = ["ORA_ADD", "ORA_SUB", "ORA_MUL", "ORA_DIV"].includes(name) ? args : [];
+    const isNull = (x) => untyped(x) || isNullSum(x);
+    return operands.some(isNull) && operands.every((x) => isNull(x) || x.kind === "number");
+  };
   const yields = (a, b) => isNullSum(readExpression(r, a, b));
 
   // ORA_ADD, ORA_SUB : une date et un nombre font une date ; deux dates, un nombre. NULL y vaut un nombre.

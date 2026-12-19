@@ -318,6 +318,24 @@ for (const e of EMPTY) {
   check(`table : ${e}`, session.execute(`CREATE TABLE zt AS SELECT ${e} AS x FROM ea`).error?.slice(0, 9), "ORA-01723");
 }
 
+// Colonne de vue toujours NULL : x sans type, y nombre ; relue, elle suit les règles de l'expression d'origine.
+session.execute("CREATE VIEW zn AS SELECT id, d, NULL AS x, NULL + 1 AS y FROM ea");
+for (const [e, expected] of [["x", "ORA-01723"], ["UPPER(x)", "ORA-01723"], ["y", "ORA-01723"], ["y + 1", "ORA-01723"],
+  ["CASE WHEN id = 1 THEN x ELSE 1 END", "NUMBER"], ["COALESCE(x, d)", "DATE"], ["COALESCE(1, x)", "NUMBER"], ["NVL(y, 1)", "NUMBER"],
+  ["CASE WHEN id = 1 THEN y ELSE d END", "ORA-00932"]]) {
+  const r = session.execute(`CREATE TABLE zt AS SELECT ${e} AS x FROM zn`);
+  check(`table lue dans une vue : ${e}`, r.error?.slice(0, 9) ?? typeOf("ZT"), expected);
+  if (!r.error) session.execute("DROP TABLE zt PURGE");
+}
+session.execute("DROP VIEW zn");
+
+// CAST(NULL AS …) a un type ; NULL * 2, comme NULL + 1, suit celui d'une valeur placée avant lui.
+for (const [e, expected] of [["COALESCE(n, CAST(NULL AS VARCHAR2(5)))", "ORA-00932"], ["COALESCE(CAST(NULL AS CHAR(5)), d)", "ORA-00932"],
+  ["COALESCE(d, NULL * 2)", undefined], ["CASE WHEN id = 1 THEN s ELSE 2 * NULL END", undefined], ["COALESCE(d, NULL / 2)", undefined],
+  ["COALESCE(NULL * 2, d)", "ORA-00932"], ["COALESCE(d, NULL + n)", "ORA-00932"]]) {
+  check(`requête : ${e}`, session.execute(`SELECT ${e} FROM ea`).error?.slice(0, 9), expected);
+}
+
 // Valeurs : [requête, résultat ou code d'erreur], relevées sous Oracle 23ai.
 const VALUES = [
   ["SELECT id, '[' || TO_CHAR(d, '') || ']' AS x FROM ev ORDER BY id", [[1, "[]"], [2, "[]"]]],
