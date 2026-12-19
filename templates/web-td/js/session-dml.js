@@ -17,7 +17,6 @@ import { KEYWORDS } from "./sql-tokens.js";
 const DUPLICATE_SET = "ORA-00957: duplicate column name - une colonne ne reçoit qu'une valeur dans SET.";
 const NO_VIEW_DEFAULT = "ORA-32575: Explicit column default is not supported for modifying views - DEFAULT ne s'écrit " +
   "pas à travers une vue : ne nommez pas la colonne, ou modifiez la table elle-même.";
-// Doublon de clé primaire ou UNIQUE (ORA-00001).
 // UPDATE ou DELETE à travers une vue DISTINCT dont le WHERE ne nomme pas toute la clé primaire.
 const distinctKeys = (names) => "ORA-01732: data manipulation operation not legal on this view - Oracle 23ai ne " +
   `modifie (UPDATE, DELETE) une vue DISTINCT que si le WHERE nomme toute sa clé primaire (${names.join(", ")}) : ` +
