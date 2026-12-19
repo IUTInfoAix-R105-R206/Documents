@@ -3,7 +3,7 @@
 
 import { schemaOf } from "./error-explain.js";
 import { withoutQuotes } from "./name-words.js";
-import { checkOracle } from "./oracle-checks.js";
+import { checkOracle, schemaPrefixError } from "./oracle-checks.js";
 import { AGGREGATES } from "./oracle-functions.js";
 import { oracleHeaders, joinStarColumns } from "./oracle-headers.js";
 import { TYPES, dateItems } from "./oracle-types.js";
@@ -680,6 +680,7 @@ export class DdlRunner {
         fail("ORA-02429: cannot drop index used for enforcement of unique/primary key");
       }
       table.cols = table.cols.filter((c) => !keys.includes(c.key));
+      for (const key of keys) delete table.columnComments?.[key];
       table.indexes = (table.indexes ?? []).filter((ix) => !lost.includes(ix));
       return;
     }
@@ -998,6 +999,48 @@ export class DdlRunner {
     }
     this.database.sql(`DROP VIEW ${quote(view.name)}`);
     remove(this.catalog.views, view);
+  }
+
+  // COMMENT ON TABLE nom IS 'texte' ou COMMENT ON COLUMN nom.colonne IS 'texte', lu après COMMENT :
+  // { path : noms séparés par des points, onColumn, text }.
+  readComment(p) {
+    if (!p.accept("ON")) fail("ORA-02000: missing ON keyword");
+    const onColumn = p.accept("COLUMN");
+    if (!onColumn && !p.accept("TABLE")) {
+      fail("ORA-32594: invalid object category for COMMENT command - TABLE (aussi pour une vue) ou COLUMN attendu");
+    }
+    const noTable = "ORA-00903: invalid table name";
+    const path = [p.name(noTable)];
+    while (path.length < (onColumn ? 3 : 2) && p.atOp(".")) {
+      p.k++;
+      path.push(p.name(noTable));
+    }
+    if (onColumn && path.length === 1) fail(`${noTable} - une colonne s'écrit table.colonne`);
+    if (!p.accept("IS")) fail("ORA-02000: missing IS keyword");
+    if (p.done() || p.t[p.k].kind !== "str") {
+      fail("ORA-02000: missing  keyword - un commentaire est un texte entre apostrophes ('' pour l'effacer)");
+    }
+    const literal = p.t[p.k++].text;
+    // Oracle range les octets de la chaîne nationale (deux par caractère) : le commentaire est illisible.
+    if (/^N/i.test(literal)) fail(`${NOT_SIMULATED}COMMENT ON … IS N'…' : écrivez le texte sans N ('…')`);
+    if (!p.done()) {
+      const { kind, text } = p.t[p.k];
+      const what = { str: `ORA-03046: string ${text}`, qid: `ORA-03049: SQL keyword '${text.slice(1, -1)}'` }[kind];
+      fail(what ? `${what} is not syntactically valid following '${p.before(p.k)}'` : p.notValid(p.k));
+    }
+    const text = literal.slice(1, -1).replace(/''/g, "'");
+    return { path, onColumn, text };
+  }
+
+  comment({ path, onColumn, text }) {
+    const [name, col] = onColumn ? path.slice(-2) : [path[path.length - 1]];
+    if (path.length > (onColumn ? 2 : 1)) fail(schemaPrefixError(`"${path[0]}"`, `"${name}"`, false));
+    if (name === "DUAL" || this.catalog.isDictionary(name)) fail(`ORA-41900: missing COMMENT privilege on "SYS"."${name}"`);
+    const obj = named(this.catalog.tables, name) ?? named(this.catalog.views, name) ?? fail(this.catalog.noTable(name));
+    // '' efface le commentaire. Rangé sur l'objet, pas sur la colonne : une vue ou un CREATE TABLE … AS
+    // copie les colonnes de sa source, dont Oracle ne reprend pas les commentaires.
+    if (onColumn) obj.columnComments = { ...obj.columnComments, [column(obj, col).key]: text || null };
+    else obj.comment = text || null;
   }
 
   dropAllViews() {

@@ -99,10 +99,11 @@ const stable = (value) => JSON.stringify(value, (key, v) =>
   (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 const digest = (step) => createHash("sha256").update(stable(step).replace(CLOCK, "SYSDATE")).digest("hex").slice(0, 16);
 
-// Vues du dictionnaire relevées à chaque étape : sans User_Indexes ni User_Ind_Columns, qui ne
+// Vues du dictionnaire relevées à chaque étape : sans les index ni les commentaires, qui ne
 // changeraient que les empreintes (User_Objects montre déjà chaque index ; leur contenu est fixé
-// par test-session-index.mjs et comparé à Oracle par verify-oracle-session).
-const SNAPSHOT = DICTIONARY.filter(([name]) => !["User_Indexes", "User_Ind_Columns"].includes(name));
+// par test-session-index.mjs et test-session-commentaires.mjs, et comparé à Oracle par verify-oracle-session).
+const SNAPSHOT = DICTIONARY.filter(([name]) =>
+  !["User_Indexes", "User_Ind_Columns", "User_Tab_Comments", "User_Col_Comments"].includes(name));
 
 // Étapes d'un scénario : [instruction, erreur, lignes, colonnes, tables (, dictionnaire)],
 // puis [« canonique », état canonique, issues des sondes].

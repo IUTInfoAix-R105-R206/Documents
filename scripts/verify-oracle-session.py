@@ -53,6 +53,10 @@ DICTIONARY = {
     "colonnes index": "SELECT index_name, table_name, column_name, column_position FROM user_ind_columns"
                       " WHERE table_name NOT LIKE 'BIN$%' AND index_name IN"
                       " (SELECT index_name FROM user_indexes WHERE index_type <> 'LOB')",
+    "commentaires": "SELECT table_name, table_type, comments FROM user_tab_comments"
+                    " WHERE table_name NOT LIKE 'BIN$%'",
+    "commentaires colonnes": "SELECT table_name, column_name, comments FROM user_col_comments"
+                             " WHERE table_name NOT LIKE 'BIN$%'",
 }
 RE_CODE = re.compile(r"^((?:ORA|SP2|PLS)-[0-9]+)")
 US = "\x1f"
