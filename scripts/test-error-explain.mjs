@@ -180,7 +180,7 @@ UPDATE VV SET a = 1;
 CREATE VIEW V AS SELECT zz FROM Client;`;
 
 const results = {};
-globalThis.fetch = async (name) => ({ text: async () => ({ schema: SCHEMA, insert: INSERT })[name] });
+globalThis.fetch = async (name) => ({ ok: true, text: async () => ({ schema: SCHEMA, insert: INSERT })[name] });
 await engine.initEngine("schema", "insert", SQL);
 for (const [label, sql] of QUERIES) results[`SQL - ${label}`] = { sql, error: engine.runQuery(sql, "sql").error ?? null };
 const session = new Session(SQL);

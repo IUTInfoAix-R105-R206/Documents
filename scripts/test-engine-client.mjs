@@ -31,7 +31,7 @@ function spawn() { // équivalent Node de worker.js
   const worker = new Worker(`
     const { parentPort, workerData: w } = require("node:worker_threads");
     const { readFileSync } = require("node:fs");
-    globalThis.fetch = async (url) => ({ text: async () => readFileSync(new URL(url), "utf8") });
+    globalThis.fetch = async (url) => ({ ok: true, text: async () => readFileSync(new URL(url), "utf8") });
     const ready = Promise.all([import(w.serve), require(w.sql + ".js")({ locateFile: () => w.sql + ".wasm" })])
       .then(([m, SQL]) => m.serve(SQL));
     parentPort.on("message", async ({ id, ...message }) => {

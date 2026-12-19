@@ -60,7 +60,7 @@ const job = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 
 // engine.js lit les données par fetch, comme dans la page.
 const files = { schema: job.schema, insert: job.insert || "", oracle: job.oracle };
-globalThis.fetch = async (name) => ({ text: async () => files[name] });
+globalThis.fetch = async (name) => ({ ok: true, text: async () => files[name] });
 await engine.initEngine("schema", "insert", SQL);
 // Script Oracle des données : la page le charge aussi (oracleFile), et y lit le LDD saisi.
 if (typeof job.oracle === "string") await engine.initSession("oracle");

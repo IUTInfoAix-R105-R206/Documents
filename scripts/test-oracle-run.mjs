@@ -62,7 +62,7 @@ for (const db of [...new Set(cases.map((c) => c.db))]) {
   const oracleData = readFileSync(join(ROOT, "docs/shared/data", db, "oracle.sql"), "utf8");
   // Comme la page : le script Oracle des données sert au LDD saisi dans une requête.
   const files = { schema, insert, oracle: oracleData };
-  globalThis.fetch = async (name) => ({ text: async () => files[name] });
+  globalThis.fetch = async (name) => ({ ok: true, text: async () => files[name] });
   await engine.initEngine("schema", "insert", SQL);
   await engine.initSession("oracle");
 

@@ -92,7 +92,7 @@ check("limite cumulée sur le script", r.interrupted === true, { ...r, rows: r.r
     insert: "INSERT INTO Pilote VALUES (1, 'A'); INSERT INTO Pilote VALUES (2, 'B'); INSERT INTO Pilote VALUES (3, 'C');",
     oracle: DATA,
   };
-  globalThis.fetch = async (name) => ({ text: async () => files[name] });
+  globalThis.fetch = async (name) => ({ ok: true, text: async () => files[name] });
   await engine.initEngine("schema", "insert", SQL);
   await engine.initSession("oracle");
   r = engine.runQuery("CREATE VIEW V AS SELECT * FROM Pilote;\nSELECT COUNT(*) FROM V");

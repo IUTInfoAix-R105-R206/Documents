@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 const site = resolve(process.argv[2] ?? "output/web/td7");
 const require = createRequire(import.meta.url);
 globalThis.initSqlJs = require(resolve(site, "vendor/sqljs/sql-wasm.js"));
-globalThis.fetch = async (p) => ({ text: async () => readFileSync(resolve(site, p), "utf8") });
+globalThis.fetch = async (p) => ({ ok: true, text: async () => readFileSync(resolve(site, p), "utf8") });
 process.chdir(site);
 const engine = await import(resolve(site, "js/engine.js"));
 const { makeEvaluator, failedRun, failedPart } = await import(resolve(site, "js/evaluator.js"));
