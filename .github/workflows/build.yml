@@ -23,6 +23,11 @@ on:
       - 'Makefile'
       - '.github/workflows/build.yml'
 
+# Une nouvelle version d'une PR arrête l'exécution de la précédente ; sur main, chacune va au bout.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest

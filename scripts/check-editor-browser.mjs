@@ -1,6 +1,7 @@
-// check-editor-browser.mjs - vérification manuelle, dans Chrome, de l'éditeur et de la complétion.
+// check-editor-browser.mjs - vérification, dans Chrome, des pages, de l'éditeur et de la complétion.
 // Ce que les tests Node ne voient pas : l'historique d'annulation (Ctrl+Z) du navigateur, le
-// curseur, la liste de complétion à l'écran. Hors CI (il faut Chrome et Playwright).
+// curseur, la liste de complétion à l'écran, la page entière (app.js). Il faut Chrome et
+// Playwright ; la CI le lance (tâche « navigateur » de web-td.yml).
 //
 // Usage :
 //   make web-td7 web-td1-algebre bac-a-sable-r105
@@ -12,6 +13,8 @@
 // Scénarios (PR #72, #73, #76, #78) :
 //  - TD7 (SQL) : liste périmée (curseur déplacé puis Entrée), fermeture par ←, clic, molette,
 //    Maj+Tab ; Tab accepte ; Ctrl+Z annule l'acceptation ; Ctrl+Espace, Échap, ↓ puis Entrée ;
+//  - question du TD7 : erreur, réponse fausse, réponse exacte, compteur, feuille gardée au
+//    rechargement ;
 //  - TD1 (algèbre) : Tab et Ctrl+Espace insèrent le séparateur, Ctrl+Z l'annule ;
 //  - bac à sable R1.05 : ouvrir un fichier s'annule (Ctrl+Z) et se rétablit (Ctrl+Maj+Z),
 //    fichier vide, fichier fini en plein mot (la liste ne s'ouvre pas).
@@ -130,6 +133,10 @@ async function open(site, probe) {
   await reset(); await kb.type("SELECT * FROM CL"); await kb.press("Shift+Tab");
   check("SQL : Maj+Tab n'accepte pas", await value(), "SELECT * FROM CL");
   check("SQL : Maj+Tab ferme la liste", await listOpen(), false);
+  // Revenu aussitôt dans la zone : la fermeture différée (120 ms après l'avoir quittée) ne doit
+  // pas fermer la nouvelle liste.
+  await reset(); await kb.type("SELECT * FROM CL"); await page.waitForTimeout(200);
+  check("SQL : quitter la zone et y revenir garde la nouvelle liste", await listOpen(), true);
   await reset(); await kb.type("SELECT * FROM CL"); await kb.press("Tab");
   check("SQL : Tab accepte", await value(), "SELECT * FROM CLIENT");
 
@@ -148,9 +155,36 @@ async function open(site, probe) {
   await reset(); await kb.type("SELECT *\n\n\n\n\n\n\n\n\nFROM CL");
   check("SQL : liste ouverte en bas d'une longue requête", await listOpen(), true);
   const b2 = await ta.boundingBox();
-  await page.mouse.move(b2.x + 20, b2.y + 10); await page.mouse.wheel(0, -60); await page.waitForTimeout(200);
+  await page.mouse.move(b2.x + 20, b2.y + 10); await page.mouse.wheel(0, -60);
+  // L'événement arrive quand le navigateur le traite : attendu, pas supposé fini après un délai.
+  for (let n = 0; n < 50 && await listOpen(); n++) await page.waitForTimeout(100);
   check("SQL : la molette ferme la liste", await listOpen(), false);
   check("SQL : la molette ne change pas le texte", (await value()).endsWith("FROM CL"), true);
+  await page.close();
+}
+
+// ── TD7 : une question, de la réponse au verdict ─────────────────────────────
+{
+  const { page } = await open(sites.sql, "SELECT * FROM CL"); // base chargée
+  const card = page.locator("#q1");
+  const ta = card.locator("textarea.q-input"), status = card.locator(".q-status");
+  // Répond, exécute, et attend l'affichage que cette réponse doit produire.
+  const answer = async (sql, sign) => {
+    await ta.fill(sql); await ta.press("Control+Enter");
+    await sign.waitFor({ timeout: 10000 }).catch(() => {});
+  };
+  const row = (text) => card.locator(".q-result td", { hasText: text }).first();
+
+  await answer("SELECT villeArr FROM Voyages", card.locator("text=ORA-00942").first());
+  check("question : table inconnue, code d'Oracle", (await card.innerText()).includes("ORA-00942"), true);
+  await answer("SELECT idV AS faux FROM Voyage WHERE idV = 122", row("122"));
+  check("question : réponse fausse, résultat affiché", await row("122").count(), 1);
+  check("question : réponse fausse, pas exacte", await status.innerText(), "");
+  await answer("SELECT DISTINCT villeArr FROM Voyage WHERE paysArr = 'MAROC'", status.filter({ hasText: "Exacte" }));
+  check("question : réponse exacte", await status.innerText(), "✓ Exacte");
+  check("question : compteur", /Exactes : 1\/23/.test(await page.locator("body").innerText()), true);
+  await page.reload(); await ta.waitFor();
+  check("question : réponse gardée au rechargement", await ta.inputValue(), "SELECT DISTINCT villeArr FROM Voyage WHERE paysArr = 'MAROC'");
   await page.close();
 }
 
@@ -202,4 +236,4 @@ if (failures) {
   console.error(`\n${failures}/${count} échec(s).`);
   process.exit(1);
 }
-console.log(`\x1b[32m${count}/${count} OK\x1b[0m - éditeur et complétion dans Chrome.`);
+console.log(`\x1b[32m${count}/${count} OK\x1b[0m - pages, éditeur et complétion dans Chrome.`);

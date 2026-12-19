@@ -24,6 +24,11 @@ on:
       - 'Makefile'
       - '.github/workflows/web-td.yml'
 
+# Une nouvelle version d'une PR arrête l'exécution de la précédente ; sur main, chacune va au bout.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Les pages et les bacs à sable à vérifier viennent des catalogues du Makefile.
   catalogue:
@@ -93,6 +98,24 @@ jobs:
         if: matrix.td == 'r206-td1'
         run: node scripts/test-sheet.mjs output/web/${{ matrix.td }}
 
+      # Information seulement (une différence peut être voulue) : questions, données et page de ce
+      # TD par rapport à la branche cible, hors moteur (js/). Voir le résumé de l'exécution.
+      - name: Compare le site à celui de la branche cible
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 origin "$GITHUB_BASE_REF"
+          git worktree add -q --detach /tmp/cible FETCH_HEAD
+          if ! make -s -C /tmp/cible web-${{ matrix.td }} > /dev/null 2>&1; then
+            echo "${{ matrix.td }} : pas de site à comparer sur $GITHUB_BASE_REF (page nouvelle ?)" >> "$GITHUB_STEP_SUMMARY"
+          elif diff -rq -x js "/tmp/cible/output/web/${{ matrix.td }}" "output/web/${{ matrix.td }}" > /tmp/diff.txt; then
+            echo "✓ ${{ matrix.td }} : identique à $GITHUB_BASE_REF (hors js/)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice title=Site modifié::${{ matrix.td }} diffère de $GITHUB_BASE_REF (hors js/)"
+            { echo "### ${{ matrix.td }} diffère de $GITHUB_BASE_REF (hors js/)"; echo '```'
+              sed 's#/tmp/cible/output/web/#cible : #g; s#output/web/##g' /tmp/diff.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Publie le site comme artefact
         uses: actions/upload-artifact@v7
         with:
@@ -129,3 +152,28 @@ jobs:
           name: bac-a-sable-${{ matrix.res }}
           path: output/web/bac-a-sable-${{ matrix.res }}
           retention-days: 30
+
+  # Ce que les tests Node ne voient pas : la page entière (app.js), l'éditeur, l'annulation, la
+  # complétion à l'écran. Chrome est installé sur les machines de GitHub.
+  navigateur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Génère les pages
+        run: make web-td7 web-td1-algebre bac-a-sable-r105
+
+      - name: Pages dans Chrome
+        run: |
+          npm install --no-save --no-package-lock playwright@1.66.1
+          node scripts/check-editor-browser.mjs
