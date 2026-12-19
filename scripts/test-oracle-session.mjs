@@ -9,7 +9,8 @@
 // voulue, réécrire les valeurs attendues et relire les étapes signalées :
 //   node scripts/test-oracle-session.mjs --update
 //   node scripts/test-oracle-session.mjs
-import { Session, splitScript, DICTIONARY } from "../templates/web-td/js/oracle-session.js";
+import { Session, DICTIONARY } from "../templates/web-td/js/oracle-session.js";
+import { splitScript } from "../templates/web-td/js/session-script.js";
 import { sqliteColumns } from "../templates/web-td/js/oracle-headers.js";
 import { canonCell } from "../templates/web-td/js/canon.js";
 import { createHash } from "node:crypto";
