@@ -15,14 +15,10 @@ on:
       - 'templates/**'
       - 'Makefile'
       - '.github/workflows/web-td.yml'
+  # Sur chaque PR, sans filtre : les contrôles obligatoires de main doivent toujours se terminer. La
+  # tâche « changes » dit s'il y a du travail, d'après la liste ci-dessus (scripts/ci_paths.py).
   pull_request:
     branches: [main]
-    paths:
-      - 'docs/**'
-      - 'scripts/**'
-      - 'templates/**'
-      - 'Makefile'
-      - '.github/workflows/web-td.yml'
 
 # Une nouvelle version d'une PR arrête l'exécution de la précédente ; sur main, chacune va au bout.
 concurrency:
@@ -30,8 +26,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Une PR qui ne touche aucun fichier surveillé (on.push.paths) passe sans rien lancer.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.paths.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Fichiers surveillés modifiés ?
+        id: paths
+        run: python3 scripts/ci_paths.py .github/workflows/web-td.yml >> "$GITHUB_OUTPUT"
+
   # Les pages et les bacs à sable à vérifier viennent des catalogues du Makefile.
   catalogue:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.needed != 'false' }}
     runs-on: ubuntu-latest
     outputs:
       pages: ${{ steps.list.outputs.pages }}
@@ -55,7 +67,8 @@ jobs:
           done
 
   build-verify:
-    needs: catalogue
+    needs: [changes, catalogue]
+    if: ${{ !cancelled() && needs.catalogue.result == 'success' && needs.changes.outputs.needed != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -124,7 +137,8 @@ jobs:
           retention-days: 30
 
   bac-a-sable:
-    needs: catalogue
+    needs: [changes, catalogue]
+    if: ${{ !cancelled() && needs.catalogue.result == 'success' && needs.changes.outputs.needed != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -156,6 +170,8 @@ jobs:
   # Ce que les tests Node ne voient pas : la page entière (app.js), l'éditeur, l'annulation, la
   # complétion à l'écran. Chrome est installé sur les machines de GitHub.
   navigateur:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.needed != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
