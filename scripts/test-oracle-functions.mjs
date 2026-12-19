@@ -119,7 +119,7 @@ for (const sql of ["SELECT TO_CHAR(a, 'Month', 'NLS_DATE_LANGUAGE=FRENCH') FROM 
 }
 check("TO_CHAR à 4 arguments : ORA-00939", String(checkOracle("SELECT TO_CHAR(a, 'DD', 'x', 'y') FROM T")).startsWith("ORA-00939"));
 check("TO_NUMBER à 4 arguments : ORA-00939", String(checkOracle("SELECT TO_NUMBER('1', '9', 'x', 'y') FROM T")).startsWith("ORA-00939"));
-for (const name of ["BITAND(6, 3)", "NUMTODSINTERVAL(1, 'DAY')", "REMAINDER(7, 3)", "NANVL(1, 2)",
+for (const name of ["BITAND(6, 3)", "REMAINDER(7, 3)", "NANVL(1, 2)",
   "LENGTHB('a')", "TO_NCHAR(1)", "DUMP(1)", "ANY_VALUE(a)", "APPROX_COUNT_DISTINCT(a)", "JSON_VALUE(a, '$.x')"]) {
   check(`fonction Oracle non simulée : ${name}`, String(checkOracle(`SELECT ${name} FROM T`)).includes("ne simule pas"));
 }

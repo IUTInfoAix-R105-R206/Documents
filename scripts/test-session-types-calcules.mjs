@@ -66,7 +66,7 @@ const TYPES = [
     "COUNT(DISTINCT s)", "SIN(1)", "LENGTH(bd)", "NVL(SUM(n), 0)", "NVL(n, '0')", "ROUND(12.5)", "MEDIAN(i)",
     "ROUND('12')", "MOD(5, 2)", "GREATEST(n, s)", "TO_NUMBER(bd)", "TO_NUMBER(bf)", "LAG(f) OVER (ORDER BY id)",
     "FIRST_VALUE(f) OVER (ORDER BY id)", "FIRST_VALUE(nn) OVER (ORDER BY id)", "LAG(n, 1, '2') OVER (ORDER BY id)",
-    "NVL2(s, 1, 'a')", "NVL2(s, NULL, 1)", "NVL2(s, i, i)", "NULLIF(f, f)", "NVL(n, s)", "+(n + 1)", "+5", "-s",
+    "NVL2(s, 1, '2')", "NVL2(s, NULL, 1)", "NVL2(s, i, i)", "NULLIF(f, f)", "NVL(n, s)", "+(n + 1)", "+5", "-s",
     "-5", "COALESCE(n, n)", "COALESCE(i, i)", "COALESCE(f, f)", "COALESCE(i, nn)", "COALESCE(NULL, i)", "NVL(i, i)",
     "NVL(f, f)", "NVL(i, NULL)", "s + 1", "s * 2", "s - s", "n + NULL", "f + 1", "1 + 1", "SQRT(s)", "POWER(s, 2)",
     "INSTR(s, NULL)", "SUM(NULL)", "COUNT(NULL)", "ROUND(n, NULL)", "MONTHS_BETWEEN(d, NULL)",

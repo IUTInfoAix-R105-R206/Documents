@@ -1,0 +1,395 @@
+{
+ "td": "r1.05/td7",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "LIKE sans joker",
+   "sql": "SELECT DISTINCT villeArr FROM Voyage WHERE paysArr LIKE 'MAROC'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "casse de la valeur",
+   "sql": "SELECT DISTINCT villeArr FROM Voyage WHERE paysArr = 'Maroc'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "apostrophes oubliées",
+   "sql": "SELECT villeArr FROM Voyage WHERE paysArr = MAROC"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "UPPER des deux côtés",
+   "sql": "SELECT code, libelle FROM OptionV WHERE UPPER(libelle) LIKE UPPER('%visite%')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "ILIKE de PostgreSQL",
+   "sql": "SELECT code, libelle FROM OptionV WHERE libelle ILIKE '%visite%'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "joker * au lieu de %",
+   "sql": "SELECT code, libelle FROM OptionV WHERE libelle LIKE '*VISITE*'"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "INSTR",
+   "sql": "SELECT code, libelle FROM OptionV WHERE INSTR(libelle, 'VISITE') > 0"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "REGEXP_LIKE sans casse",
+   "sql": "SELECT code, libelle FROM OptionV WHERE REGEXP_LIKE(libelle, 'visite', 'i')"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "deuxième motif sans la colonne",
+   "sql": "SELECT code, libelle FROM OptionV WHERE libelle LIKE '%VISITE%' OR '%EXCURSION%'"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "BETWEEN de littéraux DATE",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep BETWEEN DATE '2004-06-01' AND DATE '2004-07-30' ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "dates françaises en texte",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep BETWEEN '01/06/2004' AND '30/07/2004' ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "dates ISO en texte",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep BETWEEN '2004-06-01' AND '2004-07-30' ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "dates au format par défaut",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep BETWEEN '01-JUN-04' AND '30-JUL-04' ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "mois en français",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep BETWEEN '01-JUIN-04' AND '30-JUIL-04' ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "TO_DATE sans format",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep >= TO_DATE('01/06/2004') AND dateDep <= TO_DATE('30/07/2004') ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "EXTRACT du mois et de l'année",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND EXTRACT(MONTH FROM dateDep) IN (6, 7) AND EXTRACT(YEAR FROM dateDep) = 2004 ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "MONTH de MySQL",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND MONTH(dateDep) IN (6, 7) ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "TO_CHAR comparé à des textes ISO",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND TO_CHAR(dateDep, 'YYYY-MM-DD') BETWEEN '2004-06-01' AND '2004-07-30' ORDER BY dateDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "bornes de BETWEEN inversées",
+   "sql": "SELECT dateDep FROM Planning WHERE idV = 927 AND dateDep BETWEEN TO_DATE('2004-07-30', 'YYYY-MM-DD') AND TO_DATE('2004-06-01', 'YYYY-MM-DD')"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "tri sur le texte de la date",
+   "sql": "SELECT TO_CHAR(dateDep, 'DD/MM/YYYY') AS d FROM Planning WHERE idV = 927 ORDER BY d"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "toutes les dates, en toutes lettres",
+   "sql": "SELECT TO_CHAR(dateDep, 'DD MONTH YYYY') AS d FROM Planning WHERE idV = 927 ORDER BY dateDep"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "DESCENDING",
+   "sql": "SELECT numCl, nom, prenom, cp, ville FROM Client WHERE ville NOT IN ('PARIS', 'MARSEILLE') ORDER BY numCl DESCENDING"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "OR entre deux <>",
+   "sql": "SELECT numCl, nom, prenom, cp, ville FROM Client WHERE ville <> 'PARIS' OR ville <> 'MARSEILLE' ORDER BY numCl DESC"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "!= ALL d'une liste",
+   "sql": "SELECT numCl, nom, prenom, cp, ville FROM Client WHERE ville != ALL ('PARIS', 'MARSEILLE') ORDER BY 1 DESC"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "colonne non répétée après AND",
+   "sql": "SELECT numCl, nom, prenom, cp, ville FROM Client WHERE ville <> 'PARIS' AND 'MARSEILLE' ORDER BY numCl DESC"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "ORDER BY avant WHERE",
+   "sql": "SELECT numCl, nom, prenom, cp, ville FROM Client ORDER BY numCl DESC WHERE ville NOT IN ('PARIS', 'MARSEILLE')"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT numCl, nom FROM Client WHERE adresse = NULL"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "= chaîne vide",
+   "sql": "SELECT numCl, nom FROM Client WHERE adresse = ''"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "IS chaîne vide",
+   "sql": "SELECT numCl, nom FROM Client WHERE adresse IS ''"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "NVL",
+   "sql": "SELECT numCl, nom FROM Client WHERE NVL(adresse, 'X') = 'X'"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "LENGTH = 0",
+   "sql": "SELECT numCl, nom FROM Client WHERE LENGTH(adresse) = 0"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "ISNULL d'un autre SGBD",
+   "sql": "SELECT numCl, nom FROM Client WHERE adresse ISNULL"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "NOT NULL sans IS",
+   "sql": "SELECT numCl, nom FROM Client WHERE adresse NOT NULL"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "concaténation du nom et du prénom",
+   "sql": "SELECT DISTINCT idV FROM Reservation NATURAL JOIN Client WHERE nom || ' ' || prenom = 'MARIN HUBERT'"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "liste comparée par =",
+   "sql": "SELECT DISTINCT idV FROM Reservation R JOIN Client C ON R.numCl = C.numCl WHERE (nom, prenom) = ('MARIN', 'HUBERT')"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "liste comparée par IN",
+   "sql": "SELECT DISTINCT idV FROM Reservation R JOIN Client C ON R.numCl = C.numCl WHERE (nom, prenom) IN (('MARIN', 'HUBERT'))"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "colonne ambiguë",
+   "sql": "SELECT DISTINCT numCl, dateRes, villeArr FROM Voyage V JOIN Reservation R ON V.idV = R.idV JOIN Client C ON R.numCl = C.numCl WHERE ville = 'MARSEILLE'"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "JOIN USING",
+   "sql": "SELECT DISTINCT numCl, dateRes, villeArr FROM Voyage JOIN Reservation USING (idV) JOIN Client USING (numCl) WHERE ville = 'MARSEILLE'"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "numéro entre apostrophes",
+   "sql": "SELECT libelle FROM OptionV NATURAL JOIN Carac WHERE idV = '862'"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "chaîne de JOIN USING",
+   "sql": "SELECT DISTINCT libelle FROM OptionV JOIN Carac USING (code) JOIN Reservation USING (idV) JOIN Client USING (numCl) WHERE nom = 'JAROLIM' AND prenom = 'THOMAS'"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "JOIN USING et égalité des villes",
+   "sql": "SELECT DISTINCT nom, prenom, ville FROM Client JOIN Reservation USING (numCl) JOIN Voyage USING (idV) WHERE ville = villeDep"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "COUNT sans argument",
+   "sql": "SELECT COUNT() FROM Reservation"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "GROUP BY de trop",
+   "sql": "SELECT AVG(duree) FROM Voyage WHERE paysArr = 'KENYA' GROUP BY idV"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "NVL dans la moyenne",
+   "sql": "SELECT AVG(NVL(duree, 0)) AS moyenne FROM Voyage WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q12",
+   "label": "faux",
+   "why": "résultat mis en forme",
+   "sql": "SELECT TO_CHAR(AVG(duree), '99.99') FROM Voyage WHERE paysArr = 'KENYA'"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "COUNT au lieu de SUM",
+   "sql": "SELECT COUNT(nbPers) FROM Reservation WHERE idV = 122"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "première ligne du tri",
+   "sql": "SELECT tarif FROM Planning ORDER BY tarif FETCH FIRST 1 ROW ONLY"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "agrégat dans WHERE",
+   "sql": "SELECT tarif FROM Planning WHERE tarif = MIN(tarif)"
+  },
+  {
+   "q": "q14",
+   "label": "juste",
+   "why": "<= ALL",
+   "sql": "SELECT DISTINCT tarif FROM Planning WHERE tarif <= ALL (SELECT tarif FROM Planning)"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "fonction inconnue",
+   "sql": "SELECT dateDep, ADD_DAYS(dateDep, duree) FROM Planning NATURAL JOIN Voyage WHERE idV = 122"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "INTERVAL multiplié",
+   "sql": "SELECT dateDep, dateDep + INTERVAL '1' DAY * duree AS dateRetour FROM Planning NATURAL JOIN Voyage WHERE idV = 122"
+  },
+  {
+   "q": "q15",
+   "label": "juste",
+   "why": "NUMTODSINTERVAL",
+   "sql": "SELECT dateDep, dateDep + NUMTODSINTERVAL(duree, 'DAY') AS dateRetour FROM Planning NATURAL JOIN Voyage WHERE idV = 122"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "date de retour en texte",
+   "sql": "SELECT dateDep, TO_CHAR(dateDep + duree, 'DD/MM/YYYY') AS retour FROM Planning NATURAL JOIN Voyage WHERE idV = 122 ORDER BY dateDep"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "essai : un jour de moins, mois et fin de mois",
+   "sql": "SELECT dateDep + duree - 1 AS retour, TRUNC(dateDep, 'MM') AS mois, LAST_DAY(dateDep) AS fin FROM Planning NATURAL JOIN Voyage WHERE idV = 122 ORDER BY 1"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "essai : jour et mois en lettres, écart en mois",
+   "sql": "SELECT TO_CHAR(dateDep, 'DAY DD MONTH') AS j, MONTHS_BETWEEN(dateDep, DATE '2004-01-01') AS m FROM Planning WHERE idV = 122 ORDER BY dateDep"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : total par client",
+   "sql": "SELECT numCl, SUM(nbPers * tarif) AS total FROM Reservation NATURAL JOIN Planning GROUP BY numCl ORDER BY total DESC"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : tarif réduit avec son unité",
+   "sql": "SELECT idV, tarif * 0.9 || ' euros' AS promo FROM Planning ORDER BY idV, dateDep"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : moyenne et écart par voyage",
+   "sql": "SELECT idV, AVG(tarif), MAX(tarif) - MIN(tarif) AS ecart FROM Planning GROUP BY idV HAVING AVG(tarif) > 500 ORDER BY idV"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : tarif TTC",
+   "sql": "SELECT idV, tarif * 1.196 AS ttc FROM Planning WHERE tarif * 1.196 < 400 ORDER BY ttc, idV"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : agrégats et NULL",
+   "sql": "SELECT SUM(prix), SUM(NVL(prix, 0)), COUNT(prix), COUNT(*) FROM Carac"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : COALESCE d'un nombre et d'un texte",
+   "sql": "SELECT idV, code, COALESCE(prix, 'gratuit') FROM Carac"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : NVL d'un nombre et d'un texte",
+   "sql": "SELECT idV, code, NVL(prix, 'gratuit') FROM Carac"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : NVL du prix converti en texte",
+   "sql": "SELECT idV, code, NVL(TO_CHAR(prix), 'gratuit') AS p FROM Carac ORDER BY idV, code"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : DECODE, résultat en texte",
+   "sql": "SELECT idV, code, DECODE(prix, NULL, 'gratuit', prix) AS p FROM Carac ORDER BY idV, code"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : somme de dates",
+   "sql": "SELECT SUM(dateDep) FROM Planning"
+  }
+ ]
+}
