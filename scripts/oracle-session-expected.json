@@ -11058,6 +11058,28 @@
   "ae64a99f2c0e7a32",
   "ad1354dbfd550fa8"
  ],
+ "sonde Jointure entre parenthèses dans le FROM : alias et colonnes inconnues (ORA-00904, ORA-00918)": [
+  "953dbd2bb6ad3f1e",
+  "83ac91b28545fbdf",
+  "8827f7606d7bd6f6",
+  "230b39d22203f6bc",
+  "767331a45b960be9",
+  "b878a1859d0dda06",
+  "ded55007a042889f",
+  "2e62336ea28b58ac",
+  "da82d684778c8dab",
+  "7f0c0ff92acb3050",
+  "63c095f5de41bf6e",
+  "892a2d2cbd7c58ab",
+  "9a9cb36471548379",
+  "5d414518e545015a",
+  "0d159c63f59db783",
+  "8ed71ba0fbbccc9e",
+  "5ec8a81cb61d4ad3",
+  "232f0f1f4a6129e2",
+  "cddd4e44d5dec363",
+  "bb7649675e1ce5d4"
+ ],
  "cas construit 1": [
   "953dbd2bb6ad3f1e",
   "6c49ea410e65e60c",
