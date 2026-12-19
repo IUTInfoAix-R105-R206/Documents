@@ -155,7 +155,9 @@ async function open(site, probe) {
   await reset(); await kb.type("SELECT *\n\n\n\n\n\n\n\n\nFROM CL");
   check("SQL : liste ouverte en bas d'une longue requête", await listOpen(), true);
   const b2 = await ta.boundingBox();
-  await page.mouse.move(b2.x + 20, b2.y + 10); await page.mouse.wheel(0, -60); await page.waitForTimeout(200);
+  await page.mouse.move(b2.x + 20, b2.y + 10); await page.mouse.wheel(0, -60);
+  // L'événement arrive quand le navigateur le traite : attendu, pas supposé fini après un délai.
+  for (let n = 0; n < 50 && await listOpen(); n++) await page.waitForTimeout(100);
   check("SQL : la molette ferme la liste", await listOpen(), false);
   check("SQL : la molette ne change pas le texte", (await value()).endsWith("FROM CL"), true);
   await page.close();
