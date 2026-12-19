@@ -1457,17 +1457,37 @@ function intervalCalls(r) {
           "ou affichez un nombre.";
     }
   }
+  const interval = (k) => r.isWord(k, "INTERVAL", "NUMTODSINTERVAL", "NUMTOYMINTERVAL");
   for (let k = 0; k < t.length; k++) {
-    if (!r.isWord(k, "TO_TIMESTAMP") || call(k) === null) continue;
     const end = call(k);
-    if (r.splitTop(k + 2, end).length === 1) {
+    if (end === null) continue;
+    if (!r.isWord(k, "TO_TIMESTAMP")) {
+      // Intervalle : seulement ajouté à une date ou retranché d'elle (date ± intervalle [* n]).
+      const added = r.isOp(k - 1, "+", "-");
+      if (added && t[k - 2]?.[0] === "num" && !r.isOp(k - 3, "+", "-", "*", "/")) {
+        return "ORA-30081: invalid data type for datetime/interval arithmetic - un intervalle s'ajoute à une date ou " +
+          "à un autre intervalle, pas à un nombre.";
+      }
+      const scaled = r.isOp(end + 1, "*", "/");
+      if ((added || r.isOp(end + 1, "+")) && !(scaled && r.isWord(k, "NUMTOYMINTERVAL"))) continue;
+      return `non simulé : ${t[k][1].toUpperCase()} ailleurs que dans date + intervalle ou date - intervalle. Ajoutez-le à une ` +
+        "date, ou calculez avec un nombre de jours.";
+    }
+    const args = r.splitTop(k + 2, end);
+    if (args.length === 1) {
       return "non simulé : TO_TIMESTAMP sans format, qui lit le format par défaut des horodatages. Donnez le format : " +
         "TO_TIMESTAMP(texte, 'DD/MM/YYYY HH24:MI'), ou TO_DATE(texte, format).";
     }
-    const shift = r.isOp(end + 1, "-") && (t[end + 2]?.[0] === "num" || r.isWord(end + 2, "INTERVAL", "NUMTODSINTERVAL", "NUMTOYMINTERVAL"));
-    if (r.isOp(k - 1, "-") || (r.isOp(end + 1, "-") && !shift)) {
-      return "non simulé : la différence de deux horodatages, un intervalle sous Oracle. Avec TO_DATE, la différence " +
-        "est un nombre de jours.";
+    if (t.slice(args[1][0], args[1][1]).some(([kind, text]) => kind === "str" && /FF|TZ/i.test(text.replace(/"[^"]*"/g, "")))) {
+      return "non simulé : les fractions de seconde (FF) et les fuseaux (TZ) d'un horodatage. Écrivez le format jusqu'aux secondes (SS).";
+    }
+    if (r.isWord(k - 1, "FROM")) {
+      return "non simulé : EXTRACT sur un horodatage. Pour l'heure d'une date, écrivez TO_CHAR(date, 'HH24').";
+    }
+    const shift = r.isOp(end + 1, "-") && t[end + 2]?.[0] === "num";
+    if (r.isOp(k - 1, "-") || (r.isOp(end + 1, "-") && !shift) || (r.isOp(end + 1, "+") && interval(end + 2))) {
+      return "non simulé : la différence de deux horodatages (un intervalle sous Oracle) et un horodatage plus un intervalle. " +
+        "Avec TO_DATE, la différence est un nombre de jours, et date + intervalle une date.";
     }
   }
   return null;

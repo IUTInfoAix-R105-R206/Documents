@@ -27,11 +27,14 @@ const booleanOf = (text) => BOOLEANS[String(text).trim().toUpperCase()];
 const notBoolean = (v) => `ORA-61800: invalid boolean literal: ${v} - « ${v} » est écrit seul, à la place d'une condition : ` +
   "répétez la comparaison de chaque côté de AND ou OR (ville = 'LYON' OR ville = 'PARIS'), ou écrivez ville IN ('LYON', 'PARIS').";
 
-// Texte lu comme une condition (ORA_BOOL).
-export function oraBool(v) {
+// Texte lu comme une condition (ORA_BOOL) ; constant : écrit par l'étudiant, et non lu dans une ligne.
+export function oraBool(v, constant) {
   if (v === null || typeof v === "number") return v;
   const value = booleanOf(v);
-  if (value === undefined) throw notBoolean(v);
+  if (value === undefined) {
+    throw constant ? notBoolean(v) : `ORA-61800: invalid boolean literal: ${v} - une colonne ou une expression de texte, seule, ` +
+      "n'est pas une condition (sa valeur est ici « " + v + " ») : comparez-la (ville = 'LYON', ville IS NOT NULL).";
+  }
   return value;
 }
 
@@ -225,7 +228,7 @@ function checkConditions(r, { close, kindOf, startingAt }, wraps) {
     const constant = span[1] - span[0] === 1 && t[span[0]][0] === "str" ? t[span[0]][1].slice(1, -1).replace(/''/g, "'") : null;
     // Toutes les conditions reliées par AND : Oracle lit la constante avant les lignes.
     if (constant !== null && booleanOf(constant) === undefined && !disjunct(k + 1)) return notBoolean(constant);
-    wraps.push([span[0], span[1], "ORA_BOOL(", ")"]);
+    wraps.push([span[0], span[1], "ORA_BOOL(", `, ${constant === null ? 0 : 1})`]);
   }
   return null;
 }

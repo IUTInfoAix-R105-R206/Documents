@@ -101,6 +101,14 @@ def compare_query(sql, ora, web):
     return None if status in ("ok", "ex-aequo") else f"{status} : {short(detail, 160)}"
 
 
+def readable(sqls, results):
+    """Arrête le passage si Oracle n'a pas répondu à une requête."""
+    for sql, r in zip(sqls, results):
+        if "error" in r and r["error"].startswith("sortie sqlplus illisible"):
+            raise Unreadable(f"Oracle n'a pas répondu ({r['error']}) pour « {short(sql, 80)} »")
+    return results
+
+
 def play_queries(engine, td_dir, answers):
     data_dir = td_dir / "data"
     engine.load_schema(data_dir)
@@ -108,9 +116,7 @@ def play_queries(engine, td_dir, answers):
     sqls = [a["sql"] for a in answers]
     # Format de date par défaut d'Oracle (DD-MON-RR), celui que simulent les pages.
     raw = parity.run_oracle_batch(engine, sqls, ["default"] * len(sqls))
-    for sql, r in zip(sqls, raw):
-        if "error" in r and r["error"].startswith("sortie sqlplus illisible"):
-            raise Unreadable(f"Oracle n'a pas répondu ({r['error']}) pour « {short(sql, 80)} »")
+    readable(sqls, raw)
     ora = parity.default_shape(data, raw)
     web = parity.default_shape(data, parity.run_web(data, sqls))
     gaps = [compare_query(s, o, w) for s, o, w in zip(sqls, ora, web)]
@@ -119,7 +125,7 @@ def play_queries(engine, td_dir, answers):
     hours = [i for i, (g, w) in enumerate(zip(gaps, web)) if g and "error" not in ora[i] and "error" not in w and
              any(isinstance(v, str) and RE_HOUR.match(v) for row in w["rows"] for v in row)]
     if hours:
-        full = parity.with_page_shape(data, parity.run_oracle_batch(engine, [sqls[i] for i in hours]))
+        full = parity.with_page_shape(data, readable([sqls[i] for i in hours], parity.run_oracle_batch(engine, [sqls[i] for i in hours])))
         page = parity.run_web(data, [sqls[i] for i in hours])
         for i, o, w in zip(hours, full, page):
             gaps[i] = compare_query(sqls[i], o, w)
