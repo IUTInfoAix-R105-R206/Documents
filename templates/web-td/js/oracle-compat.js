@@ -31,7 +31,7 @@
 
 import { rewriteQuantifiers } from "./sql-quantifiers.js";
 import { RESERVED, FUNCTIONS, AGGREGATES, functionError } from "./oracle-functions.js";
-import { KEYWORDS, joinOperators } from "./sql-tokens.js";
+import { KEYWORDS, joinOperators, unquoteId } from "./sql-tokens.js";
 import { SqlReader, ALIAS_WORDS } from "./query-reading.js";
 import { rewriteAnalytic, rewriteNullTreatment, checkWindows, withoutNullTreatment } from "./oracle-analytic.js";
 import { rewriteClauseOrder, checkClauses, checkWithPlace, rewriteDoubledParens } from "./oracle-clauses.js";
@@ -518,7 +518,7 @@ const CLOCK = ["SYSDATE", "SYSTIMESTAMP", "CURRENT_DATE", "CURRENT_TIMESTAMP", "
 const ORA_00979 = (name, where) => `ORA-00979: "${name}": must appear in the GROUP BY clause or be used in an ` +
   `aggregate function - ${where}`;
 
-class Checker extends Rewriter {
+class Checker extends SqlReader {
   text(a, b) {
     return b > a ? this.src.slice(this.t[a].start, this.t[b - 1].end) : "";
   }
@@ -2259,7 +2259,7 @@ export function rewriteHierarchical(sql, views = null) {
 
 // Reste-t-il une requête hiérarchique non traduite (forme non simulée) dans ce texte traduit ?
 export function untranslatedHierarchy(sql) {
-  const r = new Rewriter(sql);
+  const r = new SqlReader(sql);
   return r.t.some((_, m) => (r.isWord(m, "CONNECT") && r.isWord(m + 1, "BY")) || r.isWord(m, ...HIER_OPS));
 }
 
@@ -2363,7 +2363,7 @@ export function rewriteNestedAggregates(sql) {
 // membre hiérarchique (CONNECT BY) aussi : sans parenthèses, la traduction en WITH RECURSIVE
 // prendrait l'ORDER BY et le FETCH de toute l'opération pour les siens.
 
-class QueryMembers extends Rewriter {
+class QueryMembers extends SqlReader {
   startsQuery(k) {
     if (this.isWord(k, "SELECT", "WITH")) return true;
     return this.isOp(k, "(") && this.startsQuery(k + 1);
@@ -2460,7 +2460,7 @@ export function translateOracle(sql, { views = null } = {}) {
 // là où ils sont cités (ORDER BY alias, alias.colonne, FROM nom du WITH). Les en-têtes viennent
 // du texte de l'étudiant.
 function quoteAliasWords(sql) {
-  const r = new Rewriter(sql);
+  const r = new SqlReader(sql);
   const t = r.t;
   const word = (m) => r.word(m);
   if (!t.some((_, m) => ALIAS_WORDS.has(word(m)))) return sql;
@@ -2508,7 +2508,7 @@ function quoteAliasWords(sql) {
 // s'affiche. Une suite invalide est laissée telle quelle : SQLite la refuse.
 const NO_OP = 'SAVEPOINT "ora-noop"; RELEASE "ora-noop"';
 function rewriteDropPrefixed(sql) {
-  const r = new Rewriter(sql);
+  const r = new SqlReader(sql);
   const t = r.t;
   const up = (m) => (m < t.length && t[m].kind === "id" ? t[m].upper : "");
   const isName = (m) => m < t.length && (t[m].kind === "id" || t[m].kind === "qid");
@@ -2561,7 +2561,7 @@ export const SINGLE_ROW_ERROR = "ORA-01427: single-row subquery returns more tha
   "doit renvoyer au plus une ligne ici (comparaison par =, <, >…, ou valeur d'une colonne) : pour comparer à " +
   "plusieurs valeurs, utilisez IN (ou = ANY, > ALL…) ; sinon, restreignez-la (condition plus précise, agrégat)";
 
-class Scalar extends Rewriter {
+class Scalar extends SqlReader {
   // Une seule ligne par construction : requête d'agrégat sans GROUP BY ni opérateur ensembliste
   // (SELECT MAX(x) …, SELECT CASE WHEN COUNT(*) = 0 … END … : checkOracle refuse déjà une colonne
   // non agrégée à côté d'un agrégat).
@@ -2736,18 +2736,11 @@ export function scalarMessage(message, written = "") {
 // colonnes différent), pour tout le résultat, sans l'enveloppe ORA-01427 (scalarHeader).
 // Les empreintes (canon.js) ignorent les noms : rien n'y change.
 
-// Identifiant tel qu'Oracle le nomme : en majuscules, sauf entre guillemets (ou crochets,
-// accents graves : forme traduite pour SQLite, voir bracket).
-function unquoteId(text) {
-  if (text.startsWith('"')) return text.slice(1, -1).replace(/""/g, '"');
-  if (text.startsWith("[") || text.startsWith("`")) return text.slice(1, -1);
-  return text.toUpperCase();
-}
 // Mots qui, avant un identifiant final, en font un opérande et non un alias : PRIOR nom.
 const PREFIX_WORDS = ["PRIOR", "CONNECT_BY_ROOT"];
 const JOIN_WORDS = ["JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS"];
 
-class Headers extends Checker {
+class Headers extends SqlReader {
   constructor(sql, columnsOf) {
     super(sql);
     this.columnsOf = columnsOf;   // nom de table ou de vue → noms de ses colonnes, ou null

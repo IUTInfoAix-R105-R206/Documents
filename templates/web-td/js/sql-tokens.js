@@ -32,6 +32,14 @@ export const KEYWORDS = new Set(`
   RETURNING ISNULL NOTNULL
 `.split(/\s+/).filter(Boolean));
 
+// Identifiant tel qu'Oracle le nomme : en majuscules, sauf entre guillemets (ou crochets,
+// accents graves : forme traduite pour SQLite, voir bracket).
+export function unquoteId(text) {
+  if (text.startsWith('"')) return text.slice(1, -1).replace(/""/g, '"');
+  if (text.startsWith("[") || text.startsWith("`")) return text.slice(1, -1);
+  return text.toUpperCase();
+}
+
 // Jetons d'un texte SQL, sans blancs ni commentaires : { kind, text, upper, start, end }.
 //   kind   "id" (mot ou nom), "qid" (nom entre guillemets), "str", "num" ou "op" ;
 //   text   le jeton tel qu'écrit, upper le même en majuscules ;
