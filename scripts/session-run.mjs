@@ -27,7 +27,8 @@
 import { createRequire } from "module";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
-import { Session, splitScript } from "../templates/web-td/js/oracle-session.js";
+import { Session } from "../templates/web-td/js/oracle-session.js";
+import { splitScript } from "../templates/web-td/js/session-script.js";
 import { hourOnly } from "../templates/web-td/js/oracle-calendar.js";
 import { canonCell } from "../templates/web-td/js/canon.js";
 import { expected, gradedScript, isSessionQuestion, SessionQuestionError } from "./session-expect.mjs";

@@ -62,7 +62,7 @@ sa place quand elle compte (« avant les quantificateurs : … »). Les lire, c'
 | `oracle-hierarchy.js`, `oracle-nested.js`, `oracle-members.js`, `oracle-scalar.js`, `oracle-headers.js` | `CONNECT BY`, agrégats imbriqués, requêtes entre parenthèses, sous-requêtes scalaires, en-têtes | sections du même nom |
 | `oracle-translate.js` | liste des étapes de traduction | reste d'`oracle-compat.js`, qui disparaît |
 | `result-types.js` | type d'une expression selon Oracle | `columnType` |
-| `session/…` | catalogue, transactions, LMD, LDD, vues, dictionnaire | `Session` |
+| `session-*.js` (à plat, comme les autres modules) | catalogue, transactions, LMD, LDD, vues, dictionnaire | `Session` |
 
 Les dépendances vont dans un seul sens : jetons → lectures → règles → étapes → session. Les modules de
 valeurs (nombres, calendrier, formats, texte) ne connaissent ni jeton ni requête.

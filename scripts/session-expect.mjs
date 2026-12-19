@@ -27,7 +27,10 @@
 // cols, rows, raw_expected }. La notation des réponses est dans session-grade.js.
 
 import { SqlReader } from "../templates/web-td/js/query-reading.js";
-import { Session, Parser, splitScript, family, conditionColumns } from "../templates/web-td/js/oracle-session.js";
+import { Session } from "../templates/web-td/js/oracle-session.js";
+import { Parser } from "../templates/web-td/js/session-parser.js";
+import { splitScript } from "../templates/web-td/js/session-script.js";
+import { family, conditionColumns } from "../templates/web-td/js/session-names.js";
 import { hashResult, sha256Hex } from "../templates/web-td/js/canon.js";
 import { viewStatements, lastResult } from "../templates/web-td/js/session-grade.js";
 import { canonProblem } from "./canon-strict.mjs";
@@ -178,14 +181,14 @@ function viewProbes(end, lits) {
   const probes = [];
   for (const view of end.views) {
     if (!view.check) continue;
-    const simple = end.simpleSelect(new Parser(view.text));
+    const simple = end.viewReader.simpleSelect(new Parser(view.text));
     const base = simple.table;
     const shown = view.cols.map((c) => c.key);
     const keys = base.cons.find((c) => c.type === "P")?.cols ?? [];
     // La clé primaire n'est pas modifiée : la ligne visée resterait sinon à identifier, et
     // Oracle contrôle l'unicité après WITH CHECK OPTION (limite de oracle-session.js).
     const columns = conditionColumns(base, simple.cond || "").filter((k) => shown.includes(k) && !keys.includes(k));
-    const rows = end.rows(`SELECT * FROM [${view.name}]`);
+    const rows = end.sql(`SELECT * FROM [${view.name}]`)[1];
     if (!rows.length || !keys.every((k) => shown.includes(k))) continue;
     const row = rows[0];
     const where = keys.map((k) => `${k} = ${sqlValue(row[shown.indexOf(k)], colOf(base, k))}`).join(" AND ");
@@ -211,7 +214,7 @@ export function makeProbes(start, end, questionText) {
     const columns = [];
     for (const c of added) for (const k of c.cols) if (!columns.includes(k)) columns.push(k);
     if (!columns.length) continue;
-    const rows = end.rows(`SELECT * FROM [${table.name}] ORDER BY rowid`);
+    const [, rows] = end.sql(`SELECT * FROM [${table.name}] ORDER BY rowid`);
     const keys = table.cons.find((c) => c.type === "P")?.cols ?? [];
     const names = table.cols.map((c) => c.key);
     for (const key of columns) {
