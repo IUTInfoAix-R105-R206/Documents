@@ -21,6 +21,7 @@
 //   (a, b) JOIN c, ce qui change le résultat d'une jointure externe.
 // Tests : scripts/test-oracle-types.mjs ; sous Oracle, sonde « types et jointures ».
 import { SqlReader } from "./query-reading.js";
+import { readExpression } from "./expression-reading.js";
 
 // Types déclarés d'un schéma (schemaOf), dans l'ordre des colonnes : schema[TYPES] = { table: [types] }.
 // Clé symbole : la forme { table: [colonnes] } ne change pas, et une table nommée types ne la masque pas.
@@ -395,61 +396,47 @@ export function operandTypes(r, schema) {
     return kinds.get(key);
   };
   const { family, column } = resolver(r, reading, schema, { exactDate: true, express: kindOf });
-  const first = (spans) => { for (const x of spans) { const k = kindOf(...x); if (k) return k; } return null; };
-  const kind = (a, b) => {
-    if (r.isOp(a, "(") && close(a) === b - 1) {
-      if (r.isWord(a + 1, "SELECT", "WITH")) {
-        const items = branches(a)[0]?.items;
-        return items?.length === 1 ? kindOf(items[0][0], items[0][1]) : null;
-      }
-      if (b - a === 3 && t[a + 1].kind === "str" && ISO_DATE.test(t[a + 1].text)) return "DATE";   // DATE '…' traduit
-      return r.splitTop(a + 1, b - 1).length === 1 ? kindOf(a + 1, b - 1) : null;
-    }
-    if (r.isOp(a, "-", "+")) return kindOf(a + 1, b) === null ? null : "NUMBER";
-    if (b - a === 1 && t[a].kind === "num") return "NUMBER";
-    if (b - a === 1 && t[a].kind === "str") return /^[Nn]?''$/.test(t[a].text) ? null : "CHAR";
-    if (r.isWord(a, "CASE") && caseEdge(a, 1) === b - 1) {
-      const spans = [];
-      for (let m = a + 1, depth = 0, from = -1; m < b; m++) {
-        if (depth === 0 && from >= 0 && r.isWord(m, "WHEN", "ELSE", "END")) { spans.push([from, m]); from = -1; }
-        if (depth === 0 && r.isWord(m, "THEN", "ELSE")) from = m + 1;
-        if (r.isOp(m, "(") || r.isWord(m, "CASE")) depth++;
-        else if (r.isOp(m, ")") || (depth > 0 && r.isWord(m, "END"))) depth--;
-      }
-      return first(spans);
-    }
-    const name = callName(a);
-    const over = name ? close(a + 1) + 1 : -1;
-    if (over > 0 && r.isWord(over, "OVER") && close(over + 1) === b - 1) return kindOf(a, over);
-    if (name && close(a + 1) === b - 1) {
-      const args = r.splitTop(a + 2, b - 1);
-      if (NUMBER_CALLS.has(name)) return "NUMBER";
-      if (CHAR_CALLS.has(name)) return "CHAR";
-      if (DATE_CALLS.includes(name) || name === "ORA_TEXT_DATE" || name === "ORA_AS_DATE") return "DATE";
-      if (name === "CAST") {
-        for (let m = b - 2, depth = 0; m > a + 1; m--) {
-          if (r.isOp(m, ")")) depth++;
-          else if (r.isOp(m, "(")) depth--;
-          else if (depth === 0 && r.isWord(m, "AS")) return FAMILY(t[m + 1]?.text);
-        }
-        return null;
-      }
-      if (["ORA_ADD", "ORA_SUB"].includes(name) && args.length === 2) {
-        const [x, y] = args.map((s) => kindOf(...s));
-        if (!x || !y || x === "TIMESTAMP" || y === "TIMESTAMP") return null;
-        const dates = (x === "DATE") + (y === "DATE");
-        return dates === 1 ? "DATE" : "NUMBER";
-      }
-      if (["MIN", "MAX", "LAG", "LEAD", "FIRST_VALUE", "LAST_VALUE"].includes(name) && args.length) return kindOf(...args[0]);
-      if (["ORA_NVL", "COALESCE", "NULLIF"].includes(name)) return first(args);
-      if (name === "ORA_NVL2") return first(args.slice(1));
-      if (["ORA_ROUND", "ORA_TRUNC", "MEDIAN"].includes(name) && args.length) {
-        const x = kindOf(...args[0]);
-        return x === "CHAR" ? "NUMBER" : x;
-      }
-      return null;
-    }
-    return b - a <= 3 ? family(a, b) ?? null : null;
+  // Famille d'un nœud (expression-reading.js), lue sur le SQL traduit.
+  const familyOf = (node) => BY_KIND[node.kind]?.(node) ?? null;
+  const firstOf = (nodes) => { for (const n of nodes) { const k = familyOf(n); if (k) return k; } return null; };
+  const BY_KIND = {
+    number: () => "NUMBER",
+    string: (node) => {
+      if (node.parenthesized && ISO_DATE.test(t[node.start].text)) return "DATE";   // DATE '…' traduit
+      return node.value === "" ? null : "CHAR";
+    },
+    sign: ({ operand }) => (familyOf(operand) === null ? null : "NUMBER"),
+    case: ({ results }) => firstOf(results),
+    name: ({ start, end }) => family(start, end) ?? null,
+    cast: ({ type: [start] }) => FAMILY(t[start]?.text),
+    subquery: (node) => {
+      const items = node.parenthesized ? branches(node.start - 1)[0]?.items : null;
+      return items?.length === 1 ? kindOf(...items[0]) : null;
+    },
+    call: ({ name, args }) => CALL_FAMILY[name]?.(args) ?? null,
+  };
+  const kind = (a, b) => familyOf(readExpression(r, a, b));
+
+  // ORA_ADD, ORA_SUB : une date et un nombre font une date ; deux dates, un nombre.
+  const sum = (args) => {
+    const [x, y] = args.map(familyOf);
+    if (args.length !== 2 || !x || !y || x === "TIMESTAMP" || y === "TIMESTAMP") return null;
+    return (x === "DATE") !== (y === "DATE") ? "DATE" : "NUMBER";
+  };
+  const always = (names, family) => Object.fromEntries([...names].map((n) => [n, () => family]));
+  const rule = (names, family) => Object.fromEntries(names.map((n) => [n, family]));
+  const CALL_FAMILY = {
+    ...rule(["ORA_ADD", "ORA_SUB"], sum),
+    ...rule(["MIN", "MAX", "LAG", "LEAD", "FIRST_VALUE", "LAST_VALUE"], ([value]) => value && familyOf(value)),
+    ...rule(["ORA_NVL", "COALESCE", "NULLIF"], firstOf),
+    ...rule(["ORA_NVL2"], (args) => firstOf(args.slice(1))),
+    ...rule(["ORA_ROUND", "ORA_TRUNC", "MEDIAN"], ([value]) => {
+      const family = value && familyOf(value);
+      return family === "CHAR" ? "NUMBER" : family;
+    }),
+    ...always([...DATE_CALLS, "ORA_TEXT_DATE", "ORA_AS_DATE"], "DATE"),
+    ...always(CHAR_CALLS, "CHAR"),
+    ...always(NUMBER_CALLS, "NUMBER"),
   };
 
   // Branches (requêtes SELECT) de la sous-requête entre parenthèses en open.
