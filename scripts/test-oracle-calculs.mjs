@@ -47,6 +47,9 @@ const CASES = [
   [ADDED("INTERVAL '2' MONTH / p"), null], [ADDED("INTERVAL '2' MONTH / 0"), "ORA-01884"], [ADDED("2 / INTERVAL '2' MONTH"), "ORA-30081"],
   [ADDED("INTERVAL '2' MONTH / INTERVAL '1' MONTH"), "ORA-00932"], [ADDED("INTERVAL '2' MONTH / v"), "ORA-01722"],
   [ADDED("INTERVAL '2' DAY / 2"), "2026-01-11"],
+  // Intervalle affiché : refusé, multiplié ou divisé aussi.
+  ...["INTERVAL '3' MONTH", "INTERVAL '3' MONTH / 2", "(INTERVAL '3' MONTH) / 2", "2 * INTERVAL '3' MONTH", "INTERVAL '3' DAY * 2"]
+    .map((x) => [x, "non simulé : l'affichage d'un intervalle"]),
 ];
 
 let ok = 0;
@@ -57,7 +60,7 @@ for (const [expression, want] of CASES) {
   const { error, rows } = runOracle(db, `SELECT ${expression} FROM px`);
   db.close();
   const got = error ?? rows[0][0];
-  if (typeof want === "string" && want.startsWith("ORA-") ? error?.startsWith(want) : got === want) { ok++; continue; }
+  if (typeof want === "string" && /^(ORA-|non simulé)/.test(want) ? error?.startsWith(want) : got === want) { ok++; continue; }
   console.log(`✗ ${expression}\n  obtenu : ${JSON.stringify(got)}\n  attendu : ${JSON.stringify(want)}`);
 }
 console.log(`${ok}/${CASES.length} OK - valeurs calculées`);

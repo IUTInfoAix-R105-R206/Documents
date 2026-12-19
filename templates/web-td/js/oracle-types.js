@@ -1503,6 +1503,18 @@ function intervalCalls(r) {
   return null;
 }
 
+// L'élément [a, b[ d'un SELECT est-il un intervalle : INTERVAL '3' MONTH, multiplié ou divisé par des nombres ?
+// Son unité (DAY) en fin d'élément est lue comme un alias : elle suit b.
+function isInterval(r, a, b) {
+  let found = false;
+  for (let k = a; k < b; k++) {
+    const next = r.isWord(k, "INTERVAL") && r.t[k + 1]?.kind === "str" ? r.interval(k, r.t.length)?.nxt : undefined;
+    if (next !== undefined) { found = true; k = next - 1; continue; }
+    if (r.t[k].kind !== "num" && !r.isOp(k, "(", ")", "*", "/")) return false;
+  }
+  return found;
+}
+
 // Littéral INTERVAL mal employé : ajouté à un nombre littéral (ORA-30081), ou comparé à autre chose
 // qu'un intervalle (ORA-00932) : sous Oracle, date - date est un nombre de jours. Rien n'est refusé
 // si la comparaison ou le schéma parle de TIMESTAMP, dont la différence est un intervalle.
@@ -1513,9 +1525,7 @@ function intervalChecks(r, schema) {
   if (!t.some((x, k) => r.isWord(k, "INTERVAL") && t[k + 1]?.kind === "str")) return null;
   for (const sel of r.reading().selects) {
     for (const [a, b] of sel.items) {
-      // L'unité (DAY) en fin d'élément est lue comme un alias : elle suit b.
-      const end = r.isWord(a, "INTERVAL") && t[a + 1]?.kind === "str" ? r.interval(a, t.length)?.nxt : undefined;
-      if (end !== undefined && end >= b) {
+      if (isInterval(r, a, b)) {
         return "non simulé : l'affichage d'un intervalle (+02 00:00:00). Ajoutez-le à une date (date + INTERVAL '2' DAY), " +
           "ou affichez un nombre de jours.";
       }
