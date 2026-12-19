@@ -3,7 +3,7 @@
 // Sans site ni navigateur : la mise en page (renderFeedback) n'est pas testée ici.
 //   node scripts/test-feedback.mjs
 import assert from "node:assert/strict";
-import { queryFeedback, sessionFeedback, errorFeedback } from "../templates/web-td/js/feedback.js";
+import { queryFeedback, sessionFeedback, errorFeedback, feedbackText, resultText, stepsText } from "../templates/web-td/js/feedback.js";
 
 const Q = { expectedCols: 2, expectedRows: 3 };
 const counts = (ok) => [
@@ -62,5 +62,20 @@ test("état faux, détail", sessionFeedback(S("tables"), st({ missing: ["T1"], e
 test("vues fausses, détail", sessionFeedback(S("views"), st({ different: ["V1"], probes: false })),
   { error: false, chips: [ko("✗ Les vues ne sont pas celles attendues"), ko("V1 : colonnes ou lignes différentes"),
     warn("WITH CHECK OPTION : la vue n'accepte pas exactement les modifications attendues")] });
+
+// ── Annonces aux lecteurs d'écran ───────────────────────────────────────────
+test("annonce d'un verdict", feedbackText(queryFeedback(Q, g("exact"))),
+  "Colonnes (attendu 2, obtenu 2). Lignes (attendu 3, obtenu 3). Résultat exact.");
+test("annonce d'un contenu approché", feedbackText(queryFeedback(Q, g("order"))).endsWith("Contenu correct, mais l'ordre demandé n'est pas respecté."), true);
+test("annonce d'une erreur", feedbackText(errorFeedback("La base est absente.")), "La base est absente.");
+test("annonce d'un résultat", resultText({ cols: ["A"], rows: [[1], [2]] }), "2 lignes, 1 colonne.");
+test("annonce d'un résultat vide", resultText({ cols: ["A", "B"], rows: [] }), "0 ligne, 2 colonnes.");
+test("annonce d'un résultat en erreur", resultText({ error: "ORA-00942: table or view does not exist" }),
+  "Erreur SQL : ORA-00942: table or view does not exist.");
+test("annonce d'un script", stepsText([{ sql: "COMMIT" }]), "1 instruction exécutée.");
+test("annonce d'un script et de sa dernière interrogation", stepsText([{ sql: "COMMIT" }, { sql: "SELECT", cols: ["A"], rows: [[1]] }]),
+  "2 instructions exécutées. Dernier résultat : 1 ligne, 1 colonne.");
+test("annonce d'un script en erreur", stepsText([{ sql: "COMMIT" }, { sql: "DROP TABLE x", error: "ORA-00942: no" }, { sql: "y", error: "ORA-1" }]),
+  "3 instructions, 2 en erreur. Première erreur : ORA-00942: no.");
 
 if (!process.exitCode) console.log(`✓ ${n} retours vérifiés`);

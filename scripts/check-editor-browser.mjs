@@ -15,6 +15,8 @@
 //    Maj+Tab ; Tab accepte ; Ctrl+Z annule l'acceptation ; Ctrl+Espace, Échap, ↓ puis Entrée ;
 //  - question du TD7 : erreur, réponse fausse, réponse exacte, compteur, feuille gardée au
 //    rechargement ;
+//  - TD7, base lente à charger : une exécution demandée trop tôt part dès que la base est prête ;
+//    base qui ne se charge pas : la carte le dit ; verdict et résultats annoncés aux lecteurs d'écran ;
 //  - TD1 (algèbre) : Tab et Ctrl+Espace insèrent le séparateur, Ctrl+Z l'annule ;
 //  - bac à sable R1.05 : ouvrir un fichier s'annule (Ctrl+Z) et se rétablit (Ctrl+Maj+Z),
 //    fichier vide, fichier fini en plein mot (la liste ne s'ouvre pas).
@@ -51,7 +53,9 @@ const inside = (file) => {
   const rel = path.relative(webReal, file);
   return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
 };
-const server = http.createServer((req, res) => {
+// Fichiers retenus : { fin de l'adresse, attente (promesse) } ; attente absente : 404.
+let held = null;
+const server = http.createServer(async (req, res) => {
   const end = (status) => { res.writeHead(status); res.end(); };
   let file;
   try { file = path.join(webReal, decodeURIComponent(new URL(req.url, "http://x").pathname)); }
@@ -62,6 +66,10 @@ const server = http.createServer((req, res) => {
   } catch { return end(404); }
   if (!inside(file)) return end(403);
   if (!fs.statSync(file).isFile()) return end(404);
+  if (held && file.endsWith(held.suffix)) {
+    if (!held.until) return end(404);
+    await held.until;
+  }
   res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
 });
@@ -186,6 +194,84 @@ async function open(site, probe) {
   await page.reload(); await ta.waitFor();
   check("question : réponse gardée au rechargement", await ta.inputValue(), "SELECT DISTINCT villeArr FROM Voyage WHERE paysArr = 'MAROC'");
   await page.close();
+}
+
+// ── TD7 : base lente à charger, ou absente ; annonces aux lecteurs d'écran ────
+{
+  const errors = [];
+  const load = async (wait) => {
+    const page = await browser.newPage();
+    if (wait) page.on("pageerror", (e) => errors.push(e.message)); // sans la base, sql.js en lève une
+    held = { suffix: "sql-wasm.wasm", until: wait };
+    await page.goto(`${base}/${sites.sql}/`);
+    await page.locator("#q1 textarea.q-input").waitFor();
+    return page;
+  };
+  // Annonces présentes (chacune reste 10 s) ; la dernière, une fois qu'elle contient `part`.
+  const lines = (page) => page.locator("[role=status] > p");
+  const announced = async (page, part) => {
+    await lines(page).filter({ hasText: part }).first().waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
+    return (await lines(page).allTextContents()).at(-1) ?? "(aucune annonce)";
+  };
+  const right = "SELECT DISTINCT villeArr FROM Voyage WHERE paysArr = 'MAROC'";
+
+  let release;
+  let page = await load(new Promise((ok) => { release = ok; }));
+  let q1 = page.locator("#q1"), q2 = page.locator("#q2");
+  await q1.locator("textarea.q-input").fill(right);
+  await q1.locator(".btn-run").click();
+  await q2.locator("textarea.q-input").fill("SELECT 1 FROM Voyages");
+  await q2.locator(".btn-run").click();
+  await page.locator(".howto-panel > summary").click();
+  const draft = page.locator(".howto-panel");
+  await draft.locator("textarea.q-input").fill("SELECT idV FROM Voyage WHERE idV = 122");
+  await draft.locator(".btn-run").click();
+  await q1.locator(".q-partial").waitFor({ timeout: 5000 }).catch(() => {});
+  check("chargement : la carte dit que la requête attend", await q1.locator(".q-result").innerText(),
+    "Chargement de la base… Votre requête partira dès qu'elle sera prête.");
+  check("chargement : pas de verdict avant l'heure", await q1.locator(".q-feedback").innerText(), "");
+  release();
+  await q1.locator(".q-status", { hasText: "Exacte" }).waitFor({ timeout: 15000 }).catch(() => {});
+  check("chargement : la requête part ensuite seule", await q1.locator(".q-status").innerText(), "✓ Exacte");
+  await q2.locator(".chip").first().waitFor({ timeout: 10000 }).catch(() => {});
+  check("chargement : la deuxième aussi", (await q2.locator(".q-feedback").innerText()).includes("ORA-00942"), true);
+  await draft.locator("td").first().waitFor({ timeout: 10000 }).catch(() => {});
+  check("chargement : le terrain d'essai aussi", await draft.locator(".q-result td").allInnerTexts(), ["122"]);
+
+  // Annonces : un résumé, pas la table entière ; aucune ne remplace l'autre, même identique.
+  check("annonce : les trois exécutions finies ensemble",
+    (await lines(page).allTextContents()).map((t) => t.split(" : ")[0]).sort(), ["Question 1", "Question 2", "Terrain d'essai"]);
+  await page.waitForFunction(() => !document.querySelector("[role=status] > p"), null, { timeout: 15000 }).catch(() => {});
+  check("annonce : retirée après lecture", await lines(page).count(), 0);
+  for (const n of [1, 2]) {
+    await q1.locator(".btn-run").click();
+    await page.waitForFunction((n) => document.querySelectorAll("[role=status] > p").length >= n, n, { timeout: 8000 }).catch(() => {});
+    const texts = await lines(page).allTextContents();
+    check(`annonce : verdict de la question, passage ${n}`, [texts.length, texts.at(-1)?.startsWith("Question 1 : Colonnes (attendu 1, obtenu 1). ")], [n, true]);
+  }
+  await draft.locator(".btn-run").click();
+  check("annonce : terrain d'essai", await announced(page, "Terrain"), "Terrain d'essai : 1 ligne, 1 colonne.");
+  await q2.locator("textarea.q-input").fill(`${right};\nSELECT 1 FROM Voyages`);
+  await q2.locator("textarea.q-input").evaluate((t, n) => { t.focus(); t.setSelectionRange(0, n); }, right.length);
+  await page.keyboard.press("Control+Enter");
+  check("annonce : sélection sans évaluation", /^Question 2 : \d+ lignes?, 1 colonne\. Sélection exécutée seule/.test(await announced(page, "Sélection")), true);
+  check("accessibilité : nom de la zone de saisie", await q1.locator("textarea.q-input").getAttribute("aria-label"), "Réponse à la question 1");
+  check("accessibilité : la zone d'annonce ne se voit pas",
+    await page.locator("[role=status]").evaluateAll((l) => l.map((e) => e.getBoundingClientRect().width <= 1)), [true]);
+  await page.close();
+
+  page = await load(null);
+  q1 = page.locator("#q1");
+  await page.locator(".engine-status.fatal").waitFor({ timeout: 15000 }).catch(() => {});
+  await q1.locator("textarea.q-input").fill(right);
+  await q1.locator(".btn-run").click();
+  await q1.locator(".q-feedback .chip, .q-result .sql-error").first().waitFor({ timeout: 5000 }).catch(() => {});
+  check("base absente : la carte le dit", await q1.locator(".q-result, .q-feedback").allInnerTexts().then((t) => t.join("").trim()),
+    "✗ La base n'a pas pu être chargée : rechargez la page.");
+  check("base absente : annoncée", await announced(page, "rechargez"), "Question 1 : La base n'a pas pu être chargée : rechargez la page.");
+  await page.close();
+  held = null;
+  check("chargement : aucune erreur JavaScript", errors, []);
 }
 
 // ── TD1 (algèbre) ────────────────────────────────────────────────────────────
