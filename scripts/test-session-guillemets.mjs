@@ -106,6 +106,62 @@ same("alias de table col", 'SELECT col.b FROM T5 col, "MiXeD" m', ["B"]);
 refused("corrélée à une table dérivée", 'SELECT t.b FROM (SELECT b, col FROM T5) t WHERE EXISTS ' +
   '(SELECT 1 FROM "MiXeD" m WHERE m.b = t.b AND col = 1)', "non simulé");
 
+// Nom entre guillemets avec une espace, un tiret, un chiffre en tête (valeurs d'Oracle 23ai).
+const rows = (label, sql, want) => {
+  const r = run(sql);
+  check(label, !r.error && JSON.stringify(r.rows) === JSON.stringify(want), r.error ?? r.rows);
+};
+const ok = (sql) => { const r = run(sql); check(sql, !r.error, r.error); };
+ok('CREATE TABLE "d e" ("c d" NUMBER PRIMARY KEY, "X y" VARCHAR2(5) NOT NULL, "z-1" NUMBER CHECK ("z-1" > 0))');
+ok(`INSERT INTO "d e" VALUES (1, 'a', 3)`);
+ok(`INSERT INTO "d e" ("c d", "X y", "z-1") VALUES (2, 'b', 4)`);
+refused("CHECK nommé par Oracle", `INSERT INTO "d e" VALUES (3, 'c', 0)`, "ORA-02290");
+same("espace : *", 'SELECT * FROM "d e" ORDER BY 1', ["c d", "X y", "z-1"], [[1, "a", 3], [2, "b", 4]]);
+same("espace : colonnes", 'SELECT "c d", "X y" FROM "d e" WHERE "c d" = 1', ["c d", "X y"], [[1, "a"]]);
+rows("espace : alias de table", 'SELECT t."c d" + 1 FROM "d e" t ORDER BY 1', [[2], [3]]);
+same("espace : alias de colonne", 'SELECT "c d" "a b" FROM "d e" ORDER BY 1', ["a b"], [[1], [2]]);
+rows("espace : dictionnaire", "SELECT table_name FROM user_tables WHERE table_name LIKE '%e'", [["d e"]]);
+rows("espace : colonnes du dictionnaire", "SELECT column_name, data_type, nullable FROM user_tab_columns " +
+  "WHERE table_name = 'd e' ORDER BY column_id", [["c d", "NUMBER", "N"], ["X y", "VARCHAR2", "N"], ["z-1", "NUMBER", "Y"]]);
+rows("espace : contraintes", "SELECT constraint_type, search_condition FROM user_constraints " +
+  "WHERE table_name = 'd e' ORDER BY 1, 2", [["C", '"X y" IS NOT NULL'], ["C", '"z-1" > 0'], ["P", null]]);
+ok('CREATE VIEW "v w" AS SELECT "c d", "X y" "a b" FROM "d e"');
+rows("espace : vue", 'SELECT * FROM "v w" ORDER BY 1', [[1, "a"], [2, "b"]]);
+rows("espace : colonnes de la vue", "SELECT column_name FROM user_tab_columns WHERE table_name = 'v w' " +
+  "ORDER BY column_id", [["c d"], ["a b"]]);
+ok(`UPDATE "d e" SET "c d" = "c d" + 10 WHERE "X y" = 'a'`);
+ok(`DELETE FROM "d e" WHERE "X y" = 'b'`);
+ok('ALTER TABLE "d e" ADD ("e f" NUMBER DEFAULT 7)');
+rows("espace : après ALTER", 'SELECT * FROM "d e" ORDER BY 1', [[11, "a", 3, 7]]);
+ok('ALTER TABLE "d e" DROP COLUMN "e f"');
+ok('CREATE TABLE "1x" AS SELECT "c d" "k k", "X y" FROM "d e"');
+same("chiffre en tête : CTAS", 'SELECT * FROM "1x"', ["k k", "X y"], [[11, "a"]]);
+refused("nom vide", 'CREATE TABLE "" (a NUMBER)', "ORA-01741");
+refused("guillemet dans le nom", 'CREATE TABLE "a""b" (a NUMBER)', "ORA-25716");
+ok('CREATE TABLE e2 ("a b" NUMBER)');
+check("DESCRIBE d'un nom avec espace", JSON.stringify(run('DESCRIBE "d e"').rows) ===
+  '[["c d","NOT NULL","NUMBER"],["X y","NOT NULL","VARCHAR2(5)"],["z-1",null,"NUMBER"]]', run('DESCRIBE "d e"').rows);
+refused("DESCRIBE : guillemet non fermé", 'DESCRIBE "d e', "SP2-0312");
+refused("autre casse avec espace", 'SELECT "A b" FROM e2', "ORA-00904");
+// Vue SELECT * sur une table à colonne entre guillemets : Oracle la crée (relevé sous Oracle).
+ok('CREATE VIEW "w*" AS SELECT * FROM "d e"');
+same("vue SELECT * : colonnes entre guillemets", 'SELECT * FROM "w*"', ["c d", "X y", "z-1"], [[11, "a", 3]]);
+ok('CREATE VIEW w2 AS SELECT t.* FROM "d e" t');
+same("vue t.* : colonnes entre guillemets", "SELECT * FROM w2", ["c d", "X y", "z-1"], [[11, "a", 3]]);
+// Expression sans alias, même quand un nom entre guillemets du FROM s'écrit comme son en-tête.
+ok('CREATE TABLE "1" (a NUMBER)');
+refused("vue : expression sans alias", 'CREATE VIEW w3 AS SELECT 1 FROM "1"', "ORA-00998");
+// Limites : casse seule entre deux alias, crochet fermant dans un nom (SQLite ne sait pas l'écrire).
+refused("CTAS : alias ne différant que par la casse", 'CREATE TABLE x3 AS SELECT "c d" "e f", "c d" "E F" FROM "d e"', "non simulé");
+refused("vue : alias ne différant que par la casse", 'CREATE VIEW w4 AS SELECT "c d" "e f", "c d" "E F" FROM "d e"', "non simulé");
+refused("crochet fermant dans un nom", 'CREATE TABLE "t]" (a NUMBER)', "non simulé");
+ok('DROP VIEW "w*"');
+ok("DROP VIEW w2");
+ok('DROP TABLE "1" PURGE');
+ok('DROP TABLE "1x" PURGE');
+ok('DROP VIEW "v w"');
+ok('DROP TABLE "d e" PURGE');
+
 // Les noms sans guillemets ne changent pas.
 same("nom sans guillemets", "SELECT * FROM t2", ["COL"], [[7]]);
 session.close();

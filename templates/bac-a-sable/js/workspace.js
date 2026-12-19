@@ -36,7 +36,10 @@ export function createWorkspace(SQL, { mode, dataScript }) {
     const columns = Object.fromEntries(objects.map((o) => [o.spelling ?? o.name,
       o.cols.map((c) => c.spelling ?? c.name ?? c.key)]));
     const all = new Map(Object.values(columns).flat().map((c) => [c.toLowerCase(), c]));
-    return { tables: Object.keys(columns), columns, allColumns: [...all.values()] };
+    // Noms créés entre guillemets ("d e", "MiXeD") : la complétion les écrit ainsi.
+    const quotedName = (x) => x.name !== undefined && !/^[A-Z][A-Z0-9_$#]*$/.test(x.name);
+    const quoted = objects.flatMap((o) => [o, ...o.cols].filter(quotedName).map((x) => x.spelling ?? x.name));
+    return { tables: Object.keys(columns), columns, allColumns: [...all.values()], quoted };
   }
 
   function runAlgebra(text) {

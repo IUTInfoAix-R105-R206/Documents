@@ -450,5 +450,23 @@ check("TD inchangé : SELECT n -> colonnes", labels(suggest("sql", "SELECT n", S
   check("ouverte : Retour arrière suit la frappe", k("Backspace") === null);
 }
 
+// Noms entre guillemets (session : "d e", "MiXeD") : proposés entre guillemets, casse gardée ;
+// le guillemet déjà tapé fait partie du mot remplacé.
+const QUOTED = { tables: ["d e", "MiXeD", "T2"], columns: { "d e": ["c d", "X"], MiXeD: ["Col"], T2: ["COL"] },
+  allColumns: ["c d", "X", "Col", "COL"], quoted: ["d e", "c d", "MiXeD", "Col"] };
+r = suggest("sql", "SELECT * FROM d", QUOTED);
+check("nom avec espace proposé entre guillemets", labels(r).includes('"d e"') && r.start === 14, [labels(r), r.start]);
+r = suggest("sql", 'SELECT * FROM "d', QUOTED);
+check("guillemet déjà tapé", labels(r).includes('"d e"') && r.start === 14, [labels(r), r.start]);
+r = suggest("sql", "SELECT * FROM Mi", QUOTED);
+check("nom mixte gardé", labels(r).includes('"MiXeD"'), labels(r));
+r = suggest("sql", "SELECT * FROM T", QUOTED);
+check("nom ordinaire en majuscules", labels(r).includes("T2"), labels(r));
+r = suggest("sql", "SELECT c", QUOTED, false, 'SELECT c FROM "d e"');
+check("colonne avec espace", labels(r).includes('"c d"'), labels(r));
+const inString = `SELECT * FROM "d e" WHERE X = 'x"y' AND "c`;
+r = suggest("sql", inString, QUOTED, false, inString);
+check("guillemet d'une chaîne non compté", labels(r).includes('"c d"') && r.start === inString.length - 2, [labels(r), r.start]);
+
 console.log(`${pass}/${pass + fail} OK - logique d'autocomplétion contextuelle`);
 process.exit(fail === 0 ? 0 : 1);

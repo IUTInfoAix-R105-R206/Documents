@@ -72,7 +72,8 @@ function play({ data, script }, dictionary) {
     checks.push({ sql, result, label, describe, state });
   const askState = (label) => {
     for (const table of session.tables) {
-      const query = `SELECT * FROM ${table.name}`;
+      // Nom créé entre guillemets ("d e", "MiXeD", "1x") : relu entre guillemets.
+      const query = `SELECT * FROM ${/^[A-Z][A-Z0-9_$#]*$/.test(table.name) ? table.name : `"${table.name}"`}`;
       ask(query, session.execute(query), `${label} → table ${table.key}`, false, true);
     }
     for (const [name, query] of Object.entries(dictionary)) {

@@ -106,7 +106,10 @@ check("requête sans fin interrompue",
 check("base utilisable après une interruption", value(COUNT), 6);
 check("ROWNUM : explication", /FETCH FIRST/.test(ws.run("SELECT * FROM Personnel WHERE ROWNUM < 3;").pop().error));
 check("contrainte du CM5", /ORA-02290/.test(ws.run("INSERT INTO Etudiant (idE, nom, tel) VALUES (99, 'X', 'abc');").pop().error));
-check("schema() : forme de getSchema()", Object.keys(ws.schema()), ["tables", "columns", "allColumns"]);
+check("schema() : forme de getSchema()", Object.keys(ws.schema()), ["tables", "columns", "allColumns", "quoted"]);
+ws.run('CREATE TABLE "d e" ("c d" NUMBER, x NUMBER);');
+check("noms entre guillemets pour la complétion", [ws.schema().quoted, ws.schema().columns["d e"]], [["d e", "c d"], ["c d", "x"]]);
+ws.reset();
 check("DESC", ws.run("DESC Societe").pop().rows.length, 5);
 
 check("commentaire non fermé : expliqué", /commentaire/.test(ws.run("/* ouvert\nSELECT * FROM Societe;").pop()?.error));
