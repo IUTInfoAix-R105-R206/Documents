@@ -1,0 +1,461 @@
+{
+ "td": "r1.05/td6",
+ "answers": [
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "seuil écrit entre apostrophes : converti, résultat juste",
+   "sql": "SELECT * FROM avion WHERE capacite > '350'"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "unité écrite après le nombre",
+   "sql": "SELECT * FROM Avion WHERE capacite > 350 places"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "table au pluriel",
+   "sql": "SELECT * FROM Avions WHERE capacite > 350"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "BETWEEN, colonnes nommées",
+   "sql": "SELECT numAv, nomAv, capacite, localisation FROM Avion WHERE capacite BETWEEN 351 AND 9999"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "négation de la condition contraire",
+   "sql": "SELECT Avion.* FROM Avion WHERE NOT capacite <= 350"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "AS devant un alias de table",
+   "sql": "SELECT * FROM Avion AS A WHERE A.capacite > 350"
+  },
+  {
+   "q": "q1",
+   "label": "faux",
+   "why": "HAVING au lieu de WHERE",
+   "sql": "SELECT * FROM Avion HAVING capacite > 350"
+  },
+  {
+   "q": "q1",
+   "label": "juste",
+   "why": "signes > et = séparés par un blanc",
+   "sql": "SELECT * FROM Avion WHERE capacite > = 351"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "chaîne entre guillemets doubles",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE localisation = \"NICE\""
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "casse de la valeur",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE localisation = 'Nice'"
+  },
+  {
+   "q": "q2",
+   "label": "juste",
+   "why": "UPPER et LIKE",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE UPPER(localisation) LIKE 'NICE%'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "virgule oubliée : nomAv devient l'alias de numAv",
+   "sql": "SELECT numAv nomAv FROM Avion WHERE localisation = 'NICE'"
+  },
+  {
+   "q": "q2",
+   "label": "faux",
+   "why": "IS suivi d'une valeur",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE localisation IS 'NICE'"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "GROUP BY au lieu de DISTINCT",
+   "sql": "SELECT numPil, villeDep FROM Vol GROUP BY numPil, villeDep"
+  },
+  {
+   "q": "q3",
+   "label": "faux",
+   "why": "colonne de jointure naturelle qualifiée",
+   "sql": "SELECT DISTINCT Pilote.numPil, villeDep FROM Pilote NATURAL JOIN Vol"
+  },
+  {
+   "q": "q3",
+   "label": "juste",
+   "why": "UNIQUE, synonyme de DISTINCT",
+   "sql": "SELECT UNIQUE numPil, villeDep FROM Vol ORDER BY 1, 2"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "=> au lieu de >=",
+   "sql": "SELECT nomPil FROM Pilote WHERE adresse = 'PARIS' AND salaire => 5000"
+  },
+  {
+   "q": "q4",
+   "label": "faux",
+   "why": "blanc dans le nombre",
+   "sql": "SELECT DISTINCT nomPil FROM Pilote WHERE adresse = 'PARIS' AND salaire >= 5 000"
+  },
+  {
+   "q": "q4",
+   "label": "juste",
+   "why": "comparaison de listes",
+   "sql": "SELECT DISTINCT nomPil FROM Pilote WHERE (adresse, 1) = (('PARIS', 1)) AND salaire >= 5000"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "colonne non répétée après OR",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE localisation = 'NICE' OR < 350"
+  },
+  {
+   "q": "q5",
+   "label": "juste",
+   "why": "UNION de requêtes entre parenthèses",
+   "sql": "(SELECT numAv, nomAv FROM Avion WHERE localisation = 'NICE') UNION (SELECT numAv, nomAv FROM Avion WHERE capacite < 350)"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "UNION ALL : doublons",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE localisation = 'NICE' UNION ALL SELECT numAv, nomAv FROM Avion WHERE capacite < 350"
+  },
+  {
+   "q": "q5",
+   "label": "faux",
+   "why": "WHERE écrit deux fois la liaison",
+   "sql": "SELECT numAv, nomAv FROM Avion WHERE localisation = 'NICE' OR AND capacite < 350"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "heure comparée à un texte",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= '18:00'"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "heure comparée à un nombre",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= 18"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "TO_CHAR comparé à un nombre, conversion implicite",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND TO_CHAR(heureDep, 'HH24') >= 18"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "TO_NUMBER de TO_CHAR",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND TO_NUMBER(TO_CHAR(heureDep, 'HH24')) >= 18"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "EXTRACT(HOUR) d'une DATE",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND EXTRACT(HOUR FROM heureDep) >= 18"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "TO_DATE avec les minutes",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= TO_DATE('18:00', 'HH24:MI')"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "HH au lieu de HH24",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= TO_DATE('18:00', 'HH:MI')"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "HOUR de MySQL",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND HOUR(heureDep) >= 18"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "TO_TIMESTAMP",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= TO_TIMESTAMP('18:00', 'HH24:MI')"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "fraction de jour",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep - TRUNC(heureDep) >= 18/24"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "début du mois plus une fraction de jour",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= TRUNC(SYSDATE, 'MM') + 18/24"
+  },
+  {
+   "q": "q6",
+   "label": "juste",
+   "why": "début du mois plus NUMTODSINTERVAL",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND heureDep >= TRUNC(SYSDATE, 'MM') + NUMTODSINTERVAL(18, 'HOUR')"
+  },
+  {
+   "q": "q6",
+   "label": "faux",
+   "why": "horodatage d'un autre jour",
+   "sql": "SELECT * FROM Vol WHERE villeDep = 'NICE' AND villeArr = 'PARIS' AND CAST(heureDep AS TIMESTAMP) >= TIMESTAMP '2026-01-01 18:00:00'"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "nombre seul après OR : toujours vrai",
+   "sql": "SELECT numVol, villeDep FROM Vol WHERE numPil = 100 OR 204"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "= ANY d'une liste",
+   "sql": "SELECT numVol, villeDep FROM Vol WHERE numPil = ANY (100, 204)"
+  },
+  {
+   "q": "q7",
+   "label": "juste",
+   "why": "numéros entre apostrophes",
+   "sql": "SELECT numVol, villeDep FROM Vol WHERE numPil IN ('100', '204')"
+  },
+  {
+   "q": "q7",
+   "label": "faux",
+   "why": "AND au lieu de OR",
+   "sql": "SELECT numVol, villeDep FROM Vol WHERE numPil = 100 AND numPil = 204"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "alias entre guillemets",
+   "sql": "SELECT COUNT(numVol) AS \"Nombre de vols\" FROM Vol WHERE villeArr = 'PARIS'"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "blanc avant la parenthèse, GROUP BY inutile",
+   "sql": "SELECT COUNT (*) FROM Vol WHERE villeArr = 'PARIS' GROUP BY villeArr"
+  },
+  {
+   "q": "q8",
+   "label": "juste",
+   "why": "SUM(1)",
+   "sql": "SELECT SUM(1) FROM Vol WHERE villeArr LIKE 'PARIS'"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "DISTINCT oublié dans COUNT",
+   "sql": "SELECT COUNT(numPil) FROM Vol WHERE villeDep = 'PARIS'"
+  },
+  {
+   "q": "q9",
+   "label": "juste",
+   "why": "DISTINCT dans une table dérivée",
+   "sql": "SELECT COUNT(*) FROM (SELECT DISTINCT numPil FROM Vol WHERE villeDep = 'PARIS')"
+  },
+  {
+   "q": "q9",
+   "label": "faux",
+   "why": "DISTINCT hors de COUNT",
+   "sql": "SELECT DISTINCT COUNT(numPil) FROM Vol WHERE villeDep = 'PARIS'"
+  },
+  {
+   "q": "q10",
+   "label": "juste",
+   "why": "SUM / COUNT",
+   "sql": "SELECT SUM(salaire) / COUNT(*) FROM Pilote WHERE adresse = 'MARSEILLE'"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "colonne hors du regroupement",
+   "sql": "SELECT AVG(salaire), nomPil FROM Pilote WHERE adresse = 'MARSEILLE'"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "fonction inconnue",
+   "sql": "SELECT MEAN(salaire) FROM Pilote WHERE adresse = 'MARSEILLE'"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "moyenne d'un texte",
+   "sql": "SELECT AVG(nomPil) FROM Pilote WHERE adresse = 'MARSEILLE'"
+  },
+  {
+   "q": "q10",
+   "label": "faux",
+   "why": "unité ajoutée au résultat",
+   "sql": "SELECT ROUND(AVG(salaire), 2) || ' euros' FROM Pilote WHERE adresse = 'MARSEILLE'"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "JOIN USING",
+   "sql": "SELECT numVol FROM Vol JOIN Pilote USING (numPil) WHERE villeDep = 'NICE' AND adresse = 'PARIS'"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "JOIN sans ON",
+   "sql": "SELECT numVol FROM Vol JOIN Pilote WHERE villeDep = 'NICE' AND adresse = 'PARIS'"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "colonne ambiguë",
+   "sql": "SELECT numVol FROM Vol, Pilote WHERE numPil = numPil AND villeDep = 'NICE' AND adresse = 'PARIS'"
+  },
+  {
+   "q": "q11",
+   "label": "faux",
+   "why": "= devant une sous-requête de plusieurs lignes",
+   "sql": "SELECT numVol FROM Vol WHERE villeDep = 'NICE' AND numPil = (SELECT numPil FROM Pilote WHERE adresse = 'PARIS')"
+  },
+  {
+   "q": "q11",
+   "label": "juste",
+   "why": "sous-requête corrélée à droite",
+   "sql": "SELECT V.numVol FROM Vol V WHERE V.villeDep = 'NICE' AND 'PARIS' = (SELECT P.adresse FROM Pilote P WHERE P.numPil = V.numPil)"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "!= et NATURAL JOIN",
+   "sql": "SELECT numVol, villeDep, villeArr FROM Vol NATURAL JOIN Avion WHERE localisation != 'NICE'"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "NOT IN",
+   "sql": "SELECT numVol, villeDep, villeArr FROM Vol WHERE numAv NOT IN (SELECT numAv FROM Avion WHERE localisation = 'NICE')"
+  },
+  {
+   "q": "q12",
+   "label": "juste",
+   "why": "^=, synonyme de <>",
+   "sql": "SELECT numVol, villeDep, villeArr FROM Vol V, Avion A WHERE V.numAv = A.numAv AND localisation ^= 'NICE'"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "MINUS",
+   "sql": "SELECT numPil FROM Pilote MINUS SELECT numPil FROM Vol"
+  },
+  {
+   "q": "q13",
+   "label": "juste",
+   "why": "jointure externe et IS NULL",
+   "sql": "SELECT P.numPil FROM Pilote P LEFT JOIN Vol V ON P.numPil = V.numPil WHERE V.numVol IS NULL"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "= NULL",
+   "sql": "SELECT P.numPil FROM Pilote P LEFT JOIN Vol V ON P.numPil = V.numPil WHERE V.numVol = NULL"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "NOT IN sans colonne à gauche",
+   "sql": "SELECT numPil FROM Pilote WHERE NOT IN (SELECT numPil FROM Vol)"
+  },
+  {
+   "q": "q13",
+   "label": "faux",
+   "why": "<> dans une jointure",
+   "sql": "SELECT P.numPil FROM Pilote P, Vol V WHERE P.numPil <> V.numPil"
+  },
+  {
+   "q": "q14",
+   "label": "faux",
+   "why": "capacité au lieu de la localisation",
+   "sql": "SELECT DISTINCT nomPil, adresse FROM Pilote JOIN Vol USING (numPil) JOIN Avion USING (numAv) WHERE villeDep = 'NICE' AND capacite > 300"
+  },
+  {
+   "q": "q15",
+   "label": "faux",
+   "why": "autre critère, condition dans le ON",
+   "sql": "SELECT DISTINCT P.nomPil FROM Pilote P JOIN Vol V ON V.numPil = P.numPil JOIN Avion A ON A.numAv = V.numAv AND A.nomAv = 'A320' WHERE P.adresse = 'PARIS' AND V.villeDep = 'NICE'"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : durées en heures, les trois plus longues",
+   "sql": "SELECT numVol, (heureArr - heureDep) * 24 AS duree FROM Vol ORDER BY duree DESC, numVol FETCH FIRST 3 ROWS ONLY"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : durée en minutes, avec son unité",
+   "sql": "SELECT numVol, ROUND((heureArr - heureDep) * 24 * 60) || ' min' AS duree FROM Vol ORDER BY numVol"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : lettre h non protégée dans le format",
+   "sql": "SELECT numVol, TO_CHAR(heureDep, 'HH24hMI') FROM Vol"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : lettre h entre guillemets dans le format",
+   "sql": "SELECT numVol, TO_CHAR(heureDep, 'HH24\"h\"MI') AS h FROM Vol ORDER BY h, numVol"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : une heure de plus",
+   "sql": "SELECT numVol, heureDep + 1/24 AS h FROM Vol ORDER BY numVol"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : première et dernière heures par ville",
+   "sql": "SELECT villeDep, MIN(heureDep), MAX(heureArr) FROM Vol GROUP BY villeDep HAVING COUNT(*) > 1"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : durée moyenne par pilote",
+   "sql": "SELECT numPil, AVG(heureArr - heureDep) FROM Vol GROUP BY numPil"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : somme d'heures",
+   "sql": "SELECT SUM(heureDep) FROM Vol"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : calcul sur un salaire",
+   "sql": "SELECT nomPil, salaire * 1.1 AS augmente FROM Pilote WHERE salaire * 12 > 60000 ORDER BY augmente DESC"
+  },
+  {
+   "q": "q16",
+   "label": "faux",
+   "why": "essai : créneau horaire",
+   "sql": "SELECT numVol FROM Vol WHERE heureDep BETWEEN TO_DATE('08', 'HH24') AND TO_DATE('12', 'HH24') ORDER BY numVol"
+  }
+ ]
+}

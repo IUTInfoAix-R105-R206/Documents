@@ -45,6 +45,7 @@ parity = vos.parity
 CORPUS = SCRIPT_DIR / "oracle-students"
 KNOWN = SCRIPT_DIR / "oracle-students-known.json"
 RE_CODE = re.compile(r"^((?:ORA|SP2|PLS)-[0-9]+)")
+RE_HOUR = re.compile(r"^\d{2}:\d{2}$")
 RED, GREEN, YELLOW, NC = "\033[0;31m", "\033[0;32m", "\033[1;33m", "\033[0m"
 
 
@@ -112,7 +113,17 @@ def play_queries(engine, td_dir, answers):
             raise Unreadable(f"Oracle n'a pas répondu ({r['error']}) pour « {short(sql, 80)} »")
     ora = parity.default_shape(data, raw)
     web = parity.default_shape(data, parity.run_web(data, sqls))
-    return [compare_query(s, o, w) for s, o, w in zip(sqls, ora, web)]
+    gaps = [compare_query(s, o, w) for s, o, w in zip(sqls, ora, web)]
+    # Heures d'Airbase : le format par défaut d'Oracle n'écrit que le jour, la page écrit HH:MM.
+    # Ces réponses sont rejouées sous Oracle au format complet, et les heures comparées.
+    hours = [i for i, (g, w) in enumerate(zip(gaps, web)) if g and "error" not in ora[i] and "error" not in w and
+             any(isinstance(v, str) and RE_HOUR.match(v) for row in w["rows"] for v in row)]
+    if hours:
+        full = parity.with_page_shape(data, parity.run_oracle_batch(engine, [sqls[i] for i in hours]))
+        page = parity.run_web(data, [sqls[i] for i in hours])
+        for i, o, w in zip(hours, full, page):
+            gaps[i] = compare_query(sqls[i], o, w)
+    return gaps
 
 
 # ── Questions de session ─────────────────────────────────────────────────────

@@ -319,7 +319,7 @@ export function rewriteDateOperands(sql, schema) {
 }
 
 // wraps : [début, fin[ en jetons, préfixe, suffixe[, texte entier qui remplace].
-function applyWraps(sql, t, wraps) {
+export function applyWraps(sql, t, wraps) {
   // Insertions aux bords des jetons : à même position, les fermetures avant les ouvertures,
   // l'enveloppe la plus large ouverte en premier et fermée en dernier.
   const marks = [];
@@ -358,12 +358,14 @@ const CHAR_CALLS = new Set(["ORA_TO_CHAR", "ORA_TO_CHAR_NLS", "ORA_CONCAT", "CON
   "ORA_CAST_TEXT", "ORA_DATE_TEXT"]);
 const ARITHMETIC = ["+", "-", "*", "/", "||"];
 
-export function rewriteMixedOperands(sql, schema) {
-  if (!schema?.[TYPES]) return sql;
-  const r = new Rewriter(sql);
+// Types des opérandes d'un SQL traduit, lus par rewriteMixedOperands et rewriteArguments
+// (oracle-arguments.js) : kindOf(a, b), famille de l'expression [a, b[ (NUMBER, CHAR, DATE,
+// TIMESTAMP, ou null : inconnue, ou NULL) ; endingAt(k), startingAt(k), opérande qui finit ou
+// commence en k ([début, fin[, null s'il n'est pas lu en entier) ; branches(open), requêtes SELECT
+// de la sous-requête entre parenthèses ; close(k), parenthèse fermante ; callName(k), fonction
+// appelée en k ; caseEdge(k, ±1), autre bout d'un CASE … END.
+export function operandTypes(r, schema) {
   const t = r.t;
-  if (!t.some((x, k) => (x[0] === "op" && COMPARE.includes(x[1])) || r.isWord(k, "IN", "BETWEEN"))) return sql;
-  if (r.isWord(0, "ALTER") || (r.isWord(0, "CREATE") && !t.some((x, m) => r.isWord(m, "VIEW")))) return sql;
   const reading = r.reading();
   const close = (k) => reading.match(k);
   const opening = new Map();
@@ -474,7 +476,17 @@ export function rewriteMixedOperands(sql, schema) {
     else span = k < t.length ? columnStartingAt(r, k) : null;
     return span && !r.isOp(span[1], ...ARITHMETIC) && !r.isWord(span[1], "OVER") ? span : null;
   };
+  return { close, callName, caseEdge, kindOf, branches, endingAt, startingAt };
+}
 
+export function rewriteMixedOperands(sql, schema) {
+  if (!schema?.[TYPES]) return sql;
+  const r = new Rewriter(sql);
+  const t = r.t;
+  if (!t.some((x, k) => (x[0] === "op" && COMPARE.includes(x[1])) || r.isWord(k, "IN", "BETWEEN"))) return sql;
+  if (r.isWord(0, "ALTER") || (r.isWord(0, "CREATE") && !t.some((x, m) => r.isWord(m, "VIEW")))) return sql;
+  const reading = r.reading();
+  const { close, callName, kindOf, branches, endingAt, startingAt } = operandTypes(r, schema);
   const wraps = new Map();
   const outer = new Map();   // « ( » d'une sous-requête à convertir autour : conversion de chaque colonne
   const CONVERT = { NUMBER: "ORA_TEXT_NUM(", DATE: "ORA_TEXT_DATE(" };
@@ -1427,11 +1439,47 @@ export function checkTypes(r, schema) {
   return null;
 }
 
+// TO_TIMESTAMP, NUMTODSINTERVAL, NUMTOYMINTERVAL : simulés dans une comparaison ou un calcul avec une
+// date, pas affichés (format propre aux horodatages et aux intervalles), ni la différence de deux
+// horodatages, qui est un intervalle.
+function intervalCalls(r) {
+  const t = r.t;
+  const call = (k) => (r.isWord(k, "TO_TIMESTAMP", "NUMTODSINTERVAL", "NUMTOYMINTERVAL") && r.isOp(k + 1, "(") && !r.isOp(k - 1, ".")
+    ? r.matchParen(k + 1, t.length) : null);
+  if (!t.some((x, k) => call(k) !== null)) return null;
+  for (const sel of r.reading().selects) {
+    for (const [a, b] of sel.items) {
+      if (call(a) !== b - 1) continue;
+      return r.isWord(a, "TO_TIMESTAMP")
+        ? "non simulé : l'affichage d'un horodatage (01-JAN-26 06.00.00.000000000 PM). Écrivez TO_DATE(texte, format), " +
+          "ou affichez-le avec TO_CHAR(…, format)."
+        : "non simulé : l'affichage d'un intervalle (+02 00:00:00). Ajoutez-le à une date (date + NUMTODSINTERVAL(2, 'HOUR')), " +
+          "ou affichez un nombre.";
+    }
+  }
+  for (let k = 0; k < t.length; k++) {
+    if (!r.isWord(k, "TO_TIMESTAMP") || call(k) === null) continue;
+    const end = call(k);
+    if (r.splitTop(k + 2, end).length === 1) {
+      return "non simulé : TO_TIMESTAMP sans format, qui lit le format par défaut des horodatages. Donnez le format : " +
+        "TO_TIMESTAMP(texte, 'DD/MM/YYYY HH24:MI'), ou TO_DATE(texte, format).";
+    }
+    const shift = r.isOp(end + 1, "-") && (t[end + 2]?.[0] === "num" || r.isWord(end + 2, "INTERVAL", "NUMTODSINTERVAL", "NUMTOYMINTERVAL"));
+    if (r.isOp(k - 1, "-") || (r.isOp(end + 1, "-") && !shift)) {
+      return "non simulé : la différence de deux horodatages, un intervalle sous Oracle. Avec TO_DATE, la différence " +
+        "est un nombre de jours.";
+    }
+  }
+  return null;
+}
+
 // Littéral INTERVAL mal employé : ajouté à un nombre littéral (ORA-30081), ou comparé à autre chose
 // qu'un intervalle (ORA-00932) : sous Oracle, date - date est un nombre de jours. Rien n'est refusé
 // si la comparaison ou le schéma parle de TIMESTAMP, dont la différence est un intervalle.
 function intervalChecks(r, schema) {
   const t = r.t;
+  const calls = intervalCalls(r);
+  if (calls) return calls;
   if (!t.some((x, k) => r.isWord(k, "INTERVAL") && t[k + 1]?.[0] === "str")) return null;
   for (const sel of r.reading().selects) {
     for (const [a, b] of sel.items) {

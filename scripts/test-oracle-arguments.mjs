@@ -1,0 +1,118 @@
+// test-oracle-arguments.mjs - arguments des fonctions et conditions lus comme Oracle 23ai
+// (oracle-arguments.js, oracle-syntax.js, joinOperators). Attendu : lignes, ou début du message.
+// De bout en bout sous Oracle : sonde « Arguments et conditions ».
+//   node scripts/test-oracle-arguments.mjs
+import { runOracle } from "../templates/web-td/js/oracle-run.js";
+import { joinOperators, setupOracle, translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
+const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
+
+const SETUP = `CREATE TABLE px (n NUMBER, v VARCHAR2(20), d DATE, p NUMBER(6,2));
+INSERT INTO px VALUES (1, 'LYON', DATE '2026-01-10', NULL);
+INSERT INTO px VALUES (2, '5', DATE '2026-01-20', 3)`;
+const col = (...v) => v.map((x) => [x]);
+const BOOL = "ORA-61800: invalid boolean literal: ", TYPE = "ORA-00932", NUM = "ORA-01722", MISSING = "ORA-00936";
+const IS = (t) => `ORA-00908: Unexpected token ${t} after IS or IS NOT`;
+const W = (c) => `SELECT n FROM px WHERE ${c} ORDER BY n`;
+
+const CASES = [
+  // Valeur seule à la place d'une condition.
+  [W("v = 'LYON' OR 'PARIS'"), BOOL + "PARIS"],
+  [W("n = 9 AND 'PARIS'"), BOOL + "PARIS"],
+  [W("'PARIS'"), BOOL + "PARIS"],
+  [W("NOT 'PARIS'"), BOOL + "PARIS"],
+  [W("(v = 'LYON' OR ('PARIS'))"), BOOL + "PARIS"],
+  [W("n > 0 OR 'PARIS'"), col(1, 2)],
+  [W("n BETWEEN 1 AND 2 AND 'PARIS'"), BOOL + "PARIS"],
+  [W("v BETWEEN 'A' AND 'Z'"), col(1)],
+  [W("n = 1 OR v"), BOOL + "5"],
+  [W("n = 1 AND 'true'"), col(1)],
+  [W("n = 1 AND '2'"), BOOL + "2"],
+  [W("n = 1 OR 'non'"), BOOL + "non"],
+  [W("n = 1 OR 'no'"), col(1)],
+  [W("n = 1 OR ''"), col(1)],
+  [W("n = 1 OR 2"), col(1, 2)],
+  [W("d"), "ORA-61801"],
+  [W("n = 1 OR d + 1"), "ORA-00920"],
+  [W("n = 1 OR DATE '2026-01-01'"), "ORA-00920"],
+  ["SELECT CASE WHEN v = 'LYON' OR 'PARIS' THEN 1 ELSE 0 END FROM px", BOOL + "PARIS"],
+  ["SELECT CASE v WHEN 'LYON' THEN 1 ELSE 0 END FROM px ORDER BY n", col(1, 0)],
+  ["SELECT n FROM px WHERE (v) = ('LYON') AND (n) IN (1, 2)", col(1)],
+  ["SELECT n FROM px WHERE zz = 1 AND 'PARIS'", "ORA-00904"],
+  ["UPDATE px SET n = n WHERE v = 'LYON' OR 'PARIS'", BOOL + "PARIS"],
+  // IS, ISNULL, NOT NULL.
+  [W("v IS ''"), IS("")],
+  [W("v IS NOT 'LYON'"), IS("LYON")],
+  [W("n IS 1"), IS("1")],
+  [W("v IS NULLE"), IS("NULLE")],
+  ["SELECT n FROM px WHERE v IS NOT", IS("NOT")],
+  [W("p IS NOT NULL"), col(2)],
+  [W("(n = 1) IS NOT FALSE"), col(1)],
+  ["COMMENT ON TABLE px IS 'prix'", ""],
+  [W("v ISNULL"), "ORA-03049: SQL keyword 'ISNULL'"],
+  [W("v NOTNULL"), "ORA-03049: SQL keyword 'NOTNULL'"],
+  [W("v NOT NULL"), "ORA-00920"],
+  ["SELECT CASE WHEN v ISNULL THEN 1 END FROM px", "ORA-02000: missing THEN"],
+  // Opérande gauche absent.
+  ...["v = 'LYON' OR < 3", "NOT IN (SELECT n FROM px)", "n = 1 AND IN (1, 2)", "= 1", "n = 1 AND LIKE 'a'", "BETWEEN 1 AND 2",
+    "n = 1 OR IS NULL", "(n > 1 AND < 5)", "AND n = 1", "n = 1 OR AND n = 2"].map((c) => [W(c), MISSING]),
+  ["SELECT v, COUNT(*) FROM px GROUP BY v HAVING > 1", MISSING],
+  // SUM et fonctions numériques.
+  ["SELECT SUM(d) FROM px", TYPE], ["SELECT AVG(DISTINCT d) FROM px", TYPE], ["SELECT SUM(d + 1) FROM px", TYPE],
+  ["SELECT SUM(MAX(d)) FROM px GROUP BY n", TYPE], ["SELECT SUM(x) FROM (SELECT d AS x FROM px)", TYPE],
+  ["SELECT SUM(d) OVER (PARTITION BY n) FROM px", TYPE], ["SELECT ABS(d) FROM px", TYPE],
+  ["SELECT SUM(d - DATE '2026-01-01') FROM px", col(28)], ["SELECT SUM(v) FROM px", NUM], ["SELECT SUM(v) FROM px WHERE n = 2", col(5)],
+  ["SELECT SUM(d) FROM pz", "ORA-00942"], ["SELECT SUM(d), zz FROM px GROUP BY zz", "ORA-00904"],
+  // COALESCE, NULLIF : même type ; NVL, NVL2, DECODE : conversion.
+  ["SELECT COALESCE(p, 'gratuit') FROM px", TYPE], ["SELECT COALESCE(p * 2, '0') FROM px", TYPE], ["SELECT COALESCE(NULL, p, 'x') FROM px", TYPE],
+  ["SELECT COALESCE(v, d) FROM px", TYPE], ["SELECT COALESCE(p, NULL, 0) FROM px ORDER BY n", col(0, 3)],
+  ["SELECT COALESCE(TO_CHAR(p), 'gratuit') FROM px ORDER BY n", col("gratuit", "3")],
+  ["SELECT NULLIF(p, '3') FROM px", TYPE], ["SELECT NULLIF(v, '5') FROM px ORDER BY n", col("LYON", null)],
+  ["SELECT NVL(p, 'gratuit') FROM px WHERE n = 2", NUM], ["SELECT NVL(p, 'gratuit') FROM px WHERE n = 9", []],
+  ["SELECT NVL(p, '7') FROM px ORDER BY n", col(7, 3)], ["SELECT NVL(TO_CHAR(p), 'gratuit') FROM px ORDER BY n", col("gratuit", "3")],
+  ["SELECT NVL(d, 'x') FROM px", "ORA-01858"], ["SELECT NVL(d, 0) FROM px", TYPE], ["SELECT NVL(COUNT(*), 'x') FROM px", NUM],
+  ["SELECT NVL2(p, 1, 'non') FROM px", NUM], ["SELECT NVL2(n, 1, 'non') FROM px", NUM],
+  ["SELECT GREATEST(n, 'x') FROM px", NUM], ["SELECT GREATEST(n, '9') FROM px", col(9, 9)], ["SELECT LEAST(d, SYSDATE) - d FROM px", col(0, 0)],
+  ["SELECT POWER(2, d) FROM px", TYPE], ["SELECT NVL2(p, 'oui', 0) FROM px WHERE n = 2", col("oui")],
+  ["SELECT DECODE(p, NULL, 0, 'payant') FROM px", NUM], ["SELECT DECODE(p, NULL, 'gratuit', p) FROM px WHERE n = 1", col("gratuit")],
+  ["SELECT DECODE(n, 1, 10, 'x') FROM px WHERE n = 1", col(10)], ["SELECT DECODE(n, 1, d, 5) FROM px", TYPE],
+  // Opérateurs d'Oracle.
+  [W("n ^= 1"), col(2)], [W("n ^= ALL (SELECT 1 FROM dual)"), col(2)], [W("n > = 1"), col(1, 2)], [W("n < > 1"), col(2)],
+  [W("n ! = 1"), col(2)], ["SELECT '^= > =' FROM dual", col("^= > =")], [W("n ^ 1"), "ORA-00927"], [W("n ~= 1"), "ORA-00911"],
+  // Horodatages et intervalles.
+  [W("d > TO_TIMESTAMP('15/01/2026 18:00', 'DD/MM/YYYY HH24:MI')"), col(2)],
+  [W("d > TO_TIMESTAMP('abc', 'DD/MM/YYYY')"), "ORA-01858"],
+  ["SELECT TO_TIMESTAMP('18:00', 'HH24:MI') FROM dual", "non simulé"],
+  [W("TO_TIMESTAMP('15/01/2026', 'DD/MM/YYYY') - d > 1"), "non simulé"],
+  [W("d > TO_TIMESTAMP('10-JAN-26')"), "non simulé"],
+  ["SELECT TO_CHAR(d + NUMTODSINTERVAL(90, 'minute'), 'DD HH24:MI') FROM px ORDER BY n", col("10 01:30", "20 01:30")],
+  ["SELECT TO_CHAR(d - NUMTOYMINTERVAL(1, 'YEAR'), 'YYYY-MM-DD') FROM px ORDER BY n", col("2025-01-10", "2025-01-20")],
+  ["SELECT d + NUMTODSINTERVAL(1, 'MONTH') FROM px", "ORA-01760"],
+  ["SELECT NUMTODSINTERVAL(1, 'DAY') FROM dual", "non simulé"],
+];
+
+let ok = 0, ko = 0;
+for (const [sql, want] of CASES) {
+  const db = new SQL.Database();
+  setupOracle(db);
+  db.run(translateOracle(SETUP));
+  const got = runOracle(db, sql);
+  db.close();
+  if (want === "") { if (!/ORA-00908/.test(got.error ?? "")) ok++; else { ko++; console.log(`✗ ${sql}`); } continue; }
+  const pass = typeof want === "string" ? (got.error ?? "").startsWith(want) : JSON.stringify(got.rows) === JSON.stringify(want);
+  if (pass) { ok++; continue; }
+  ko++;
+  console.log(`✗ ${sql}\n  obtenu : ${got.error ?? JSON.stringify(got.rows)}\n  attendu : ${JSON.stringify(want)}`);
+}
+// Les opérateurs sont récrits sans déplacer les jetons, et une seule fois.
+for (const sql of ["SELECT 1 FROM t WHERE a ^= 1 AND b >  = 2", "SELECT a > /* x */ = 1", "SELECT '^=' FROM t"]) {
+  const once = joinOperators(sql);
+  if (once.length !== sql.length || joinOperators(once) !== once) { ko++; console.log(`✗ joinOperators : ${sql} → ${once}`); }
+}
+console.log(`${ok}/${CASES.length} OK - arguments et conditions`);
+process.exit(ko ? 1 : 0);
