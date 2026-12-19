@@ -162,7 +162,7 @@ export function dateItems(sql, schema) {
 //   - date lue comme un texte (LIKE, ||, CONCAT, SUBSTR, LENGTH, UPPER…, TO_DATE d'une date)
 //     ou affectée à une colonne de texte (SET) : ORA_TO_CHAR(date, NULL).
 // Appliquée après la traduction (noms ORA_*, littéral DATE '…' traduit en ('…')).
-const TEXT_FIRST = ["ORA_SUBSTR", "LENGTH", "UPPER", "LOWER", "ORA_UPPER", "ORA_LOWER", "ORA_INSTR", "ORA_REPLACE", "ORA_LTRIM", "ORA_RTRIM",
+const TEXT_FIRST = ["ORA_SUBSTR", "ORA_LENGTH", "UPPER", "LOWER", "ORA_UPPER", "ORA_LOWER", "ORA_INSTR", "ORA_REPLACE", "ORA_LTRIM", "ORA_RTRIM",
   "ORA_LPAD", "ORA_RPAD", "ORA_INITCAP", "INITCAP", "ORA_TO_DATE"];
 const DATE_CALLS = ["ORA_SYSDATE", "ORA_TO_DATE", "ORA_ADD_MONTHS", "ORA_LAST_DAY", "NEXT_DAY", "ORA_NEXT_DAY", "ORA_CAST_DATE"];
 const DATE_OF_FIRST = ["ORA_TRUNC", "ORA_ROUND", "MIN", "MAX", "MEDIAN", "ORA_NVL", "COALESCE", "ORA_AS_DATE"];
@@ -351,7 +351,7 @@ export function oraTextNum(v) {
     "convertit alors chaque texte lu en nombre. Comparez des valeurs de même type (vérifiez les colonnes citées).";
 }
 
-const NUMBER_CALLS = new Set(["COUNT", "SUM", "AVG", "TOTAL", "LENGTH", "INSTR", "ORA_INSTR", "ABS", "SIGN", "CEIL", "FLOOR",
+const NUMBER_CALLS = new Set(["COUNT", "SUM", "AVG", "TOTAL", "ORA_LENGTH", "INSTR", "ORA_INSTR", "ABS", "SIGN", "CEIL", "FLOOR",
   "POWER", "SQRT", "EXP", "LN", "LOG", "ORA_MOD", "ORA_MUL", "ORA_DIV", "ORA_SNAP", "ORA_TO_NUMBER", "ORA_AS_NUM",
   "ORA_TEXT_NUM", "ORA_EXTRACT", "ORA_MONTHS_BETWEEN", "RANK", "DENSE_RANK", "ROW_NUMBER", "NTILE"]);
 const CHAR_CALLS = new Set(["ORA_TO_CHAR", "ORA_TO_CHAR_NLS", "ORA_CONCAT", "CONCAT", "ORA_SUBSTR", "SUBSTR", "ORA_UPPER", "ORA_LOWER",
