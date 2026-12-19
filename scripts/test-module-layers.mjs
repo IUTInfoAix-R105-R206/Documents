@@ -11,6 +11,12 @@ const JS = join(HERE, "../templates/web-td/js");
 
 // Modules de valeurs, du premier au dernier : ni jeton ni requête, rien que les précédents.
 const VALUES = ["oracle-values.js", "oracle-calendar.js", "oracle-formats.js", "oracle-text.js"];
+// Lecture d'un texte SQL : jetons, puis structure de la requête. Elle ne dépend ni des contrôles ni
+// de la traduction, qui s'appuient sur elle.
+const READING = new Map([
+  ["sql-tokens.js", ["oracle-functions.js"]],
+  ["query-reading.js", ["sql-tokens.js", "oracle-functions.js"]],
+]);
 // Modules qui installent la simulation sur une base : seuls ceux qui ouvrent une base s'en servent.
 const INSTALL_USERS = ["engine.js", "oracle-session.js"];
 
@@ -31,6 +37,11 @@ for (const [rank, file] of VALUES.entries()) {
   check(`${file} n'importe que ${VALUES.slice(0, rank).join(", ") || "rien"}`,
     imports.get(file).filter((x) => !VALUES.slice(0, rank).includes(x)));
 }
+for (const [file, below] of READING) {
+  if (!imports.has(file)) { check(file, ["module absent"]); continue; }
+  check(`${file} n'importe que ${below.join(", ")}`, imports.get(file).filter((x) => !below.includes(x)));
+}
+check("oracle-functions.js n'importe rien", imports.get("oracle-functions.js") ?? ["module absent"]);
 check("oracle-install.js n'est importé que par ceux qui ouvrent une base",
   [...imports].filter(([f, list]) => list.includes("oracle-install.js") && !INSTALL_USERS.includes(f)).map(([f]) => f));
 
