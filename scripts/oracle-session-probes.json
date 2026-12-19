@@ -1287,6 +1287,13 @@
         "SELECT NULL FROM dual UNION SELECT k FROM tn;",
         "SELECT '' FROM dual UNION SELECT k FROM tn;",
         "SELECT CASE WHEN k = 1 THEN 1 ELSE '' END FROM tn;",
+        "SELECT k FROM tn WHERE k > (SELECT MAX(d) FROM tn WHERE k = -1);",
+        "SELECT k FROM tn WHERE k > (SELECT MAX(d) FROM tn WHERE s = 'a' || 'b');",
+        "SELECT k FROM tn WHERE k IN ((SELECT MAX(d) FROM tn WHERE k = -1));",
+        "SELECT CASE WHEN k = 1 THEN 1 ELSE (SELECT MAX(d) FROM tn WHERE k + 1 = 2) END FROM tn;",
+        "SELECT (SELECT MAX(d) FROM tn WHERE k + 0 = 1) FROM tn UNION SELECT 1 FROM dual;",
+        "SELECT MIN((SELECT MAX(d) FROM tn)) FROM tn UNION SELECT 1 FROM dual;",
+        "SELECT k FROM tn WHERE k > (SELECT MAX(k) FROM tn WHERE k = 2 - 1);",
         "SELECT COUNT(*) FROM (SELECT d FROM tn UNION ALL SELECT SYSDATE FROM dual);",
         "SELECT COUNT(*) FROM (SELECT CASE WHEN k = 1 THEN d ELSE SYSDATE END FROM tn);",
         "SELECT k FROM tn WHERE k NOT IN (SELECT d FROM tn);",
@@ -6451,7 +6458,9 @@
         "CREATE TABLE fc0 AS SELECT SUBSTR(n,2,0) a FROM fr;",
         "CREATE TABLE fc1 AS SELECT SUBSTR(big,1,2000) b FROM fr;",
         "CREATE TABLE fc2 AS SELECT CONCAT(big,big) f FROM fr;",
-        "SELECT table_name || ' ' || column_name || ' ' || data_type || '(' || data_length || ')' FROM user_tab_columns WHERE table_name IN ('FC1', 'FC2') ORDER BY 1;"
+        "SELECT table_name || ' ' || column_name || ' ' || data_type || '(' || data_length || ')' FROM user_tab_columns WHERE table_name IN ('FC1', 'FC2') ORDER BY 1;",
+        "CREATE TABLE fc3 AS SELECT (SELECT MAX(id) FROM fr WHERE id + 1 = 2) a, (SELECT MAX(n) FROM fr WHERE n = 'a' || 'b') b, (SELECT MAX(d) FROM fm WHERE id = -1) c FROM fr;",
+        "SELECT column_name || ' ' || data_type || '(' || data_length || ')' FROM user_tab_columns WHERE table_name = 'FC3' ORDER BY 1;"
       ]
     },
     {

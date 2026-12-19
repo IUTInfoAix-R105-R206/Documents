@@ -5014,6 +5014,13 @@
   "7e8b698f07d058a4",
   "5b0ad95503c48527",
   "455af352da11d5ba",
+  "455f8243dda5cd91",
+  "36854e481fa11a28",
+  "2f4ceb649018a8f0",
+  "16d63fba483d15bf",
+  "08cfb7455c85024f",
+  "265d8e2fc9af6dd4",
+  "27b3c39f82d30e4e",
   "e5f220c792473f8d",
   "cb2c3ae37100dd11",
   "dfd4f0202ad194a9",
@@ -10129,7 +10136,9 @@
   "65ffdd556fa2eb4c",
   "c66ed685c79f455c",
   "e80c9b8990e404ba",
-  "e80c280404c7fbcd"
+  "5f2c43b748c493dd",
+  "0e12979a8e53ce3b",
+  "7f4b1ed82c3d3ed7"
  ],
  "sonde WITH CHECK OPTION et unicité dans un UPDATE à travers une vue : ordre des erreurs d'Oracle (doublon entre lignes modifiées, NOT NULL et CHECK, condition de la vue, puis doublon envers les autres lignes)": [
   "953dbd2bb6ad3f1e",
