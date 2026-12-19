@@ -531,7 +531,7 @@ export class DdlRunner {
         fail(`${NOT_SIMULATED}CREATE TABLE … AS SELECT : type de la colonne ${key} (déclarez la table, ` +
           "puis faites INSERT INTO … SELECT)");
       }
-      if (spec.size === 0) fail("ORA-01723: zero-length columns are not allowed");
+      if (spec.size === 0 || spec.empty) fail("ORA-01723: zero-length columns are not allowed");
       const { notNull: required, ...type } = spec;
       const col = { key, name: colName, ...(spelling ? { spelling } : {}), default: null, ...type };
       cols.push(col);
@@ -941,7 +941,7 @@ export class DdlRunner {
       if (!items?.[i]) return null;
       try {
         const spec = this.columnReader.columnType(q, items[i], items.sources);
-        return spec ? { ...spec, notNull: false } : null;
+        return spec ? { ...spec, notNull: false, empty: undefined } : null;
       } catch (e) {
         if (e instanceof SessionError && !e.interrupted) return null;
         throw e;

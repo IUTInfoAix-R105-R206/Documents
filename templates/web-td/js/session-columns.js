@@ -160,7 +160,6 @@ export class ColumnReader {
     const constants = new Map();
     const typeOf = resultTypes({
       family,
-      emptyColumn: () => fail("ORA-01723: zero-length columns are not allowed"),
       column: (node) => {
         const origin = node.kind === "name" ? this.columnAt(p, node.start, node.end, sources) : null;
         return origin ? recopiedColumn(origin) : undefined;

@@ -87,5 +87,10 @@ for (const sql of ["", "()", "a b", "a = 1", "*", "CASE WHEN a THEN b", "CASE a 
 check("a +", "(+ a unknown)");
 check("|| a", "unknown");
 
+// Une portion d'un même texte n'est lue qu'une fois.
+const same = new SqlTokens("CASE WHEN a THEN b + 1 END");
+if (readExpression(same, 0, same.t.length) === readExpression(same, 0, same.t.length)) pass++;
+else { fail++; console.log("  ✗ une portion déjà lue est relue"); }
+
 console.log(`${fail ? "✗" : "✓"} ${pass}/${pass + fail} - lecture d'une expression`);
 process.exit(fail ? 1 : 0);
