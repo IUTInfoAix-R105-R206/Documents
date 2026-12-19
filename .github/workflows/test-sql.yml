@@ -71,6 +71,11 @@ on:
       - 'requirements.txt'
       - '.github/workflows/test-sql.yml'
 
+# Une nouvelle version d'une PR arrête l'exécution de la précédente ; sur main, chacune va au bout.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
 
   # ── 0. Lint SQL (SQLFluff) ──────────────────────────────────────────────────
@@ -149,7 +154,13 @@ jobs:
   # ── 3. Tests Oracle ────────────────────────────────────────────────────────
   # Le script Python tourne sur le runner et communique avec sqlplus
   # dans le conteneur via docker exec (ORACLE_DOCKER_CONTAINER).
+  # Trois tâches en parallèle, chacune dans son conteneur : jouées à la suite, les sessions et les
+  # réponses d'étudiants prenaient à elles deux 15 minutes sur 18.
   test-oracle:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [corriges, session, etudiants]
     runs-on: ubuntu-latest
 
     steps:
@@ -195,6 +206,7 @@ jobs:
           docker exec oracle-test healthcheck.sh || { echo "Timeout : Oracle ne répond pas."; exit 1; }
 
       - name: Run SQL tests (Oracle)
+        if: matrix.suite == 'corriges'
         env:
           ORACLE_USER: testuser
           ORACLE_PASS: test
@@ -206,6 +218,7 @@ jobs:
       # (SQLite + couche de compatibilité), là où test-sql ne compare que les formes.
       # Bloquant ; divergences tolérées : scripts/oracle-parity-known.json.
       - name: Oracle / version web - parité des valeurs
+        if: matrix.suite == 'corriges'
         env:
           ORACLE_USER: testuser
           ORACLE_PASS: test
@@ -216,7 +229,7 @@ jobs:
       # Les deux étapes précédentes découpent les corrigés en requêtes : ici, fichiers entiers,
       # tels quels. Bloquant ; erreurs voulues : scripts/oracle-scripts-expected.json.
       - name: Oracle - corrigés et données exécutés tels quels
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.suite == 'corriges' }}
         env:
           ORACLE_USER: testuser
           ORACLE_PASS: test
@@ -227,7 +240,7 @@ jobs:
       # Session simulée (LDD, LMD, transactions, dictionnaire) : tables et dictionnaire comparés
       # à Oracle après chaque instruction. Bloquant ; sondes : scripts/oracle-session-probes.json.
       - name: Oracle / session simulée - LDD, LMD, transactions
-        if: ${{ !cancelled() }}
+        if: ${{ matrix.suite == 'session' }}
         env:
           ORACLE_USER: testuser
           ORACLE_PASS: test
@@ -239,7 +252,7 @@ jobs:
       # dans la page : même acceptation, même code, même résultat. Bloquant ; corpus :
       # scripts/oracle-students/, écarts tolérés : scripts/oracle-students-known.json.
       - name: Oracle / page - réponses d'étudiants
-        if: ${{ !cancelled() }}
+        if: ${{ matrix.suite == 'etudiants' }}
         timeout-minutes: 40
         env:
           ORACLE_USER: testuser
@@ -250,14 +263,14 @@ jobs:
 
       - name: Upload Oracle results
         uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ always() && matrix.suite == 'corriges' }}
         with:
           name: results-oracle
           path: results-oracle.csv
 
       - name: Upload Oracle parity report
         uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ always() && matrix.suite == 'corriges' }}
         with:
           name: parity-oracle
           path: parity-oracle.csv

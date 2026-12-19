@@ -210,6 +210,8 @@ Le projet utilise une stratégie multi-SGBD pour équilibrer les contraintes pé
 ### Workflow test-sql.yml
 - Déclenché à chaque modification des fichiers de correction SQL ou données
 - Teste sur 3 SGBD en parallèle : PostgreSQL 19 (via `services:`), SQLite, Oracle Free (Docker)
+- Oracle : trois tâches en parallèle, un conteneur chacune (`test-oracle`, matrice `suite`) : `corriges` (formes, parité, scripts entiers), `session`, `etudiants`
+- `test-sql.yml`, `web-td.yml` et `build.yml` : un nouveau push sur une PR arrête l'exécution précédente (`concurrency`) ; sur `main`, chacune va au bout
 - Utilise les cibles Make : `make test-sql-*-local REPORT=results-*.csv`
 - Génère un rapport HTML déployé sur GitHub Pages
 
@@ -284,6 +286,10 @@ Le template LaTeX reproduit l'apparence d'un document professionnel :
   ceux qui prennent un site ou un SGBD (`TESTS_SITE`) ; la CI (`web-td.yml`) appelle la même
   cible. Un nouveau test y entre sans rien déclarer ; s'il demande un site, l'ajouter à
   `TESTS_SITE` et à la matrice.
+- **Pages dans Chrome** : la tâche `navigateur` de `web-td.yml` lance
+  `scripts/check-editor-browser.mjs` (page entière, éditeur, complétion), seul contrôle d'`app.js`.
+- **Comparaison des sites** : sur une PR, chaque tâche `build-verify` compare son site à celui de la
+  branche cible, hors `js/` (résumé de l'exécution ; information, jamais bloquant).
 
 ## Règles de développement
 
