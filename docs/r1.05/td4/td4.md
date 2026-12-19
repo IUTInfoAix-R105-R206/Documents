@@ -83,25 +83,24 @@ Q5
 Q6
 : Traduisez le schéma conceptuel pour obtenir le schéma relationnel.
 
-\begin{figure}[ht]
+# Exercice n° 3 : gestion artistique
+
+Il s'agit, dans cet exercice, de comprendre et interpréter les deux schémas E/A donnés
+ci-après (`figure~\ref{fig:ga1}`{=latex} et `figure~\ref{fig:ga2}`{=latex}).
+
+\begin{figure}[H]
 \centering
 \includegraphics{figures/gestion-artistique-1.pdf}
 \caption{GESTION ARTISTIQUE 1}
 \label{fig:ga1}
 \end{figure}
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \includegraphics{figures/gestion-artistique-2.pdf}
 \caption{GESTION ARTISTIQUE 2}
 \label{fig:ga2}
 \end{figure}
-
-# Exercice n° 3 : gestion artistique
-
-Il s'agit, dans cet exercice, de comprendre et interpréter les deux schémas E/A donnés
-ci-après (`figure~\ref{fig:ga1}`{=latex} et `figure~\ref{fig:ga2}`{=latex}).
-
 
 Q7
 : En vous appuyant sur le schéma « GESTION ARTISTIQUE 1 » (voir `figure~\ref{fig:ga1}`{=latex}),
@@ -148,14 +147,14 @@ Q12
 : Effectuez leur traduction en relationnel. Sur chaque schéma, donnez la requête
 permettant de retrouver les joueurs battus des différents matchs.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \includegraphics{figures/gestion-sportive-1.pdf}
 \caption{GESTION SPORTIVE 1}
 \label{fig:gs1}
 \end{figure}
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \includegraphics{figures/gestion-sportive-2.pdf}
 \caption{GESTION SPORTIVE 2}
