@@ -33,6 +33,7 @@ on:
       - 'scripts/session-expect.mjs'
       - 'scripts/canon-strict.mjs'
       - 'scripts/ci_paths.py'
+      - 'Makefile'
       - 'templates/web-td/js/**'
       - 'templates/web-td/vendor/sqljs/**'
       - '.sqlfluff'

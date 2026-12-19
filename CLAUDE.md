@@ -213,7 +213,8 @@ Le projet utilise une stratégie multi-SGBD pour équilibrer les contraintes pé
 - **Contrôles obligatoires de `main`** (`test-oracle (…)`, `check-oracle`, `navigateur`) : `test-sql.yml` et
   `web-td.yml` se lancent sur **toute** PR, sans `paths` sous `pull_request` (un contrôle jamais lancé
   bloquerait la fusion). Leur tâche `changes` (`scripts/ci_paths.py`) compare la PR à `on.push.paths`, seule liste
-  à tenir, et les autres tâches sont sautées s'il n'y a rien à vérifier (garde : `test-ci-paths.py`)
+  à tenir, et rien n'est vérifié s'il n'y a pas lieu : tâches sautées, sauf `test-oracle` et `check-oracle`, dont
+  seules les étapes le sont (garde : `test-ci-paths.py`)
 - Teste sur 3 SGBD en parallèle : PostgreSQL 19 (via `services:`), SQLite, Oracle Free (Docker)
 - Oracle : trois tâches en parallèle, un conteneur chacune (`test-oracle`, matrice `suite`) : `corriges` (formes, parité, scripts entiers), `session`, `etudiants`
 - `test-sql.yml`, `web-td.yml` et `build.yml` : un nouveau push sur une PR arrête l'exécution précédente (`concurrency`) ; sur `main`, chacune va au bout

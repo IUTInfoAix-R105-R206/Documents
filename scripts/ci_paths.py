@@ -20,7 +20,11 @@ def push_paths(text):
     """Motifs de on.push.paths, lus sans dépendance (PyYAML n'est pas installé partout)."""
     block = re.search(r"^  push:\n((?:    .*\n|\s*\n)*)", text, re.M)
     paths = block and re.search(r"^    paths:\n((?:      .*\n|\s*\n)*)", block.group(1), re.M)
-    return re.findall(r"^      - '([^']+)'", paths.group(1), re.M) if paths else []
+    entries = re.findall(r"^      - (.*?)\s*$", paths.group(1), re.M) if paths else []
+    for entry in entries:
+        if not re.fullmatch(r"'[^'!?\[\]+]+'", entry):
+            raise ValueError(f"motif non lu : {entry} (attendu : 'chemin', avec * ou ** seulement)")
+    return [entry[1:-1] for entry in entries]
 
 
 def to_regex(pattern):

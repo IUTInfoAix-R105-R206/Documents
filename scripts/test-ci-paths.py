@@ -38,6 +38,16 @@ for files, want in [
     check(f"motifs, {files}", needed(SQL, files), want)
 check("sans motif", needed([], ["CLAUDE.md"]))
 
+# Un motif mal lu ferait sauter des contrôles sans bruit : il doit être refusé.
+WORKFLOW = "on:\n  push:\n    branches: [main]\n    paths:\n      - 'a/**'\n      - {}\n  pull_request:\n"
+check("motifs lus", push_paths(WORKFLOW.format("'b.py'")), ["a/**", "b.py"])
+for entry in ['"b.py"', "b.py", "'b.py' # note", "'!b.py'", "'b?.py'"]:
+    try:
+        push_paths(WORKFLOW.format(entry))
+        check(f"motif {entry}", "accepté", "refusé")
+    except ValueError:
+        check(f"motif {entry}", "refusé", "refusé")
+
 # Une PR doit toujours recevoir les contrôles obligatoires : pas de filtre sur pull_request, et
 # toute tâche attend « changes » sans jamais être sautée par son échec.
 for name, watched in [("test-sql", "scripts/verify-oracle-session.py"), ("web-td", "templates/web-td/js/app.js")]:
@@ -49,12 +59,17 @@ for name, watched in [("test-sql", "scripts/verify-oracle-session.py"), ("web-td
     check(f"{name} : pas CLAUDE.md", needed(patterns, ["CLAUDE.md"]), False)
     pr = re.search(r"^  pull_request:\n((?:    .*\n)*)", text, re.M).group(1)
     check(f"{name} : pull_request sans paths", "paths" in pr, False)
-    jobs = re.split(r"^  ([a-z-]+):\n", text[text.index("\njobs:\n") + 7:], flags=re.M)
+    jobs = re.split(r"^  ([\w-]+):\n", text[text.index("\njobs:\n") + 7:], flags=re.M)
     for job, body in zip(jobs[1::2], jobs[2::2]):
         if job != "changes":
             check(f"{name}, tâche {job} : lit changes.needed", "needs.changes.outputs.needed != 'false'" in body)
             check(f"{name}, tâche {job} : survit à un échec de changes",
                   bool(re.search(r"^    if: .*(always\(\)|!cancelled\(\))", body, re.M)))
+        # Ces tâches se lancent même sans travail : chaque étape doit alors être sautée.
+        if job in ("test-oracle", "check-oracle"):
+            for step in re.split(r"^      - ", body, flags=re.M)[1:]:
+                check(f"{name}, {job}, étape « {step.splitlines()[0]} » : lit NEEDED",
+                      bool(re.search(r"^        if: .*env\.NEEDED == 'true'", step, re.M)))
 
 print(f"{ok}/{ok + fail} OK - déclenchement de la CI sur les PR")
 sys.exit(1 if fail else 0)
