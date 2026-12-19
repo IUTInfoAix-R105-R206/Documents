@@ -1,4 +1,4 @@
-// test-oracle-dml.mjs - LMD de la session simulée (oracle-dml.js, Session.dml) : forme des
+// test-oracle-dml.mjs - LMD de la session simulée (oracle-dml.js, DmlRunner.dml) : forme des
 // INSERT, UPDATE et DELETE lue comme Oracle, colonnes qualifiées par l'alias ou la table,
 // INSERT ALL et INSERT FIRST. Chaque cas part d'une session neuve (tables TP et TC ci-dessous) ;
 // attendu : début du message d'erreur (code et texte d'Oracle 23ai, relevés sous Oracle), ou
