@@ -32,6 +32,7 @@ export function clauseOf(select, k) {
 
 // L'agrégat d'une sous-requête peut porter sur les groupes d'une requête englobante, si la sous-requête est
 // dans son SELECT, son HAVING ou son ORDER BY : Oracle l'admet (HAVING 1 = (SELECT … WHERE MIN(x.k) = 1)).
+// SQLite, lui, refuse cette forme : error-explain.js rend alors ORA-00934 (écart connu).
 function mayBelongOutside(checker, select) {
   for (let inner = select; ;) {
     const outer = checker.reading().selectOf(inner.k);
@@ -45,8 +46,8 @@ function mayBelongOutside(checker, select) {
 
 export function groupFunctionNotAllowed(fn, clause) {
   if (clause === "GROUP") {
-    return `${NOT_ALLOWED} - GROUP BY porte sur des colonnes, pas sur un agrégat : mettez ${fn}(…) dans le ` +
-      "SELECT ou dans HAVING.";
+    return `${NOT_ALLOWED} - GROUP BY définit les groupes avant tout calcul : il porte sur des colonnes, pas sur ` +
+      "COUNT, SUM… (ni sur l'alias d'un agrégat).";
   }
   const where = clause === "ON" ? "ON" : "WHERE";
   return `${NOT_ALLOWED} - ${where} teste les lignes une à une, avant tout calcul d'agrégat : ${fn}(…) n'y a ` +

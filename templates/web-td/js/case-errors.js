@@ -11,12 +11,14 @@ import { RESERVED } from "./oracle-functions.js";
 
 const BINARY = ["+", "-", "*", "/", "||", "=", "<>", "!=", "^=", "<", "<=", ">", ">="];
 const CONNECTORS = ["AND", "OR", "IN", "LIKE", "BETWEEN", "ESCAPE"];
-const PREFIXES = ["NOT", "PRIOR", "ANY", "ALL", "SOME", "EXISTS", "DISTINCT"];
+const PREFIXES = ["NOT", "PRIOR", "CONNECT_BY_ROOT", "ANY", "ALL", "SOME", "EXISTS", "DISTINCT"];
 // Mots réservés qui sont aussi une valeur.
 const VALUES = new Set(["NULL", "SYSDATE", "ROWNUM", "ROWID", "LEVEL", "USER", "UID", "TRUE", "FALSE"]);
 const INTERVAL_WORDS = ["YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND", "TO"];
 // Suites d'une valeur que ce module ne lit pas.
 const UNREAD = ["AT", "COLLATE", "KEEP", "WITHIN", "IGNORE", "RESPECT", "MULTISET", "MEMBER", "SUBMULTISET"];
+// Ce qui suit IS ou IS NOT en un mot (IS A SET, IS OF, IS JSON : non lus).
+const STATES = ["NULL", "TRUE", "FALSE", "UNKNOWN", "NAN", "INFINITE", "EMPTY", "PRESENT"];
 const FORM = "CASE WHEN condition THEN valeur ELSE valeur END";
 
 class Malformed extends Error {
@@ -101,9 +103,14 @@ function readValue(text, m) {
       m++;
       expected = true;
     } else if (text.isWord(m, "NOT") && text.isWord(m + 1, "IN", "LIKE", "BETWEEN")) m++;
-    else if (text.isWord(m, "IS")) m += text.isWord(m + 1, "NOT") ? 3 : 2;
+    else if (text.isWord(m, "IS")) {
+      m += text.isWord(m + 1, "NOT") ? 2 : 1;
+      if (!text.isWord(m, ...STATES)) throw new Unread();
+      m++;
+    }
     else if (text.isOp(m, "(") && text.t[m - 1].kind === "id" && !text.isWord(m - 1, "END")) m = skipParens(text, m);
-    else if (text.isWord(m, "OVER") && text.isOp(m + 1, "(")) m++;
+    else if (text.isWord(m, "OVER") && text.isOp(m - 1, ")")) m += text.isOp(m + 1, "(") ? 1 : 2;   // OVER (…) ou OVER fenêtre
+    else if (token.kind === "str" && text.isWord(m - 1, "Q", "NQ", "N")) throw new Unread();   // q'[…]'
     else if (text.isWord(m, ...UNREAD) || (token.kind === "op" && !text.isOp(m, "("))) throw new Unread();
     else return { at: m, missing: false };
   }
