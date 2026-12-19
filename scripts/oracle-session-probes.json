@@ -5984,6 +5984,33 @@
       ]
     },
     {
+      "name": "Littéral national N'…' (NCHAR) : valeurs, comparaisons, vues et CREATE TABLE … AS SELECT",
+      "script": [
+        "CREATE TABLE tn (id NUMBER PRIMARY KEY, c NCHAR(4), v NVARCHAR2(5), k CHAR(4), w VARCHAR2(5));",
+        "INSERT INTO tn VALUES (1, N'ab', N'cd', 'ab', 'cd');",
+        "INSERT INTO tn VALUES (2, 'ab ', n'cd ', N'ab', N'cd ');",
+        "INSERT INTO tn (id, c) VALUES (3, N'été');",
+        "SELECT N'ab' x, n'a''b' y, N'été' z FROM DUAL;",
+        "SELECT N'ab' FROM DUAL;",
+        "SELECT N'ab' || 'c' x, LENGTH(N'été') l, UPPER(N'ab') u, NVL(N'', 'vide') n FROM DUAL;",
+        "SELECT id FROM tn WHERE c = N'ab' ORDER BY id;",
+        "SELECT id FROM tn WHERE v = N'cd' ORDER BY id;",
+        "SELECT id FROM tn WHERE k = N'ab' ORDER BY id;",
+        "SELECT id FROM tn WHERE w = N'cd ' ORDER BY id;",
+        "SELECT id FROM tn WHERE c IN (N'ab', N'été') ORDER BY id;",
+        "SELECT COUNT(*) n FROM DUAL WHERE N'a ' = 'a';",
+        "SELECT COUNT(*) n FROM DUAL WHERE N'a ' = N'a';",
+        "SELECT CASE WHEN c = N'ab  ' THEN 1 ELSE 0 END x FROM tn ORDER BY id;",
+        "UPDATE tn SET v = N'zz' WHERE id = 1;",
+        "INSERT INTO tn (id, c) VALUES (4, N'abcde');",
+        "DELETE FROM tn WHERE c = N'été';",
+        "CREATE VIEW vn AS SELECT N'ab' x, N'ab' || 'c' y, c, N'été' z FROM tn;",
+        "CREATE TABLE tn2 AS SELECT N'ab' x, N'été' z FROM DUAL;",
+        "SELECT x, z FROM tn2;",
+        "SELECT x, y FROM vn WHERE x = 'ab' ORDER BY c;"
+      ]
+    },
+    {
       "name": "CHAR : comparaisons quantifiées (ALL, ANY, SOME) complétées par des blancs",
       "script": [
         "CREATE TABLE qa (id NUMBER, c CHAR(3), v VARCHAR2(5));",
