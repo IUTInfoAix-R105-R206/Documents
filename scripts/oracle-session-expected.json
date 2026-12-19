@@ -11701,6 +11701,15 @@
   "e47b3256f68226d9",
   "591140331d6f608e"
  ],
+ "sonde Type d'un CASE ou d'un DECODE dont la condition contient un calcul ou une concaténation": [
+  "953dbd2bb6ad3f1e",
+  "caf923b09fcf9f99",
+  "97e46f8cab4e31b3",
+  "2a5d39ffe7add641",
+  "e63cd9b6203c12c8",
+  "bd2dc0b24c5c507b",
+  "a15864d3b7beb23a"
+ ],
  "cas construit 1": [
   "953dbd2bb6ad3f1e",
   "6c49ea410e65e60c",

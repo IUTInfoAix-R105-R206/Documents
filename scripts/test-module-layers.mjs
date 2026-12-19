@@ -16,6 +16,7 @@ const VALUES = ["oracle-values.js", "oracle-calendar.js", "oracle-formats.js", "
 const READING = new Map([
   ["sql-tokens.js", ["oracle-functions.js"]],
   ["query-reading.js", ["sql-tokens.js", "oracle-functions.js"]],
+  ["expression-reading.js", []],
 ]);
 // Modules qui installent la simulation sur une base : seuls ceux qui ouvrent une base s'en servent.
 const INSTALL_USERS = ["engine.js", "oracle-session.js"];
@@ -39,7 +40,7 @@ for (const [rank, file] of VALUES.entries()) {
 }
 for (const [file, below] of READING) {
   if (!imports.has(file)) { check(file, ["module absent"]); continue; }
-  check(`${file} n'importe que ${below.join(", ")}`, imports.get(file).filter((x) => !below.includes(x)));
+  check(`${file} n'importe que ${below.join(", ") || "rien"}`, imports.get(file).filter((x) => !below.includes(x)));
 }
 check("oracle-functions.js n'importe rien", imports.get("oracle-functions.js") ?? ["module absent"]);
 check("oracle-install.js n'est importé que par ceux qui ouvrent une base",
