@@ -106,7 +106,7 @@ function startSession(SQL, dataScript, prefix) {
 // Chaînes et nombres écrits dans un texte SQL.
 function literals(text) {
   const out = [];
-  for (const [kind, value] of new Rewriter(text).t) {
+  for (const { kind, text: value } of new Rewriter(text).t) {
     if (kind === "str" && value.length >= 2) out.push(value.slice(1, -1).replaceAll("''", "'"));
     else if (kind === "num") out.push(Number(value));
   }
