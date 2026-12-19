@@ -1856,7 +1856,9 @@ export class Session {
         const real = (key) => (base ? view.base[view.cols.findIndex((c) => c.key === key)]?.key : null) ?? key;
         const list = p.t.slice(p.k).map(([kind, text]) => (kind === "qid" ? unquote(text) : text).toUpperCase()).map(real);
         const where = list.indexOf("WHERE");
-        const changed = where >= 0 ? list.slice(0, where) : list;
+        const set = where >= 0 ? list.slice(0, where) : list;
+        // Une clé virtuelle change avec les colonnes qu'elle lit.
+        const changed = [...set, ...set.flatMap((k) => this.readers(table, k).map((c) => c.key))];
         parent = referenced.some((k) => changed.includes(k));
       }
       if (parent) {
@@ -2377,6 +2379,19 @@ export class Session {
   virtualColumns(table, added) {
     const virtual = added.filter((c) => c.virtual);
     if (!virtual.length) return;
+    // t.a : Oracle admet le nom de la table en préfixe ; il est retiré du texte gardé.
+    for (const col of virtual) {
+      const q = new Parser(col.virtual);
+      let text = col.virtual;
+      for (let k = q.t.length - 2; k >= 0; k--) {
+        const [kind, word] = q.t[k];
+        const name = kind === "qid" ? word.slice(1, -1) : kind === "id" ? word.toUpperCase() : null;
+        if (name === table.name && q.isOp(k + 1, ".") && !q.isOp(k - 1, ".")) {
+          text = text.slice(0, q.t[k][2]) + text.slice(q.t[k + 1][3]);
+        }
+      }
+      col.virtual = text;
+    }
     const keys = new Map();
     for (const col of table.cols.filter((c) => c.virtual)) {
       const q = new Parser(col.virtual);
@@ -2393,9 +2408,15 @@ export class Session {
           if (word && AGGREGATES.has(word)) fail("ORA-00934: group function is not allowed here");
           continue;
         }
-        if ((k > 0 && q.isOp(k - 1, ".")) || (word && EXPRESSION_WORDS.has(word))) continue;
+        if (word && EXPRESSION_WORDS.has(word)) continue;
+        // Nom d'Oracle : "Aa" tel quel, aa en majuscules (aa ne désigne pas "Aa").
         const key = kind === "qid" ? text.slice(1, -1) : word;
-        const ref = table.cols.find((c) => (kind === "qid" ? c.name === key : c.key === key));
+        if (q.isOp(k + 1, ".")) {
+          // Colonne qualifiée par sa table (t.a), admise par Oracle ; le préfixe est retiré.
+          if (key !== table.name) fail(`ORA-00904: ${kind === "qid" ? text : `"${key}"`}: invalid identifier`);
+          continue;
+        }
+        const ref = table.cols.find((c) => c.name === key);
         if (!ref) fail(`ORA-00904: ${kind === "qid" ? text : `"${key}"`}: invalid identifier`);
         if (ref.virtual) fail("ORA-54012: virtual column is referenced in a column expression");
       }
@@ -2688,6 +2709,8 @@ export class Session {
     for (const c of added) {
       if (c.notnull || c.type === "P") {
         for (const key of c.cols) {
+          // Colonne virtuelle ajoutée : calculée après (alterTable), contrôlée par les déclencheurs.
+          if (find(table.cols, key)?.virtual && !find(before.cols, key)) continue;
           if (this.exists(table, `${quote(key)} IS NULL`)) {
             if (!find(before.cols, key)) fail("ORA-01758: table must be empty to add mandatory (NOT NULL) column");
             fail(c.type === "P" ? "ORA-01449: column contains NULL values; cannot alter to NOT NULL"

@@ -119,6 +119,33 @@ ok("CREATE TABLE zc (s CHAR(3), d DATE, c AS (s || 'x'), e AS (d + 1), n AS (NVL
 rows("SELECT column_name, data_type, data_length FROM user_tab_columns WHERE table_name = 'ZC' ORDER BY column_id",
   [["S", "CHAR", 3], ["D", "DATE", 7], ["C", "CHAR", 4], ["E", "DATE", 7], ["N", "VARCHAR2", 3]]);
 ok("DROP TABLE zc PURGE");
+
+// Relevé sous Oracle (relecture) : TRIM, préfixe de table, casse, clé étrangère vers une colonne
+// virtuelle (ORA-02292 en modifiant le parent), arrondi, colonne NOT NULL ajoutée à une table non vide.
+ok("CREATE TABLE zt (s VARCHAR2(10), c VARCHAR2(10) AS (TRIM(s)), d VARCHAR2(10) AS (TRIM(BOTH 'x' FROM s)))");
+ok("INSERT INTO zt (s) VALUES (' xa ')");
+rows("SELECT * FROM zt", [[" xa ", "xa", " xa "]]);
+ok("DROP TABLE zt PURGE");
+ok("CREATE TABLE zt (a NUMBER, z NUMBER AS (zt.a + 1))");
+ok("INSERT INTO zt (a) VALUES (1)");
+rows("SELECT * FROM zt", [[1, 2]]);
+ok("DROP TABLE zt PURGE");
+refused('CREATE TABLE "Mix" ("Aa" NUMBER, c NUMBER AS (aa + 1))', "ORA-00904");
+ok("CREATE TABLE zt (a NUMBER, c NUMBER AS (a * 2) PRIMARY KEY)");
+ok("INSERT INTO zt (a) VALUES (1)");
+ok("CREATE TABLE zu (id NUMBER REFERENCES zt (c))");
+ok("INSERT INTO zu VALUES (2)");
+refused("UPDATE zt SET a = 5", "ORA-02292");
+ok("DROP TABLE zu PURGE");
+ok("DROP TABLE zt PURGE");
+ok("CREATE TABLE zt (a NUMBER, n NUMBER(5,1) AS (a * 1))");
+ok("INSERT INTO zt (a) VALUES (1.25)");
+rows("SELECT * FROM zt", [[1.25, 1.3]]);
+ok("ALTER TABLE zt ADD e NUMBER AS (a + 1) NOT NULL");
+refused("INSERT INTO zt (a) VALUES (NULL)", "ORA-01400");
+rows("SELECT column_name, nullable FROM user_tab_columns WHERE table_name = 'ZT' ORDER BY column_id",
+  [["A", "Y"], ["N", "Y"], ["E", "N"]]);
+ok("DROP TABLE zt PURGE");
 session.close();
 
 console.log(`${fail ? "\x1b[31m" : "\x1b[32m"}${pass}/${pass + fail} OK\x1b[0m - colonnes virtuelles dans la session`);
