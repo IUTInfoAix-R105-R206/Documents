@@ -44,10 +44,23 @@ for (const [select, want] of [
   ["+c1 AS c FROM ev", "N"], ["+c7 AS c FROM ev", "N"], ["+c8 AS c FROM ev", "Y"], ["+c10 AS c FROM ev", "N"],   // vue d'une vue
   ["+b.k AS c FROM ek a LEFT JOIN ek b ON a.k = b.k", "Y"], ["+a.k AS c FROM ek a LEFT JOIN ek b ON a.k = b.k", "N"],
   ["+k AS c FROM ek UNION SELECT k FROM ek", "Y"], ["+k AS c FROM ek GROUP BY +k", "N"], ["DISTINCT +k AS c FROM ek", "N"],
+  ["+k AS c FROM ek GROUP BY ROLLUP(+k)", "Y"], ["+k AS c FROM ek GROUP BY CUBE(k, q)", "Y"], ["+k AS c FROM ek GROUP BY GROUPING SETS ((k), ())", "Y"],
 ]) {
   run(`CREATE OR REPLACE VIEW ew AS SELECT ${select}`);
   check(`vue, ${select}`, nullable("EW")?.[1], want);
 }
+
+// * sur une vue d'expressions : recopié, sans lecture d'une colonne nommée.
+ok("CREATE VIEW e1 AS SELECT 1 x, 'a' y, SYSDATE z FROM dual");
+for (const [i, select] of ["* FROM e1", "e1.* FROM e1", "e1.*, ek.k FROM ek, e1"].entries()) {
+  ok(`CREATE VIEW f${i} AS SELECT ${select}`);
+  check(select, run(`SELECT data_type, nullable FROM user_tab_columns WHERE table_name = 'F${i}' ORDER BY column_id`).slice(0, 3), [["NUMBER", "Y"], ["CHAR", "Y"], ["DATE", "Y"]]);
+}
+
+// Colonne d'une vue toujours NULL : +c n'en fait pas une colonne ordinaire.
+ok("CREATE VIEW n1 AS SELECT NULL + 1 c FROM ek");
+ok("CREATE VIEW n2 AS SELECT +c d FROM n1");
+refused("CREATE TABLE n3 AS SELECT d FROM n2", "ORA-01723");
 
 // TIMESTAMP(n).
 const types = (name) => run(`DESCRIBE ${name}`).map((row) => row[2]);
@@ -63,6 +76,10 @@ ok(`CREATE VIEW v1 AS SELECT ${T} a, n FROM ek`);
 check("vue", types("v1"), ["TIMESTAMP(9)", "NUMBER"]);
 ok("CREATE TABLE t2 AS SELECT a, CAST(d AS TIMESTAMP) b, CAST(d AS TIMESTAMP(3)) c FROM t1, ek");
 check("recopie et CAST", types("t2"), ["TIMESTAMP(9)", "TIMESTAMP(6)", "TIMESTAMP(3)"]);
+for (const [union, want] of [["b x FROM t3 UNION SELECT a", 6], ["a x FROM t3 UNION ALL SELECT b", 6], ["d x FROM t3 UNION ALL SELECT b", 3]]) {
+  run(`CREATE OR REPLACE VIEW vu AS SELECT ${union} FROM t3`);
+  check(`vue, ${union}`, types("vu"), [`TIMESTAMP(${want})`]);   // la plus grande précision
+}
 ok("INSERT INTO t1 (a) VALUES (DATE '2026-02-02')");
 refused("ALTER TABLE t1 MODIFY a TIMESTAMP", "ORA-30082");
 ok("ALTER TABLE t2 MODIFY b TIMESTAMP(9)");
