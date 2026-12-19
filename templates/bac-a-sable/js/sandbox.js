@@ -2,7 +2,7 @@
 // réglée par sandbox.json. L'exécution se fait à part (remote.js) sur une base dont workspace.js garde l'état.
 
 import { connect } from "./remote.js";
-import { el, debounce, renderTable, renderSteps, storage, button, zoomButtons, barTitle } from "./ui.js";
+import { el, debounce, renderTable, renderSteps, storage, button, zoomButtons, barTitle, reloadNotice } from "./ui.js";
 import { createEditor } from "./editor.js";
 import { downloadText } from "./store.js";
 
@@ -186,7 +186,7 @@ async function main() {
     const spawn = () => new Worker("js/worker.js", { name: "serve.js" });
     build(root, config, await connect(spawn, { mode: config.mode, dataScript }));
   } catch (e) {
-    root.replaceChildren(el("p", { class: "engine-status fatal", text: `Échec du chargement : ${e.message || e} (la page doit être servie en http(s)).` }));
+    root.replaceChildren(reloadNotice(`La base n'a pas pu être chargée : ${e.message || e}.`));
   }
 }
 

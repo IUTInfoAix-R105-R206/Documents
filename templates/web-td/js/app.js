@@ -6,7 +6,7 @@ import { natureOf } from "./nature.js";
 import { makeStore, buildExport, parseExport, downloadText, exportFilename } from "./store.js";
 import { createEditor } from "./editor.js";
 import { queryFeedback, sessionFeedback, errorFeedback, renderFeedback, feedbackText, resultText, stepsText } from "./feedback.js";
-import { el, debounce, renderTable, renderSteps, zoomButtons, barTitle, statementNode } from "./ui.js";
+import { el, debounce, renderTable, renderSteps, zoomButtons, barTitle, statementNode, reloadNotice } from "./ui.js";
 
 let questions = null;
 let store = null;
@@ -479,7 +479,7 @@ async function main() {
   try {
     questions = await fetch("questions.json").then((r) => r.json());
   } catch {
-    root.appendChild(el("p", { class: "fatal", text: "Impossible de charger questions.json." }));
+    root.replaceChildren(reloadNotice("Les questions ne sont pas arrivées."));
     return;
   }
   mode = questions.mode || "sql";
@@ -516,7 +516,7 @@ async function main() {
   page.appendChild(main);
 
   let failure = null;
-  const status = el("p", { class: "engine-status", text: "Chargement de SQLite (WASM)…" });
+  const status = el("div", { class: "engine-status", text: "Chargement de SQLite (WASM)…" });
   page.appendChild(status);
   try {
     await initEngine({ ...questions.database, mode });
@@ -526,8 +526,7 @@ async function main() {
   } catch (e) {
     failure = e;
     status.className = "engine-status fatal";
-    status.textContent = "Échec du chargement de SQLite : " + (e.message || e)
-      + " (la page doit être servie en http(s), pas ouverte via file://).";
+    status.replaceChildren(reloadNotice(`La base n'a pas pu être chargée : ${e.message || e}.`));
   }
   // Progression affichée une fois les réponses enregistrées réévaluées, puis à chaque verdict.
   updateProgress();

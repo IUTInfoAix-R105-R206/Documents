@@ -17,6 +17,7 @@
 //    rechargement ;
 //  - TD7, base lente à charger : une exécution demandée trop tôt part dès que la base est prête ;
 //    base qui ne se charge pas : la carte le dit ; verdict et résultats annoncés aux lecteurs d'écran ;
+//  - module, questions ou exécutant non reçus (réseau coupé) : message et bouton pour recharger ;
 //  - TD1 (algèbre) : Tab et Ctrl+Espace insèrent le séparateur, Ctrl+Z l'annule ;
 //  - bac à sable R1.05 : ouvrir un fichier s'annule (Ctrl+Z) et se rétablit (Ctrl+Maj+Z),
 //    fichier vide, fichier fini en plein mot (la liste ne s'ouvre pas).
@@ -272,6 +273,24 @@ async function open(site, probe) {
   await page.close();
   held = null;
   check("chargement : aucune erreur JavaScript", errors, []);
+}
+
+// ── Fichier non reçu au chargement (réseau coupé ou changé) : jamais de page vide ─
+{
+  for (const [site, suffix] of [[sites.sql, "js/ui.js"], [sites.sql, "js/app.js"], [sites.sql, "questions.json"], [sites.sql, "js/serve-td.js"],
+    [sites.sandbox, "js/ui.js"], [sites.sandbox, "sandbox.json"], [sites.sandbox, "js/serve.js"]]) {
+    const page = await browser.newPage();
+    held = { suffix };
+    await page.goto(`${base}/${site}/`);
+    const notice = page.locator("[role=alert]", { hasText: "Vérifiez votre connexion, puis rechargez la page." });
+    await notice.waitFor({ timeout: 15000 }).catch(() => {});
+    check(`${site}, ${suffix} non reçu : la page le dit`, await notice.count(), 1);
+    held = null;
+    if (await notice.count()) await notice.getByRole("button", { name: "Recharger la page" }).click();
+    await page.locator("textarea.q-input:visible").first().waitFor({ timeout: 15000 }).catch(() => {});
+    check(`${site}, ${suffix} non reçu : le bouton recharge`, [await page.locator("textarea.q-input:visible").count() > 0, await page.locator("[role=alert]").count()], [true, 0]);
+    await page.close();
+  }
 }
 
 // ── TD1 (algèbre) ────────────────────────────────────────────────────────────
