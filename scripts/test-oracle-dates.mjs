@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");

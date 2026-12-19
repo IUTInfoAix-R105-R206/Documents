@@ -59,7 +59,7 @@ sa place quand elle compte (« avant les quantificateurs : … »). Les lire, c'
 | `oracle-text.js` | fonctions de texte, `REGEXP_LIKE` | idem |
 | `oracle-install.js` | fonctions `ORA_…` et `DUAL` posées sur une base | idem |
 | `oracle-checks.js` | liste des contrôles stricts | `Checker` |
-| `oracle-hierarchy.js`, `oracle-scalar.js`, `oracle-headers.js` | `CONNECT BY`, sous-requêtes scalaires, en-têtes | sections du même nom |
+| `oracle-hierarchy.js`, `oracle-nested.js`, `oracle-members.js`, `oracle-scalar.js`, `oracle-headers.js` | `CONNECT BY`, agrégats imbriqués, requêtes entre parenthèses, sous-requêtes scalaires, en-têtes | sections du même nom |
 | `oracle-translate.js` | liste des étapes de traduction | reste d'`oracle-compat.js`, qui disparaît |
 | `result-types.js` | type d'une expression selon Oracle | `columnType` |
 | `session/…` | catalogue, transactions, LMD, LDD, vues, dictionnaire | `Session` |

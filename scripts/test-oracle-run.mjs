@@ -21,7 +21,7 @@ import { dirname, join } from "node:path";
 import * as engine from "../templates/web-td/js/engine.js";
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
 import { Session } from "../templates/web-td/js/oracle-session.js";
-import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { hourOnly } from "../templates/web-td/js/oracle-calendar.js";
 import { hashResult } from "../templates/web-td/js/canon.js";

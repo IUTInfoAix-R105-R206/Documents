@@ -1,5 +1,5 @@
 // test-oracle-compat.mjs - teste la couche de compatibilité Oracle des pages
-// (templates/web-td/js/oracle-compat.js) :
+// (templates/web-td/js/oracle-translate.js) :
 //   1. traduction SQL des cas construits égale à celle de scripts/oracle-compat-expected.json ;
 //   2. traduction idempotente, sur ces cas ET sur toutes les variantes de tous les corrigés
 //      (docs/r*/td*/*-correction.sql) ;
@@ -12,7 +12,9 @@
 //   node scripts/test-oracle-compat.mjs --update
 // puis relire la différence de scripts/oracle-compat-expected.json.
 //   node scripts/test-oracle-compat.mjs
-import { translateOracle, checkOracle, oracleHeaders } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
+import { checkOracle } from "../templates/web-td/js/oracle-checks.js";
+import { oracleHeaders } from "../templates/web-td/js/oracle-headers.js";
 import { ORACLE_FUNCTIONS } from "../templates/web-td/js/oracle-install.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";

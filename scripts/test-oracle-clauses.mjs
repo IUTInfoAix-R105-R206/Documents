@@ -4,7 +4,7 @@
 // Oracle 23ai sur la table WT ci-dessous ; de bout en bout sous Oracle : sonde « ordre des clauses ».
 //   node scripts/test-oracle-clauses.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

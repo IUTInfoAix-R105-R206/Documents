@@ -106,7 +106,7 @@ const QUERIES = [
 ];
 
 // Sous-requêtes scalaires en erreur : la traduction les enveloppe dans un CTE interne
-// ([ora-01427 #N], oracle-compat.js) ; l'explication doit être celle de la requête écrite.
+// ([ora-01427 #N], oracle-scalar.js) ; l'explication doit être celle de la requête écrite.
 const SCALAR = [
   ["sous-requête scalaire : colonne inconnue", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT numPilx FROM Vol)"],
   ["sous-requête scalaire : colonne qualifiée inconnue", "SELECT nomPil FROM Pilote WHERE numPil = (SELECT V.numPilx FROM Vol V)"],
@@ -237,7 +237,8 @@ const leaks = Object.entries(results).filter(([, r]) => INTERNAL.test(r.error ??
 for (const [key, r] of leaks) console.log(`✗ ${key} : nom interne dans le message\n    ${r.error}`);
 
 // Sous-requête scalaire : même explication que la requête exécutée sans l'enveloppe ORA-01427.
-const { translateOracle, scalarHeader } = await import(join(JS, "oracle-compat.js"));
+const { translateOracle } = await import(join(JS, "oracle-translate.js"));
+const { scalarHeader } = await import(join(JS, "oracle-scalar.js"));
 const { setupOracle } = await import(join(JS, "oracle-install.js"));
 const { explainError, schemaOf } = await import(join(JS, "error-explain.js"));
 const bare = new SQL.Database();

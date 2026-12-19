@@ -5,7 +5,7 @@
 // Oracle 23ai sur les tables ci-dessous ; de bout en bout sous Oracle : sonde « Noms de colonnes ».
 //   node scripts/test-oracle-names.mjs
 import { runOracle } from "../templates/web-td/js/oracle-run.js";
-import { translateOracle } from "../templates/web-td/js/oracle-compat.js";
+import { translateOracle } from "../templates/web-td/js/oracle-translate.js";
 import { setupOracle } from "../templates/web-td/js/oracle-install.js";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
