@@ -49,6 +49,8 @@ Q5
 d'autres termes, pouvez-vous écrire les requêtes permettant de retrouver tout ce qui est nécessaire au
 fonctionnement de l'application ?
 
+<!-- -->
+
 Q6
 : Afin de cibler les clients susceptibles d'être intéressés par des campagnes promotionnelles, on
 souhaite, avant d'éliminer les anciennes commandes, calculer le montant des achats de chaque client
@@ -120,7 +122,7 @@ enregistrer les participations des adhérents aux courses et les résultats obte
 fait, on voudrait pouvoir éditer le palmarès de l'association ou des palmarès individuels reprenant tout
 l'historique ou bien les résultats annuels. Ils pourraient se présenter comme suit :
 
-\begin{table}[ht]
+\begin{table}[H]
 \centering
 \caption*{Palmarès de l'association}
 \begin{tabular}{llllll}
@@ -135,7 +137,7 @@ Balcons de Cézanne & 2005 & Dumont & 0h 31' 23'' & 12 & 320 \\
 \end{tabular}
 \end{table}
 
-\begin{table}[ht]
+\begin{table}[H]
 \centering
 \caption*{Palmarès individuel (historique)}
 \begin{tabular}{lllll}
@@ -234,11 +236,10 @@ Nombre de participants attendus : \hfill Nom de la salle attribuée :\\
 \end{minipage}}
 \end{center}
 
-Liste des salles :
-
-\begin{table}[ht]
+\begin{table}[H]
 \centering
 \shorthandoff{:}
+\caption*{Liste des salles}
 \begin{tabular}{lrrrr}
 \toprule
  & & \multicolumn{3}{c}{Taux} \\
@@ -266,6 +267,8 @@ Q19
 
 Q20
 : Dérivez du schéma conceptuel le schéma relationnel.
+
+<!-- -->
 
 Q21
 : Modifiez le schéma conceptuel en tenant compte des hypothèses suivantes :
