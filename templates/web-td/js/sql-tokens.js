@@ -223,7 +223,10 @@ export class SqlTokens {
   // ou null), sign, fields (textes des nombres, null si le texte ne s'accorde pas aux unités) }, ou null.
   intervalFields(k, j) {
     const unit = (m) => (m < j ? INTERVAL_UNITS.findIndex(({ name }) => this.isWord(m, name)) : -1);
-    const precision = (m) => (this.isOp(m, "(") && this.t[m + 1]?.kind === "num" && this.isOp(m + 2, ")") ? m + 3 : m);
+    const number = (m) => this.t[m]?.kind === "num";
+    // (p), ou (p, s) pour des secondes.
+    const precision = (m) => (!this.isOp(m, "(") || !number(m + 1) ? m : this.isOp(m + 2, ")") ? m + 3
+      : this.isWord(m - 1, "SECOND") && this.isOp(m + 2, ",") && number(m + 3) && this.isOp(m + 4, ")") ? m + 5 : m);
     const first = unit(k + 2);
     if (first < 0) return null;
     let nxt = precision(k + 3), last = first;
@@ -234,7 +237,10 @@ export class SqlTokens {
     }
     if (last < first || (first < 2) !== (last < 2)) return null;
     const raw = this.textOf(k + 1).trim();
-    const fields = raw.replace(/^[+-]/, "").split(first < 2 ? "-" : /[\s:]+/);
+    // « a-m », ou « j h:m:s » : une espace après les jours, des deux-points ensuite.
+    const body = raw.replace(/^[+-]\s*/, "");
+    const [, days, hours] = (first === 2 && last > 2 && /^(\S+)\s+(.*)$/.exec(body)) || [];
+    const fields = first < 2 ? body.split("-") : first > 2 ? body.split(":") : hours ? [days, ...hours.split(":")] : [body];
     const valid = fields.length === last - first + 1 && fields.every((x) => /^\d+(\.\d+)?$/.test(x));
     return { nxt, first, last, precision: digits, sign: raw.startsWith("-") ? -1 : 1, fields: valid ? fields : null };
   }

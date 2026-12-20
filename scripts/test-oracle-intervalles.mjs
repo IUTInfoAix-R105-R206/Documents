@@ -61,6 +61,11 @@ for (const [literal, expected] of [
   // Décimales hors des secondes, texte illisible, précision hors de 0 à 9.
   ["'1.5' DAY", INVALID], ["'1.5' HOUR", INVALID], ["'1.5' MINUTE", INVALID], ["'1.5' MONTH", INVALID], ["'1.5' YEAR", INVALID],
   ["'x' DAY", INVALID], ["'' DAY", INVALID], ["'1 2' DAY", INVALID], ["'1' DAY(2) TO SECOND", INVALID],
+  // Signe détaché, séparateurs des champs (espace après les jours, deux-points ensuite), SECOND(p, s).
+  ["'- 5' YEAR", "2019-01-10"], ["'+ 5' DAY", "2024-01-15"], ["'-1 12:30' DAY TO MINUTE", "2024-01-08 11:30:00"],
+  ["'1  2' DAY TO HOUR", "2024-01-11 02:00:00"], ["'1 2' HOUR TO MINUTE", INVALID], ["'1 2' MINUTE TO SECOND", INVALID],
+  ["'1:59' DAY TO HOUR", INVALID], ["'100:1' DAY TO HOUR", INVALID], ["'1 100' MINUTE TO SECOND", INVALID],
+  ["'30' SECOND(2, 1)", "2024-01-10 00:00:30"], ["'1 2:3:4' DAY(2) TO SECOND(1)", "2024-01-11 02:03:04"],
   ["'1' DAY(10)", "ORA-30088: datetime/interval precision is out of range"], ["'1' MONTH(10)", "ORA-30088"],
 ]) check(`SELECT d + INTERVAL ${literal} FROM f WHERE k = 1`, expected);
 
