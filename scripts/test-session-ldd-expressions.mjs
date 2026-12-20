@@ -86,6 +86,10 @@ const STEPS = [
   ["CREATE TABLE v5 (n NUMBER, e NUMBER AS (n + INTERVAL '1' DAY))", RANGE], ["CREATE TABLE v5 (n NUMBER CHECK (n + INTERVAL '1' DAY > 2))", RANGE],
   ["CREATE VIEW w5 AS SELECT n + INTERVAL '1' DAY AS x FROM t1", RANGE], ["UPDATE t1 SET d = n + INTERVAL '1' DAY", RANGE], ["DELETE FROM t1 WHERE n + INTERVAL '1' DAY > 2", RANGE],
   ["CREATE TABLE v5 (n NUMBER, d DATE, e DATE AS (d + n + INTERVAL '1' DAY), CHECK (d + n + INTERVAL '1' DAY > d))", null],
+  // Différence de deux horodatages : un intervalle, même multiplié ou divisé ; de deux dates : un nombre.
+  ["CREATE TABLE tz (n NUMBER, a TIMESTAMP, b TIMESTAMP, d DATE)", null], ["SELECT COUNT(*) FROM tz WHERE (b - a) * 2 + INTERVAL '1' DAY > INTERVAL '1' DAY", null],
+  ["SELECT COUNT(*) FROM tz WHERE INTERVAL '1' DAY + n * (b - a) > INTERVAL '1' DAY", null], ["SELECT COUNT(*) FROM tz WHERE (b - a) * 2 / n - INTERVAL '1' DAY > INTERVAL '1' DAY", null],
+  ["SELECT COUNT(*) FROM tz WHERE (d - d) * 2 + INTERVAL '1' DAY > INTERVAL '1' DAY", RANGE],
   // CHECK.
   ["CREATE TABLE k1 (n NUMBER CHECK (n > - -1))", SIGN], ["ALTER TABLE t1 ADD CHECK (n > - -1)", SIGN],
   ["CREATE TABLE k1 (n NUMBER CHECK (n > -1), m NUMBER, CHECK (m - -1 > 0))", null],

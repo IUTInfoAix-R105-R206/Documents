@@ -159,6 +159,9 @@ const CASES = [
   ...["n + INTERVAL '1' DAY", "n - INTERVAL '1' MONTH", "INTERVAL '1' DAY + n", "px.n + INTERVAL '1' DAY", "(n) + INTERVAL '1' DAY", "n * 2 + INTERVAL '1' DAY",
     "ABS(n) + INTERVAL '1' DAY", "n + (INTERVAL '1' DAY)", "n + NUMTODSINTERVAL(1, 'DAY')", "n + INTERVAL '1' DAY * 2", "v + INTERVAL '1' DAY", "'a' + INTERVAL '1' DAY",
     "d - d + INTERVAL '1' DAY", "NULL + INTERVAL '1' DAY", "MAX(n) + INTERVAL '1' DAY", "NVL(n, 0) + INTERVAL '1' DAY"].map((e) => [`SELECT ${e} FROM px`, RANGE]),
+  // Cadre d'une fenêtre borné par un intervalle : valide sous Oracle, non simulé.
+  ...["BETWEEN INTERVAL '1' DAY PRECEDING AND CURRENT ROW", "INTERVAL '1' MONTH PRECEDING", "BETWEEN CURRENT ROW AND INTERVAL '2 03:00' DAY TO MINUTE FOLLOWING"]
+    .map((c) => [`SELECT COUNT(*) OVER (ORDER BY d RANGE ${c}) FROM px`, "non simulé"]),
   ["SELECT x + INTERVAL '1' DAY FROM (SELECT n + 1 AS x FROM px)", RANGE], ["SELECT n FROM px ORDER BY n + INTERVAL '1' DAY", RANGE], [W("n + INTERVAL '1' DAY > 2"), RANGE],
   ["UPDATE px SET d = n + INTERVAL '1' DAY", RANGE], ["SELECT n + INTERVAL '1' DAY + zz FROM px", "ORA-00904"], ["SELECT zz + INTERVAL '1' DAY FROM px", "ORA-00904"],
   ...[["d + n + INTERVAL '1' DAY", "12"], ["n + d + INTERVAL '1' DAY", "12"], ["d + INTERVAL '1' DAY + n", "12"], ["d + n * INTERVAL '1' DAY", "11"],

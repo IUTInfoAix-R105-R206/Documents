@@ -267,14 +267,21 @@ function isInterval(node) {
   return ["ORA_ADD", "ORA_SUB"].includes(name) && args.every(isInterval);
 }
 
+// Produit ou quotient d'une valeur de type inconnu : (t2 - t1) * 2, un intervalle si t1 et t2 sont des TIMESTAMP.
+function maybeInterval(node, typeOf) {
+  const { name, args } = node.kind === "cast" ? node.operand : node;
+  return ["ORA_MUL", "ORA_DIV"].includes(name) && args.some((x) => (x.kind !== "null" && typeOf(x) === null) || maybeInterval(x, typeOf));
+}
+
 // n + INTERVAL '1' DAY : un intervalle ne s'ajoute qu'à une date ou à un autre intervalle.
 function numberAndInterval(r, { close, kindOf }) {
+  const typeOf = (node) => kindOf(node.start - node.parentheses, node.end + node.parentheses);
   for (let k = 0; k < r.t.length; k++) {
     if (!r.isWord(k, "ORA_ADD", "ORA_SUB") || !r.isOp(k + 1, "(") || close(k + 1) < 0) continue;
     const { args } = readExpression(r, k, close(k + 1) + 1);
     if (args?.length !== 2 || args.filter(isInterval).length !== 1) continue;
     const other = args.find((node) => !isInterval(node));
-    if (other.kind === "null" || ["NUMBER", "CHAR"].includes(kindOf(other.start - other.parentheses, other.end + other.parentheses))) {
+    if (other.kind === "null" || (["NUMBER", "CHAR"].includes(typeOf(other)) && !maybeInterval(other, typeOf))) {
       return "ORA-30081: invalid data type for datetime/interval arithmetic - un intervalle s'ajoute à une date ou à un autre intervalle, " +
         "pas à un nombre ni à un texte : écrivez date + INTERVAL '2' DAY, ou date + 2.";
     }

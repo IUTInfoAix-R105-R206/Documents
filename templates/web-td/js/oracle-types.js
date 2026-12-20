@@ -1571,6 +1571,10 @@ function intervalChecks(r, schema) {
     if (!r.isWord(k, "INTERVAL") || t[k + 1]?.kind !== "str") continue;
     const end = r.interval(k, t.length)?.nxt;
     if (end === undefined) continue;
+    if (r.isWord(end, "PRECEDING", "FOLLOWING")) {
+      return "non simulé : une fenêtre bornée par un intervalle (RANGE INTERVAL '1' DAY PRECEDING). Comptez les lignes voisines avec une " +
+        "sous-requête corrélée ou une jointure de la table avec elle-même.";
+    }
     const operator = (m) => t[m]?.kind === "op" && COMPARE.includes(t[m].text);
     // Nombre littéral à gauche (1 + INTERVAL '1' DAY), s'il n'est pas lui-même la suite d'un calcul (d + 1 + INTERVAL…).
     const added = r.isOp(k - 1, "+", "-") && t[k - 2]?.kind === "num" && !r.isOp(k - 3, "+", "-", "*", "/") && !r.isOp(end, "*", "/");
