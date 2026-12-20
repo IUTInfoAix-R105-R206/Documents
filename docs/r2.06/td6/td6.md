@@ -12,19 +12,10 @@ website: "www.mickael-martin-nevot.com"
 
 # Rappel : Prise en main d'un éditeur Oracle
 
-Utilisez une des deux solutions ci-dessous.
+Vous pouvez mettre en place une solution d'hébergement en ligne d'un SGBD Oracle, Oracle Cloud Free Tier :
+[https://www.oracle.com/cloud/free/](https://www.oracle.com/cloud/free/).
 
-## Oracle Live SQL
-
-Vous pouvez utiliser directement, sans installation ou configuration, l'interpréteur en ligne :
-[https://livesql.oracle.com](https://livesql.oracle.com).
-
-## Oracle Cloud Free Tier
-
-Mettez en place une solution d'hébergement en ligne d'un SGBD Oracle. Vous pouvez pour cela
-consulter le document `Vade-Mecum mise en place d'un hébergement Oracle Cloud Free Tier`.
-
-Ajouter ensuite une base de données nommée `zenetude-bd`.
+Ajoutez-y ensuite une base de données nommée `zenetude-bd`.
 
 # Rappel : Généralités
 
