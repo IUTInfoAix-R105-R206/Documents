@@ -23,29 +23,33 @@ trap 'rm -rf "$index"' EXIT
 GIT_INDEX_FILE="$index/site" git --git-dir="$GIT_DIR" --work-tree="$SITE" -C "$SITE" add -f -A .
 tree=$(GIT_INDEX_FILE="$index/site" git write-tree)
 
-for ((try = 1; try <= TRIES; try++)); do
-  git fetch -q --depth=1 origin gh-pages
-  parent=$(git rev-parse FETCH_HEAD)
+# Dépose l'arbre sur la version actuelle de gh-pages ; échoue si Git refuse la lecture ou l'envoi.
+deposit() {
+  local parent new commit
+  git fetch -q --depth=1 origin gh-pages || return 1
+  parent=$(git rev-parse FETCH_HEAD) || return 1
   rm -f "$index/pages"
-  GIT_INDEX_FILE="$index/pages" git read-tree "$parent"
+  GIT_INDEX_FILE="$index/pages" git read-tree "$parent" || return 1
   # Chaque fichier déposé prend sa place dans l'arbre de la branche.
   git ls-tree -r -z "$tree" | while IFS=$'\t' read -r -d '' meta path; do
     printf '%s\t%s\0' "$meta" "${DEST:+$DEST/}$path"
-  done | GIT_INDEX_FILE="$index/pages" git update-index -z --index-info
-  new=$(GIT_INDEX_FILE="$index/pages" git write-tree)
+  done | GIT_INDEX_FILE="$index/pages" git update-index -z --index-info || return 1
+  new=$(GIT_INDEX_FILE="$index/pages" git write-tree) || return 1
   if [ "$new" = "$(git rev-parse "$parent^{tree}")" ]; then
     echo "gh-pages est déjà à jour."
-    exit 0
+    return 0
   fi
-  commit=$(git commit-tree "$new" -p "$parent" -m "deploy: $source")
-  if git push -q origin "$commit:refs/heads/gh-pages"; then
-    echo "Déposé sur gh-pages : $commit"
-    exit 0
-  fi
+  commit=$(git commit-tree "$new" -p "$parent" -m "deploy: $source") || return 1
+  git push -q origin "$commit:refs/heads/gh-pages" || return 1
+  echo "Déposé sur gh-pages : $commit"
+}
+
+for ((try = 1; try <= TRIES; try++)); do
+  if deposit; then exit 0; fi
   if ((try < TRIES)); then
-    echo "gh-pages a changé pendant l'envoi : nouvel essai ($((try + 1))/$TRIES)."
+    echo "Dépôt refusé (voir l'erreur de Git ci-dessus) : nouvel essai ($((try + 1))/$TRIES)."
     sleep "${DEPLOY_WAIT:-$((RANDOM % 5 + try))}"
   fi
 done
-echo "::error::Dépôt sur gh-pages refusé $TRIES fois."
+echo "::error::Dépôt sur gh-pages en échec après $TRIES essais."
 exit 1

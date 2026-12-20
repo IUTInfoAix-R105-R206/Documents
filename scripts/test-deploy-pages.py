@@ -6,6 +6,7 @@ refusé par Git, puis rejoué sur la nouvelle version de la branche).
   python3 scripts/test-deploy-pages.py
 """
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -34,8 +35,8 @@ def write(root, files):
         path.write_text(text)
 
 
-def deploy(clone, *args):
-    return subprocess.run(["bash", str(SCRIPT), *args], cwd=clone, env=ENV, capture_output=True, text=True)
+def deploy(clone, *args, path=ENV["PATH"]):
+    return subprocess.run(["bash", str(SCRIPT), *args], cwd=clone, env={**ENV, "PATH": path}, capture_output=True, text=True)
 
 
 def published(remote):
@@ -97,6 +98,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("un refus rejoué", r.stdout.count("nouvel essai"), 1)
     want |= {"index.html": "plus récent", "autre.html": "autre"}
     check("les deux dépôts sont là", published(remote), want)
+
+    # Lecture de la branche en échec une fois (réseau) : rejouée.
+    fake = tmp / "bin"
+    write(fake, {"git": f"#!/bin/sh\ncase \" $* \" in *' fetch '*) [ -e '{tmp}/lu' ] || {{ touch '{tmp}/lu'; exit 128; }};; esac\n"
+                        f"exec {shutil.which('git')} \"$@\"\n"})
+    (fake / "git").chmod(0o755)
+    write(clone, {"site/index.html": "après une panne"})
+    r = deploy(clone, "site", path=f"{fake}:{ENV['PATH']}")
+    check("lecture rejouée", (r.returncode, r.stdout.count("nouvel essai")), (0, 1))
+    check("contenu après la panne", published(remote)["index.html"], "après une panne")
 
     # Refus permanent : échec signalé.
     hook.write_text("#!/bin/sh\nexit 1\n")
