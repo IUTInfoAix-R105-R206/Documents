@@ -67,6 +67,24 @@ const CASES = [
   ["SELECT n FROM px WHERE n = 1 ORDER BY d IS TRUE", "ORA-61803: argument of IS TRUE"],
   ["SELECT COUNT(*) FROM px WHERE n = 1 GROUP BY d IS TRUE", "ORA-61803: argument of IS TRUE"],
   ["SELECT d IS TRUE FROM px", "ORA-61803: argument of IS TRUE"], ["SELECT CASE WHEN d IS TRUE THEN 1 END FROM px", "ORA-61803: argument of IS TRUE"],
+  // x BETWEEN a AND b IS TRUE : x >= a, et x lu comme un booléen comparé à (b IS TRUE) (issue #198).
+  [W("n BETWEEN 1 AND 1 IS TRUE"), col(1, 2)], [W("n BETWEEN 2 AND 1 IS TRUE"), col(2)], [W("n BETWEEN 5 AND 6 IS TRUE"), []],
+  [W("n BETWEEN 1 AND 1 IS FALSE"), []], [W("n BETWEEN 1 AND 0 IS FALSE"), col(1, 2)], [W("n BETWEEN 1 AND 1 IS NOT TRUE"), []],
+  [W("n BETWEEN 1 AND 1 IS NOT FALSE"), col(1, 2)], [W("n BETWEEN 1 AND p IS TRUE"), col(2)], [W("n BETWEEN 1 AND n - 1 IS TRUE"), col(2)],
+  [W("n BETWEEN 1 AND NULL IS TRUE"), []], [W("n NOT BETWEEN 1 AND 1 IS TRUE"), []], [W("n NOT BETWEEN 1 AND 0 IS TRUE"), col(1, 2)],
+  [W("NOT n BETWEEN 1 AND 1 IS TRUE"), []], [W("n - 2 BETWEEN -5 AND 2 IS FALSE"), col(2)], [W("n - 2 BETWEEN -5 AND 1 + 1 IS TRUE"), col(1, 2)],
+  [W("NOT (p - 3 BETWEEN -5 AND 2 IS FALSE)"), []], [W("n - 2 BETWEEN -5 AND -1 IS FALSE"), col(2)],
+  [W("n BETWEEN 1 AND 1 IS TRUE IS TRUE"), col(1, 2)], [W("n BETWEEN 1 AND 1 IS TRUE AND n = 2"), col(2)], [W("n = 1 AND n BETWEEN 1 AND 2 IS TRUE"), col(1)],
+  [W("n BETWEEN 1 AND 1 IS NOT NULL"), col(1, 2)], [W("n - 2 BETWEEN -5 AND n IS NULL"), col(2)],
+  [W("(n BETWEEN 1 AND 1) IS TRUE"), col(1)], [W("(n BETWEEN 1 AND 1) IS FALSE"), col(2)],
+  ["SELECT n, n BETWEEN 1 AND 1 IS TRUE FROM px ORDER BY n", [[1, "TRUE"], [2, "TRUE"]]],
+  ["SELECT CASE WHEN n BETWEEN 1 AND 1 IS TRUE THEN 'o' ELSE 'n' END FROM px", col("o", "o")],
+  ["SELECT n FROM px GROUP BY n HAVING n BETWEEN 1 AND 1 IS TRUE ORDER BY n", col(1, 2)],
+  ...["v BETWEEN 'A' AND 'M' IS TRUE", "v BETWEEN 'A' AND 'true' IS TRUE", "v BETWEEN 'A' AND v IS TRUE"].map((c) => [W(c), BOOL]),
+  [W("TRIM('yes') BETWEEN 'a' AND 'yes' IS TRUE"), col(1, 2)], [W("TRIM('no') BETWEEN 'o' AND 'no' IS FALSE"), []],
+  [W("d BETWEEN d AND d IS TRUE"), "ORA-61803: argument of IS TRUE"], [W("d BETWEEN d AND d IS FALSE"), "ORA-61803: argument of IS FALSE"],
+  [W("d BETWEEN d AND DATE '2026-02-01' IS TRUE"), "ORA-61803"], [W("d BETWEEN d AND d IS NOT TRUE"), "ORA-61803: argument of IS NOT TRUE"],
+  [W("d BETWEEN d AND d IS NULL"), TYPE], [W("d BETWEEN d AND SYSDATE IS NOT NULL"), TYPE], [W("d BETWEEN d AND 1 IS TRUE"), TYPE],
   // IS, ISNULL, NOT NULL.
   [W("v IS ''"), IS("")],
   [W("v IS NOT 'LYON'"), IS("LYON")],
@@ -121,6 +139,25 @@ const CASES = [
   ["SELECT 1 + NUMTODSINTERVAL(1, 'DAY') FROM dual", "ORA-30081"],
   [W("d - DATE '2026-01-01' > NUMTODSINTERVAL(1, 'DAY')"), "non simulé"],
   ["SELECT TO_CHAR(d + NUMTODSINTERVAL(1, 'DAY') * n, 'DD') FROM px ORDER BY n", col("11", "22")],
+  // Signe - devant un intervalle ou une date : refusé, jamais calculé (issue #197).
+  ...["d + -INTERVAL '1' MONTH", "d - -INTERVAL '1' MONTH", "d + (-INTERVAL '1' MONTH)", "d + -(INTERVAL '1' MONTH)", "-INTERVAL '1' MONTH + d",
+    "-INTERVAL '1' YEAR", "d + -INTERVAL '1-2' YEAR TO MONTH", "d + -INTERVAL '1' MONTH * 2", "d + -NUMTOYMINTERVAL(1, 'MONTH')"]
+    .map((e) => [`SELECT ${e} FROM px`, "ORA-00932: expression is of data type INTERVAL YEAR TO MONTH, which is incompatible with expected data type NUMBER"]),
+  ...["d + -INTERVAL '1' DAY", "d - -INTERVAL '1' DAY", "-INTERVAL '1' DAY", "d + 2 * -INTERVAL '1' DAY", "d + -INTERVAL '2 03:00:00' DAY TO SECOND", "d + -NUMTODSINTERVAL(1, 'DAY')"]
+    .map((e) => [`SELECT ${e} FROM px`, "ORA-00932: expression is of data type INTERVAL DAY TO SECOND, which is incompatible with expected data type NUMBER"]),
+  [W("d > SYSDATE + -INTERVAL '1' MONTH"), TYPE], [W("-INTERVAL '1' DAY < INTERVAL '1' DAY"), TYPE],
+  ["UPDATE px SET d = d + -INTERVAL '1' MONTH", TYPE], ["INSERT INTO px (d) VALUES (SYSDATE + -INTERVAL '1' DAY)", TYPE],
+  ["SELECT d + +INTERVAL '1' MONTH FROM px WHERE n = 1", col("2026-02-10")], ["SELECT d + +INTERVAL '1' DAY FROM px WHERE n = 1", col("2026-01-11")],
+  ["SELECT d + -1 * INTERVAL '1' MONTH FROM px WHERE n = 1", col("2025-12-10")], ["SELECT d + INTERVAL '-1' DAY FROM px WHERE n = 1", col("2026-01-09")],
+  ["SELECT d - INTERVAL '1' MONTH FROM px WHERE n = 1", col("2025-12-10")], ["SELECT (d) - INTERVAL '1' DAY FROM px WHERE n = 1", col("2026-01-09")],
+  ...["-d", "-(d)", "-SYSDATE", "-(d - 1)", "-d - 1", "-MAX(d)", "-DATE '2026-01-01'", "-ADD_MONTHS(d, 1)", "-px.d", "COALESCE(-d, 1)", "SUM(-d)",
+    "CASE WHEN n = 1 THEN -d END", "d + -d"].map((e) => [`SELECT ${e} FROM px`, TYPE]),
+  ["SELECT n FROM px ORDER BY -d", TYPE], [W("-d < 0"), TYPE], ["SELECT -d, zz FROM px", "ORA-00904"],
+  ["SELECT -(d - d) FROM px", col(0, 0)], ["SELECT -TO_CHAR(d, 'YYYY') FROM px", col(-2026, -2026)], ["SELECT d - d FROM px", col(0, 0)],
+  ["SELECT n FROM px ORDER BY -n", col(2, 1)], ["SELECT +d FROM px WHERE n = 1", col("2026-01-10")],
+  // Deux signes de suite.
+  ...["- -1", "- - n", "1 - - -1", "+ -1", "- +1", "- - d"].map((e) => [`SELECT ${e} FROM px`, MISSING]),
+  ["SELECT 1 - -1, -(-1), 2 * -3 FROM dual", [[2, 1, -6]]],
 ];
 
 let ok = 0, ko = 0;

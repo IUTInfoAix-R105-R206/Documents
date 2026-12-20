@@ -1,14 +1,16 @@
 // session-database.js - accès de la session à SQLite : exécuter un texte SQLite, et y traduire un texte Oracle.
 
 import { collect } from "./execute.js";
+import { SqlReader } from "./query-reading.js";
 import { rewriteArguments } from "./oracle-arguments.js";
 import { deferConversions } from "./oracle-conditions.js";
 import { expandJoinStars } from "./oracle-headers.js";
 import { viewNames } from "./oracle-run.js";
 import { scalarHeader } from "./oracle-scalar.js";
 import { translateOracle } from "./oracle-translate.js";
-import { rewriteMixedOperands, rewriteDateOperands, rewriteBlankPadded, TYPES } from "./oracle-types.js";
+import { rewriteMixedOperands, rewriteDateOperands, rewriteBlankPadded, negatedInterval, TYPES } from "./oracle-types.js";
 import { SessionError, fail } from "./session-errors.js";
+import { quote } from "./session-names.js";
 import { ordinaryStrings } from "./sql-tokens.js";
 
 export class Database {
@@ -64,12 +66,19 @@ export class Database {
     }
   }
 
-  // Condition CHECK d'une table : un texte comparé à un nombre y est converti comme dans une requête.
+  // Condition CHECK d'une table : typée comme une requête (texte comparé à un nombre, texte IS TRUE, -date).
   // Elle n'a pas de FROM : on lui prête celui de sa table, le temps de lire les types.
   translateCheck(cond, table) {
     const schema = { ORA__CHECK: table.cols.map((c) => c.name) };
     schema[TYPES] = { ORA__CHECK: table.cols.map((c) => c.type) };
     const select = "SELECT 1 FROM ORA__CHECK WHERE ";
-    return rewriteMixedOperands(select + this.translate(cond, table), schema).slice(select.length);
+    const mixed = rewriteMixedOperands(select + this.translate(cond, table), schema);
+    const typed = rewriteArguments(mixed, schema);
+    // Constante qui n'est pas un booléen (CHECK ('abc' IS TRUE)) : Oracle crée la table quand même.
+    const refused = negatedInterval(new SqlReader(cond)) ?? (typed.error?.startsWith("ORA-61800") ? null : typed.error);
+    // Colonne inconnue : son erreur passe avant un refus de types.
+    const row = `WITH ORA__CHECK AS (SELECT ${table.cols.map((c) => `NULL AS ${quote(c.name)}`).join(", ")}) `;
+    if (refused && this.prepares(row + mixed)) fail(refused);
+    return (typed.sql ?? mixed).slice(select.length);
   }
 }

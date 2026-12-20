@@ -48,7 +48,7 @@ const FIXTURES = [
   "SELECT x FROM t WHERE n >= ALL (SELECT n - 1 FROM t)",
   "WITH RECURSIVE r (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT n FROM r",
   "SELECT T.\"a\" + 1, [b] - 2, `c` / 3 FROM T",
-  "SELECT - - 1, + 2, 3 - - 4",
+  "SELECT - 1, + 2, 3 - - 4",
   // Fonctions
   "SELECT NVL(prix, 0), NVL2(prix, 'payant', 'gratuit'), DECODE(nbEtoiles, 5, 'LUXE', 4, 'BON', 'STD') FROM t",
   "SELECT DECODE(a, 1, 'un'), DECODE(a, NULL, 'nul', 'non'), DECODE(a, 1), GREATEST(a, b, c), LEAST(x), GREATEST(a)",
