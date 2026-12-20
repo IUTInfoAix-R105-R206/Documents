@@ -12,7 +12,7 @@ const VENDOR = join(ROOT, "templates/web-td/vendor/sqljs");
 const SQL = await createRequire(import.meta.url)(join(VENDOR, "sql-wasm.js"))({ locateFile: (f) => join(VENDOR, f) });
 const { Session } = await import(join(ROOT, "templates/web-td/js/oracle-session.js"));
 
-const TYPE = "ORA-00932", NAME = "ORA-00904", SIGN = "ORA-00936", BOUND = "ORA-01401", COPY = "ORA-54016";
+const TYPE = "ORA-00932", NAME = "ORA-00904", SIGN = "ORA-00936", BOUND = "ORA-01401", COPY = "ORA-54016", RANGE = "ORA-30081";
 const modify = (code) => `ORA-02262: ORA-${code} occurs while type-checking column default value expression`;
 
 // Type de la colonne, expression du DEFAULT, début de l'erreur ou null.
@@ -35,6 +35,9 @@ const DEFAULTS = [
   ["DATE", "INTERVAL '1' DAY", TYPE], ["DATE", "INTERVAL '1' MONTH", TYPE], ["NUMBER", "INTERVAL '1' DAY", TYPE], ["NUMBER", "SYSDATE", TYPE], ["DATE", "1", TYPE],
   ["TIMESTAMP", "1", TYPE], ["NUMBER", "ABS(SYSDATE)", TYPE], ["NUMBER", "COALESCE(1, 'x')", TYPE], ["NUMBER", "CASE WHEN 1 = 1 THEN SYSDATE END", TYPE],
   ["NUMBER", "1 + INTERVAL '1' DAY", "ORA-30081"],
+  ["NUMBER", "TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD')", TYPE], ["NUMBER", "(TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD'))", TYPE], ["NUMBER", "TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD') + 1", TYPE],
+  ["NUMBER", "NVL(TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD'), SYSTIMESTAMP)", TYPE], ["NUMBER", "SYSTIMESTAMP", TYPE], ["NUMBER", "CURRENT_TIMESTAMP", TYPE], ["NUMBER", "TIMESTAMP '2020-01-01 10:00:00'", TYPE],
+  ["VARCHAR2(50)", "TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD')", null],
   // Noms, fonctions et signes.
   ["NUMBER", "- -1", SIGN], ["NUMBER", "*", SIGN], ["DATE", "inconnu", NAME], ["DATE", "c", NAME], ["VARCHAR2(9)", '"abc"', NAME], ["VARCHAR2(9)", "dummy", NAME],
   ["NUMBER", "ABS()", "ORA-00909"], ["NUMBER", "ABS(1, 2)", "ORA-00909"], ["NUMBER", "SUM(1)", "ORA-00934"], ["NUMBER", "(SELECT 1 FROM dual)", "ORA-22818"],
@@ -78,6 +81,11 @@ const STEPS = [
   // Même refus dans une requête ; un nombre qui continue un calcul de date est admis.
   ["SELECT 1 + INTERVAL '1' DAY FROM dual", "ORA-30081"], ["SELECT n FROM t1 WHERE d > 1 + INTERVAL '1' DAY", "ORA-30081"],
   ["SELECT d + 1 + INTERVAL '1' DAY FROM t1", null], ["SELECT d - 1 - INTERVAL '1' DAY * 2 FROM t1", null],
+  ["ALTER TABLE t1 MODIFY n DEFAULT TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD')", modify(932)], ["CREATE TABLE v5 (v VARCHAR2(9), n NUMBER AS (TO_TIMESTAMP(v, 'YYYY-MM-DD')))", TYPE],
+  // Nombre ou texte + intervalle, aussi en colonne virtuelle, dans un CHECK et une vue.
+  ["CREATE TABLE v5 (n NUMBER, e NUMBER AS (n + INTERVAL '1' DAY))", RANGE], ["CREATE TABLE v5 (n NUMBER CHECK (n + INTERVAL '1' DAY > 2))", RANGE],
+  ["CREATE VIEW w5 AS SELECT n + INTERVAL '1' DAY AS x FROM t1", RANGE], ["UPDATE t1 SET d = n + INTERVAL '1' DAY", RANGE], ["DELETE FROM t1 WHERE n + INTERVAL '1' DAY > 2", RANGE],
+  ["CREATE TABLE v5 (n NUMBER, d DATE, e DATE AS (d + n + INTERVAL '1' DAY), CHECK (d + n + INTERVAL '1' DAY > d))", null],
   // CHECK.
   ["CREATE TABLE k1 (n NUMBER CHECK (n > - -1))", SIGN], ["ALTER TABLE t1 ADD CHECK (n > - -1)", SIGN],
   ["CREATE TABLE k1 (n NUMBER CHECK (n > -1), m NUMBER, CHECK (m - -1 > 0))", null],

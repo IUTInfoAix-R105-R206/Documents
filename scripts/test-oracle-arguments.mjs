@@ -18,7 +18,7 @@ const SETUP = `CREATE TABLE px (n NUMBER, v VARCHAR2(20), d DATE, p NUMBER(6,2))
 INSERT INTO px VALUES (1, 'LYON', DATE '2026-01-10', NULL);
 INSERT INTO px VALUES (2, '5', DATE '2026-01-20', 3)`;
 const col = (...v) => v.map((x) => [x]);
-const BOOL = "ORA-61800: invalid boolean literal: ", TYPE = "ORA-00932", NUM = "ORA-01722", MISSING = "ORA-00936";
+const BOOL = "ORA-61800: invalid boolean literal: ", RANGE = "ORA-30081", TYPE = "ORA-00932", NUM = "ORA-01722", MISSING = "ORA-00936";
 const IS = (t) => `ORA-00908: Unexpected token ${t} after IS or IS NOT`;
 const W = (c) => `SELECT n FROM px WHERE ${c} ORDER BY n`;
 
@@ -155,6 +155,17 @@ const CASES = [
   ["SELECT n FROM px ORDER BY -d", TYPE], [W("-d < 0"), TYPE], ["SELECT -d, zz FROM px", "ORA-00904"],
   ["SELECT -(d - d) FROM px", col(0, 0)], ["SELECT -TO_CHAR(d, 'YYYY') FROM px", col(-2026, -2026)], ["SELECT d - d FROM px", col(0, 0)],
   ["SELECT n FROM px ORDER BY -n", col(2, 1)], ["SELECT +d FROM px WHERE n = 1", col("2026-01-10")],
+  // Nombre ou texte + intervalle : refusé, quelle que soit l'écriture du nombre (issue #197).
+  ...["n + INTERVAL '1' DAY", "n - INTERVAL '1' MONTH", "INTERVAL '1' DAY + n", "px.n + INTERVAL '1' DAY", "(n) + INTERVAL '1' DAY", "n * 2 + INTERVAL '1' DAY",
+    "ABS(n) + INTERVAL '1' DAY", "n + (INTERVAL '1' DAY)", "n + NUMTODSINTERVAL(1, 'DAY')", "n + INTERVAL '1' DAY * 2", "v + INTERVAL '1' DAY", "'a' + INTERVAL '1' DAY",
+    "d - d + INTERVAL '1' DAY", "NULL + INTERVAL '1' DAY", "MAX(n) + INTERVAL '1' DAY", "NVL(n, 0) + INTERVAL '1' DAY"].map((e) => [`SELECT ${e} FROM px`, RANGE]),
+  ["SELECT x + INTERVAL '1' DAY FROM (SELECT n + 1 AS x FROM px)", RANGE], ["SELECT n FROM px ORDER BY n + INTERVAL '1' DAY", RANGE], [W("n + INTERVAL '1' DAY > 2"), RANGE],
+  ["UPDATE px SET d = n + INTERVAL '1' DAY", RANGE], ["SELECT n + INTERVAL '1' DAY + zz FROM px", "ORA-00904"], ["SELECT zz + INTERVAL '1' DAY FROM px", "ORA-00904"],
+  ...[["d + n + INTERVAL '1' DAY", "12"], ["n + d + INTERVAL '1' DAY", "12"], ["d + INTERVAL '1' DAY + n", "12"], ["d + n * INTERVAL '1' DAY", "11"],
+    ["d + INTERVAL '1' DAY * n", "11"], ["INTERVAL '1' DAY + d + n", "12"], ["d + INTERVAL '1' DAY / n + n - 1", "11"], ["NVL(d, SYSDATE) + INTERVAL '1' DAY * n", "11"],
+    ["CASE WHEN n > 0 THEN d END + n * INTERVAL '1' DAY", "11"]].map(([e, day]) => [`SELECT TO_CHAR(${e}, 'DD') FROM px WHERE n = 1`, col(day)]),
+  ["SELECT TO_CHAR(x + INTERVAL '1' DAY, 'DD') FROM (SELECT d + 1 AS x FROM px WHERE n = 1)", col("12")],
+  ["SELECT TO_CHAR((SELECT MIN(d) FROM px) + INTERVAL '1' DAY, 'DD') FROM dual", col("11")],
   // Deux signes de suite.
   ...["- -1", "- - n", "1 - - -1", "+ -1", "- +1", "- - d"].map((e) => [`SELECT ${e} FROM px`, MISSING]),
   ["SELECT 1 - -1, -(-1), 2 * -3 FROM dual", [[2, 1, -6]]],
