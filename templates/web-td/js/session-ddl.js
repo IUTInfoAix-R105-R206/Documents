@@ -324,7 +324,7 @@ export class DdlRunner {
       if (family(col) !== "text") incompatible(`INTERVAL ${words.isWord(2, "YEAR", "MONTH") ? "YEAR TO MONTH" : "DAY TO SECOND"}`, col);
       return;
     }
-    const value = this.run(`SELECT ${text}`).rows[0][0];
+    const value = this.run(`SELECT ${text}`)?.rows[0][0] ?? null;
     const spec = this.expressionType(text, "dual");
     checkFamily(spec, col);
     if (!spec || value === null || value === "") return;
@@ -376,8 +376,15 @@ export class DdlRunner {
     }
   }
 
+  // Résultat de la requête d'essai ; null si seul l'affichage de sa valeur (horodatage, intervalle) n'est pas
+  // simulé : une définition n'affiche rien, Oracle l'accepte.
   run(query, known = this.session.quoted) {
-    return this.session.asOracle(query, () => query, (message) => this.session.explain(message, query), null, known);
+    try {
+      return this.session.asOracle(query, () => query, (message) => this.session.explain(message, query), null, known);
+    } catch (e) {
+      if (e instanceof SessionError && e.message.startsWith(`${NOT_SIMULATED}l'affichage d`)) return null;
+      throw e;
+    }
   }
 
   // Type d'une expression lue sur une table du catalogue, ou sur dual (columnType) ; null s'il n'est pas simulé.

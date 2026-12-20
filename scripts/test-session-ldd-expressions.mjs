@@ -22,6 +22,8 @@ const DEFAULTS = [
   ["DATE", "CURRENT_DATE - INTERVAL '1-2' YEAR TO MONTH", null], ["DATE", "DATE '2026-01-01' + INTERVAL '1' DAY(2) CHECK (c IS NOT NULL)", null],
   ["DATE", "SYSDATE - 1", null], ["DATE", "SYSDATE + NUMTODSINTERVAL(1, 'DAY')", null], ["DATE", "TRUNC(SYSDATE)", null],
   ["DATE", "TO_DATE('01/01/2026', 'DD/MM/YYYY')", null], ["DATE", "SYSTIMESTAMP", null], ["TIMESTAMP", "SYSDATE", null], ["TIMESTAMP", "SYSTIMESTAMP", null],
+  // Horodatage : la page ne sait pas l'afficher, mais la définition est valide.
+  ["TIMESTAMP", "TO_TIMESTAMP('2020-01-01 10:00:00', 'YYYY-MM-DD HH24:MI:SS')", null], ["DATE", "TO_TIMESTAMP('2020-01-01', 'YYYY-MM-DD')", null],
   ["NUMBER", "-1", null], ["NUMBER", "-(-1)", null], ["NUMBER", "SYSDATE - SYSDATE", null], ["NUMBER", "'5'", null], ["NUMBER", "''", null],
   ["NUMBER", "NULL", null], ["NUMBER", "NULL NOT NULL", null], ["NUMBER", "TO_CHAR(SYSDATE, 'YYYY')", null], ["NUMBER", "EXTRACT(YEAR FROM SYSDATE)", null],
   ["NUMBER", "ROUND(12.5)", null], ["NUMBER(3,1)", "12.345", null], ["NUMBER", "1 = 1", null], ["NUMBER", "TRUE", null],
@@ -68,6 +70,7 @@ const STEPS = [
   ["CREATE TABLE v1 (d DATE, e NUMBER AS (-d + inconnu))", NAME], ["CREATE TABLE v1 (d DATE, e NUMBER AS (inconnue(d)))", NAME], ["CREATE TABLE v1 (n NUMBER, e NUMBER AS (ABS(n, 2)))", "ORA-00909"],
   ["CREATE TABLE v1 (d DATE, e DATE AS (d))", COPY], ["CREATE TABLE v1 (n NUMBER, e VARCHAR2(50) AS (n))", COPY], ["CREATE TABLE v1 (n NUMBER, e NUMBER AS ((n)))", COPY], ["CREATE TABLE v1 (n NUMBER, e NUMBER AS (+n))", COPY],
   ["CREATE TABLE v1 (d DATE, e NUMBER AS (-d), PRIMARY KEY (zz))", NAME], ["CREATE TABLE v1 (d DATE, e NUMBER AS (-d), f NUMBER REFERENCES nulle_part(x))", "ORA-00942"],
+  ["CREATE TABLE v4 (v VARCHAR2(20), t TIMESTAMP AS (TO_TIMESTAMP(v, 'YYYY-MM-DD')))", null],
   ["CREATE TABLE v1 (d DATE, n NUMBER, v VARCHAR2(5), a DATE AS (d - INTERVAL '1' DAY), b NUMBER AS (-n), c VARCHAR2(30) AS (d + 1), e NUMBER AS (UPPER(v)), " +
     "f DATE AS (d + n), g NUMBER AS (d - DATE '2026-01-01'), h NUMBER AS (n / 0), i NUMBER AS (LENGTH(v)), j VARCHAR2(90) AS (NVL(n, 0)))", null],
   ['CREATE TABLE v2 ("Prix" NUMBER, "Le Jour" DATE, ttc NUMBER AS ("Prix" * 2), lendemain DATE AS ("Le Jour" + 1))', null],
