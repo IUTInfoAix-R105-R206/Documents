@@ -156,6 +156,12 @@ check("message : alias réservé expliqué",
 check("faute de frappe : suggestion", String(checkOracle("SELECT NVLL(a, 0) FROM T")).includes("vouliez-vous dire NVL"));
 check("COUNT(DISTINCT a, b) expliqué", String(checkOracle("SELECT COUNT(DISTINCT a, b) FROM T")).includes("COUNT(DISTINCT …) ne prend qu'une colonne"));
 
+// Conseil d'une forme non simulée : n'importe quelle base Oracle, sans nommer de service en ligne.
+for (const call of ["LISTAGG(a, ',')", "TO_NUMBER('1', '9', 'x')"]) {
+  const message = String(checkOracle(`SELECT ${call} FROM T`));
+  check(`conseil : ${call}`, /xécutez cette requête sur une base Oracle ou écrivez-la autrement\.$/.test(message), message);
+}
+
 // ── Lecteurs du catalogue ────────────────────────────────────────────────────
 check("AGGREGATES vient du catalogue", AGGREGATES === CATALOG_AGGREGATES && AGGREGATES.has("COUNT") && AGGREGATES.has("STDDEV"));
 const labels = (text) => suggest("sql", text, { T: ["A", "B"] }, true).items.map((i) => i.label);
