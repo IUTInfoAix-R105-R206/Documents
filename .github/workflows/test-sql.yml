@@ -372,13 +372,8 @@ jobs:
           retention-days: 30
 
       - name: Deploy reports to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
         if: github.ref == 'refs/heads/main'
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./site
-          destination_dir: reports
-          keep_files: true
+        run: scripts/deploy-pages.sh site reports
 
       # Regénérer l'index principal avec les liens vers les rapports
       # NB : les fichiers marqueurs sont créés dans pdf-listing/ (NON déployé)
@@ -404,9 +399,5 @@ jobs:
             --output root-site/index.html
 
       - name: Deploy updated index to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
         if: github.ref == 'refs/heads/main'
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./root-site
-          keep_files: true
+        run: scripts/deploy-pages.sh root-site
