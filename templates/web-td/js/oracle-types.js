@@ -1529,7 +1529,7 @@ function isInterval(r, a, b) {
 }
 
 // Opposé d'un intervalle (-INTERVAL '1' MONTH, -(INTERVAL '1' DAY)) : Oracle n'oppose que des nombres.
-export function negatedInterval(r) {
+function negatedInterval(r) {
   for (let k = 0; k < r.t.length; k++) {
     if (!r.isOp(k, "-") || !isSign(r, k)) continue;
     let m = k + 1;
@@ -1543,6 +1543,9 @@ export function negatedInterval(r) {
   }
   return null;
 }
+
+// Même contrôle pour une condition CHECK, que la session lit à part.
+export const intervalSignError = (sql) => negatedInterval(new SqlReader(sql));
 
 // Littéral INTERVAL mal employé : ajouté à un nombre littéral (ORA-30081), ou comparé à autre chose
 // qu'un intervalle (ORA-00932) : sous Oracle, date - date est un nombre de jours. Rien n'est refusé

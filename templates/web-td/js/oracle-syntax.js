@@ -86,7 +86,9 @@ function valueAsQueryName(r) {
     const list = r.isOp(m + 1, "(") ? r.matchParen(m + 1, r.t.length) : null;
     const body = list === null ? m + 1 : list + 1;
     const defined = r.isWord(body, "AS") && r.isOp(body + 1, "(");
-    if (isValue(r, m) && (first || defined)) return notTable(r, m, "le nom d'une requête WITH");
+    // v STARTS WITH 'a' : ce WITH n'ouvre pas une requête.
+    const opens = first && (defined || m === 1 || r.isOp(m - 2, "(", ";") || r.isWord(m - 2, "AS"));
+    if (isValue(r, m) && (opens || (next && defined))) return notTable(r, m, "le nom d'une requête WITH");
     if (list === null || !defined) continue;
     for (let c = m + 2; c < list; c++) {
       if (!isValue(r, c)) continue;
