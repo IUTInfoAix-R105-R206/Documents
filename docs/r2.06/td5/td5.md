@@ -19,7 +19,7 @@ Ajoutez-y ensuite une base de données nommée `zenetude-bd`.
 
 # Rappel : Généralités
 
-Voici la convention de nommage proposé dans cet enseignement :
+Voici la convention de nommage proposée dans cet enseignement :
 
 - **mots clefs** : en lettre capitales (*upper case*) ;
 - **relation** : première lettre de chaque mot en capitale (*pascal case*) ;
