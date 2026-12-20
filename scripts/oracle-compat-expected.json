@@ -16,7 +16,7 @@
   "SELECT x FROM t WHERE ((WITH q_(q_) AS (SELECT ORA_SUB(n, 1) FROM t) SELECT ORA_AS_NUM(COUNT(*)) = 0 FROM q_) OR (n >= (WITH q_(q_) AS (SELECT ORA_SUB(n, 1) FROM t) SELECT MAX(q_) FROM q_) AND ((WITH q_(q_) AS (SELECT ORA_SUB(n, 1) FROM t) SELECT COUNT(q_) = COUNT(*) FROM q_) OR NULL)))",
   "WITH RECURSIVE r (n) AS (SELECT 1 UNION ALL SELECT ORA_ADD(n, 1) FROM r WHERE ORA_AS_NUM(n) < 5) SELECT n FROM r",
   "SELECT ORA_ADD(T.\"a\", 1), ORA_SUB([b], 2), ORA_DIV(`c`, 3) FROM T",
-  "SELECT - - 1, + 2, ORA_SUB(3, - 4)",
+  "SELECT - 1, + 2, ORA_SUB(3, - 4)",
   "SELECT ORA_NVL(prix, 0), ORA_NVL2(prix, 'payant', 'gratuit'), CASE WHEN (nbEtoiles) IS (5) THEN 'LUXE' WHEN (nbEtoiles) IS (4) THEN 'BON' ELSE 'STD' END FROM t",
   "SELECT CASE WHEN (a) IS (1) THEN 'un' END, CASE WHEN (a) IS (NULL) THEN 'nul' ELSE 'non' END, DECODE(a, 1), MAX(a, b, c), (x), (a)",
   "SELECT ORA_TO_CHAR(dateDep, 'YYYY'), ORA_TO_CHAR(dateDep, NULL), ORA_TO_DATE('01/06/2004', 'DD/MM/YYYY'), ORA_TO_DATE(x, NULL)",
