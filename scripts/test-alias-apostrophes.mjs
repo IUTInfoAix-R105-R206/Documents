@@ -135,6 +135,28 @@ const CASES = [
   ["SELECT n 'x' FROM px WHERE (n = 1", "ORA-00923"],
   ["SELECT n 'x', + FROM px", "ORA-00923"],
   ["SELECT n 'x' FROM px WHERE n =", "ORA-00923"],
+  // Un mot inconnu avant la chaîne : c'est lui qu'Oracle refuse.
+  ["SELECT n FROM px WHERE v ILIKE 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE v NOT ILIKE 'a'", "ORA-00920"],
+  ["SELECT n FROM px WHERE v RLIKE 'a' AND n = 1", "ORA-03049"],
+  ["SELECT n FROM px WHERE v CONTAINS 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE n = 1 AND v EQUALS 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE UPPER(v) ILIKE 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE px.v ILIKE 'a'", "ORA-03049"],
+  ["SELECT v FROM px GROUP BY v HAVING v ILIKE 'a'", "ORA-03049"],
+  ["SELECT px.n FROM px JOIN px b ON px.v ILIKE 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE n IN (SELECT n FROM px WHERE v ILIKE 'a')", "ORA-00907"],
+  ["SELECT n FROM px ORDER BY n FOO 'x'", "ORA-03049"],
+  ["SELECT n FROM px ORDER BY n ASC 'x'", "ORA-03046"],
+  ["SELECT n FROM px ORDER BY n NULLS LAST 'x'", "ORA-03046"],
+  ["SELECT n FROM px WHERE d > SYSDATE - INTERVAL '1' DAY 'x'", "ORA-03046"],
+  ["SELECT n FROM px WHERE v IS NOT NULL 'x'", "ORA-03046"],
+  ["SELECT n FROM px WHERE v SIMILAR TO 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE v STARTS WITH 'a'", "ORA-03049"],
+  ["SELECT n FROM px WHERE v IS 'a'", "ORA-00908"],
+  ["SELECT n FROM px WHERE v EGAL 'a'", "ORA-03049"],
+  ["SELECT n FROM px p q 'x'", "ORA-03049"],
+  ["SELECT n FROM px FETCH FIRST 1 ROWS WITH TIES 'x'", "ORA-03046"],
 ];
 // Une chaîne à sa place n'est jamais prise pour un alias.
 const ACCEPTED = [
